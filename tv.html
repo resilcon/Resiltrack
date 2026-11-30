@@ -635,6 +635,39 @@ function luzes(){g.globalCompositeOperation='lighter';
   for(const y of[341,673])[300,1240].forEach(x=>glow(x+5,y,26,'255,214,140',.28));
   g.globalCompositeOperation='source-over';}
 
+/* ---- aura de produtividade (98% do dia) + fim de expediente ---- */
+let PROD={}, FORA=false;
+const EDGE_CACHE=new Map();
+function edgesOf(sprite,key){
+  if(EDGE_CACHE.has(key))return EDGE_CACHE.get(key);
+  const w=sprite.width,h=sprite.height,c=sprite.getContext('2d'),d=c.getImageData(0,0,w,h).data;
+  const A=(x,y)=>(x<0||y<0||x>=w||y>=h)?0:d[(y*w+x)*4+3];
+  const L=[],N=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){ if(A(x,y)<=55)continue; let nx=0,ny=0,ed=false;
+    for(const[dx,dy]of N){ if(A(x+dx,y+dy)<=55){ed=true;nx+=dx;ny+=dy;} }
+    if(ed){ const m=Math.hypot(nx,ny)||1; L.push({x,y,nx:nx/m,ny:ny/m}); } }
+  EDGE_CACHE.set(key,L); return L;
+}
+// fogo amarelo subindo pela silhueta do boneco (como Super Saiyajin)
+function auraPessoa(sprite,key,px,py){
+  const T=ANIM.quadro*0.15, k=1, E=edgesOf(sprite,key); if(!E.length)return;
+  const ox=Math.round(px)-1, oy=Math.round(py)-1, cx=ox+sprite.width/2, cy=oy+sprite.height*0.5;
+  const R=sprite.height*0.95, gr=g.createRadialGradient(cx,cy-sprite.height*0.1,2,cx,cy-sprite.height*0.1,R);
+  gr.addColorStop(0,'rgba(255,238,150,'+(0.28*k)+')');gr.addColorStop(.5,'rgba(255,185,45,'+(0.15*k)+')');gr.addColorStop(1,'rgba(255,160,30,0)');
+  g.fillStyle=gr; g.fillRect(cx-R*1.3,cy-R*1.5,R*2.6,R*2.6);
+  const Hh=sprite.height*0.55;
+  for(let i=0;i<E.length;i++){ const e=E[i]; if((e.x*5+e.y*3)%2)continue;
+    const bx=ox+e.x+0.5, by=oy+e.y+0.5, lean=(bx-cx)*0.11, seed=e.x*12.3+e.y*7.1;
+    const fl=0.55+0.6*(0.5+0.5*Math.sin(T*3.4+seed)), hgt=Hh*(0.5+0.55*fl)*(1+Math.max(0,-e.ny)*0.55);
+    if(hgt<1.6)continue; const steps=Math.max(2,Math.round(hgt));
+    for(let s=0;s<=steps;s++){ const u=s/steps, wob=Math.sin(T*4.2+seed+u*4.6)*(1.5*u), x=bx+lean*u+wob, y=by-hgt*u;
+      const cor=u>0.86?'rgba(255,250,225,'+(0.92*k)+')':u>0.56?'rgba(255,240,140,'+(0.97*k)+')':u>0.26?'rgba(255,205,55,'+(0.98*k)+')':'rgba(255,150,25,'+(0.96*k)+')';
+      g.fillStyle=cor; g.fillRect(Math.round(x),Math.round(y),u<0.3?2:1,1); } }
+  for(let i=0;i<E.length;i++){ const e=E[i]; g.fillStyle='rgba(255,240,175,'+(0.5*k)+')'; g.fillRect(Math.round(ox+e.x+e.nx),Math.round(oy+e.y+e.ny),1,1); }
+}
+const prodDe=id=>(PROD[id]||0)>=98;
+function foraExpediente(){ const d=new Date(), dia=d.getDay(); if(dia===0||dia===6)return true; const h=d.getHours(); return h<7||h>=19; }
+
 /* ---- salas ---- */
 function salaDepto(r){
   paredeDecor(r,hash(r.dep)%4);
@@ -646,7 +679,8 @@ function salaDepto(r){
     if(p&&!local(p._id,cx+18,cy+30,presenca(p)==='Home office'?'ho:'+r.dep:r.dep)){estacao(cx,cy,null,mesaDe(p,juri));if(ehAniv(p)&&presenca(p)!=='Home office')festaMesa(cx,cy);}
     else if(p&&ehElmer(p))decorCelula(cx,cy,i+hash(r.dep));
     else if(p&&presenca(p)==='Home office'){casinha(cx,cy,p);if(ehAniv(p))festaMesa(cx,cy,true);tags.push({k:'c',x:cx+31,y:cy+60,id:p._id,cor:corDep(p.depto),home:true});hits.push({x:cx+4,y:cy+14,w:56,h:62,col:p._id,label:p.nome+' (home office)'});}
-    else if(p){const v=vis(p);estacao(cx,cy,v,mesaDe(p,juri),{});if(ehAniv(p)){festaMesa(cx,cy);chapeuFesta(cx+18,cy+30,i);if(Object.values(ANIM.walk).some(w=>w.visita&&w.visita.para===p._id&&w.pausa>0))coracoes(cx+18,cy+16);}
+    else if(p&&FORA){casinha(cx,cy,p);if(ehAniv(p))festaMesa(cx,cy,true);tags.push({k:'c',x:cx+31,y:cy+60,id:p._id,cor:corDep(p.depto),home:true});hits.push({x:cx+4,y:cy+14,w:56,h:62,col:p._id,label:p.nome+' (fora do expediente)'});}
+    else if(p){const v=vis(p);if(prodDe(p._id))auraPessoa(spPessoa(v,true,true),'e'+p._id,cx+18,cy+30);estacao(cx,cy,v,mesaDe(p,juri),{});if(ehAniv(p)){festaMesa(cx,cy);chapeuFesta(cx+18,cy+30,i);if(Object.values(ANIM.walk).some(w=>w.visita&&w.visita.para===p._id&&w.pausa>0))coracoes(cx+18,cy+16);}
       tags.push({k:'c',x:cx+29,y:cy+24,id:p._id,cor:corDep(p.depto),home:false});hits.push({x:cx+12,y:cy+14,w:36,h:62,col:p._id,label:p.nome});}
     else if(i>=gente.length+1||gente.length===0)decorCelula(cx,cy,i+hash(r.dep));
     else{const m={estilo:juri?'escura':'madeira',cadeira:'escritorio',equip:'monitor',itens:['planta',null],parede:'nenhum',lado:'nenhum'};estacao(cx,cy,null,m);}
@@ -997,7 +1031,7 @@ function local(id,x,y,room){
   const pts=rotaEntre(prev,now);if(!pts)return true;
   ANIM.walk[id]={pts,i:0,x:prev.x,y:prev.y,room,passeio:false};ANIM.refazerOverlay=true;return false;}
 function passeio(){
-  if(REDUCED||!ANIM.pronto||document.hidden)return;
+  if(REDUCED||!ANIM.pronto||document.hidden||FORA)return;
   const agora=Date.now();if(agora-ANIM.ultimoPasseio<6000)return;ANIM.ultimoPasseio=agora;
   const andando=Object.keys(ANIM.walk).length;if(andando>=5)return;
   const cand=Object.entries(ANIM.pos).filter(([id,p])=>!ANIM.walk[id]&&!ehElmer(cols().find(x=>x._id===id))&&ROOMS[p.room]&&ROOMS[p.room].dep&&!String(p.room).startsWith('ho:'));
@@ -1021,14 +1055,14 @@ function desenharAndando(){
       else{w.x+=dx/d*V;w.y+=dy/d*V;}
       w.dir=dy<-0.3?'cima':'baixo';}
     const fr=w.pausa>0?0:(ANIM.quadro>>1)%2?1:2;
-    shadow(w.x+11,w.y+37,7,2);put(spPessoa(vis(c),w.dir==='cima',false,fr),w.x,w.y);
+    shadow(w.x+11,w.y+37,7,2);if(prodDe(c._id))auraPessoa(spPessoa(vis(c),w.dir==='cima',false,fr),'w'+c._id+(w.dir==='cima'?'1':'0')+fr,w.x,w.y);put(spPessoa(vis(c),w.dir==='cima',false,fr),w.x,w.y);
     const nome=curto(c.nome);g.font='700 11px Inter,system-ui,sans-serif';const tw=g.measureText(nome).width+20;
     g.fillStyle='rgba(18,18,22,.9)';g.beginPath();g.roundRect(w.x+11-tw/2,w.y-12,tw,18,9);g.fill();g.fillStyle=corDep(c.depto);g.beginPath();g.arc(w.x+11-tw/2+8,w.y-3,3,0,7);g.fill();
     g.fillStyle='#fff';g.textAlign='left';g.textBaseline='middle';g.fillText(nome,w.x+11-tw/2+14,w.y-2.7);
     if(w.i>=w.pts.length-1&&!w.pausa)w.fim=true;});}
 
 function scene(){
-  hits=[];tags=[];calcEst();
+  hits=[];tags=[];FORA=foraExpediente();calcEst();
   g.setTransform(1,0,0,1,0,0);if(!BG)fundo();g.drawImage(BG,-CX0*SC,-CY0*SC);
   g.setTransform(SC,0,0,SC,-CX0*SC,-CY0*SC);g.imageSmoothingEnabled=false;
   g.translate(0,TOP);ANIM.vistos=new Set();
@@ -1575,6 +1609,14 @@ function busca(){
     if(!FEED&&falhas>=2)aviso("Conectando…","Não consegui falar com o servidor. Vou tentar de novo sozinha.");
     return false;});
 }
+function buscaProd(){
+  fetch(CFG.url+"/rest/v1/rpc/argos_prod_dia",{method:"POST",cache:"no-store",
+    headers:{"apikey":CFG.chave,"Content-Type":"application/json"},body:"{}"})
+  .then(function(r){return r.ok?r.json():[];})
+  .then(function(list){var m={};(list||[]).forEach(function(x){m[x.id]=x.prod;});PROD=m;})
+  .catch(function(){});
+}
+setInterval(buscaProd,60000);buscaProd();
 
 /* ---------- atualizacao da propria pagina ---------- */
 var marca=null;
