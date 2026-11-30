@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.78 (simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.79 (simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -12653,6 +12653,15 @@ async function simEnviarVarios(fs,aoMudar){
  crmToast(`${ok} simulação(ões) guardada(s)`+(sem.length?`. ${sem.length} arquivo(s) com nome fora do padrão`:"")+(erros.length?`. Erros: ${erros.join("; ").slice(0,240)}`:""));
  SIMS_FALHOU=false; await simCarregar(true); aoMudar&&aoMudar();
 }
+function s4cClientes(){ try{ return crmLinhasContrato(); }catch(e){ return []; } }
+function s4cAcha(s,cli){ const d=s.cnpj; if(d){ const x=cli.find(y=>dig(y.cnpj)===d); if(x) return x; }
+ const n=simNorm(s.cliente); if(n.length<8) return null; return cli.find(y=>{ const c=simNorm(y.nome); return c&&(c===n||(c.length>=8&&(n.includes(c)||c.includes(n)))); })||null; }
+function s4cAbrirCliente(x,v){
+ if(!x){ crmToast("Este cliente ainda não está na plataforma."); return; }
+ if(x.tipo==="gclick") crmFichaCliente(x.id);
+ else if(x.tipo==="novo"&&podeVendas()) crmFichaNegocio(x.id);
+ else crmContratoModal(x.c,x.c?null:{cnpj:x.cnpj,cliente_nome:x.nome},()=>{ if(v&&v.isConnected&&MODE==="crm_contratos") crmContrPinta(v); });
+}
 // Contratos: aba Simulações
 const _crmContrPintaSemSim=crmContrPinta;
 crmContrPinta=function(v){
@@ -12669,9 +12678,7 @@ crmContrPinta=function(v){
  b.onclick=()=>{ CRMK.aba="sim"; crmContrPinta(v); }; tabs.appendChild(b);
  if(!emSim) return;
  const card=[...box.children].find(c=>c.classList&&c.classList.contains("card")); if(!card) return;
- const cli=[]; crmLinhasContrato().forEach(x=>cli.push(x));
- const acha=s=>{ const d=s.cnpj; if(d){ const x=cli.find(y=>dig(y.cnpj)===d); if(x) return x; }
-  const n=simNorm(s.cliente); if(n.length<8) return null; return cli.find(y=>{ const c=simNorm(y.nome); return c&&(c===n||(c.length>=8&&(n.includes(c)||c.includes(n)))); })||null; };
+ const cli=s4cClientes(); const acha=s=>s4cAcha(s,cli);
  const todas=SIMS.map(s=>({s,x:acha(s)})), q=(CRMK.q||"").toLowerCase();
  const nCom=todas.filter(t=>t.x).length, nSemPdf=todas.filter(t=>!t.s.arquivo_path).length;
  const vis=todas.filter(t=>(SIM_F==="todas"||(SIM_F==="com"&&t.x)||(SIM_F==="sem"&&!t.x))&&(!q||[t.s.cliente,t.s.proposta_numero,t.s.tipo].join(" ").toLowerCase().includes(q)));
@@ -12679,19 +12686,47 @@ crmContrPinta=function(v){
  card.innerHTML=`<div class="prop-bar"><div class="ce-tabs" style="margin:0">${fs.map(([k,t,n])=>`<button class="${SIM_F===k?"on":""}" data-sf="${k}">${t} <span class="num">${n}</span></button>`).join("")}</div>
   <span style="flex:1"></span><button class="view-btn ghost" data-svarios>Enviar PDFs das simulações</button></div>
   <table><thead><tr><th>Cliente na 4C</th><th>Tipo</th><th>Data</th><th>Proposta</th><th>Na plataforma</th><th></th></tr></thead><tbody>
-  ${vis.slice(0,500).map((t,i)=>{ const s=t.s; return `<tr><td><b>${esc(s.cliente||"Sem nome")}</b></td><td class="sub">${s.tipo==="Avulso"?"Serviço avulso":"Plano"}</td>
+  ${vis.slice(0,500).map((t,i)=>{ const s=t.s; return `<tr><td>${t.x?`<button class="crm-link r-name" data-scl="${i}">${esc(s.cliente||"Sem nome")}</button><div class="sub">${esc(t.x.nome)}</div>`:`<b>${esc(s.cliente||"Sem nome")}</b>`}</td><td class="sub">${s.tipo==="Avulso"?"Serviço avulso":"Plano"}</td>
    <td class="num sub">${s.data?crmData(s.data+"T12:00"):""}</td><td class="num sub">${esc(s.proposta_numero||"")}</td>
-   <td>${t.x?`<button class="crm-link" data-scl="${i}">${esc(t.x.nome)}</button>`:`<span class="pill neutral">Fora da plataforma</span>`}</td>
+   <td>${t.x?`<span class="pill good">Na plataforma</span>`:`<span class="pill neutral">Fora da plataforma</span>`}</td>
    <td class="right">${s.arquivo_path?`<button class="view-btn ghost" data-sabrir="${escAttr(s.sim_id)}">Abrir PDF</button>`:`<span class="sub">Sem PDF</span>`}</td></tr>`; }).join("")
    ||`<tr><td colspan="6"><div class="empty">${SIMS.length?"Nenhuma simulação nesta lista.":"Nenhuma simulação ainda. Use Enviar PDFs das simulações."}</div></td></tr>`}
   </tbody></table>${vis.length>500?`<p class="sub" style="padding:10px 16px;margin:0">Mostrando 500 de ${vis.length}. Use a busca.</p>`:""}`;
  const refaz=()=>crmContrPinta(v);
  card.querySelectorAll("[data-sf]").forEach(x=>x.onclick=()=>{ SIM_F=x.dataset.sf; refaz(); });
  const vb=card.querySelector("[data-svarios]"); if(vb) vb.onclick=()=>propEscolher(true,fs2=>{ vb.disabled=true; vb.textContent="Enviando…"; simEnviarVarios(fs2,refaz); });
- card.querySelectorAll("[data-scl]").forEach(x=>x.onclick=()=>{ const c=vis[+x.dataset.scl].x;
-  if(c.tipo==="gclick") crmFichaCliente(c.id); else if(c.tipo==="novo"&&podeVendas()) crmFichaNegocio(c.id); });
+ card.querySelectorAll("[data-scl]").forEach(x=>x.onclick=()=>s4cAbrirCliente(vis[+x.dataset.scl].x,v));
  simLigar(card);
 };
+
+// Tela Simulação: simulações importadas da 4C logo abaixo da lista do CRM
+let S4C_Q="";
+const _crmVSimulacoesSem4c=crmVSimulacoes;
+crmVSimulacoes=async function(v){
+ await _crmVSimulacoesSem4c(v);
+ if(MODE!=="crm_simulacoes"||!v.isConnected) return;
+ await simCarregar(); if(!SIMS||!SIMS.length||MODE!=="crm_simulacoes"||!v.isConnected) return;
+ const velho=v.querySelector("#sim4c"); if(velho) velho.remove();
+ const sec=document.createElement("div"); sec.id="sim4c"; sec.style.marginTop="24px"; v.appendChild(sec);
+ const pinta=()=>{
+  const cli=s4cClientes(), q=crmNormTxt(S4C_Q);
+  const todas=SIMS.map(s=>({s,x:s4cAcha(s,cli)}));
+  const vis=todas.filter(t=>!q||crmNormTxt([t.s.cliente,t.s.proposta_numero,t.s.tipo==="Avulso"?"avulso":"plano"].join(" ")).includes(q));
+  sec.innerHTML=`<h3 style="margin:0 0 4px">Importadas da 4C <span class="num sub">${SIMS.length}</span></h3>
+   <p class="sub" style="margin:0 0 10px">Simulações antigas da 4C, guardadas em PDF. Para refazer uma, use + Nova venda.</p>
+   <div class="filters crm-bar2"><div class="search" style="flex:1;min-width:220px"><input id="s4cQ" type="search" value="${escAttr(S4C_Q)}" placeholder="Buscar cliente ou proposta" aria-label="Buscar simulação da 4C"></div></div>
+   <div class="card" style="overflow-x:auto;margin-top:12px"><table><thead><tr><th>Cliente na 4C</th><th>Tipo</th><th>Data</th><th>Proposta</th><th>Cliente na plataforma</th><th></th></tr></thead><tbody>
+   ${vis.slice(0,500).map((t,i)=>{ const s=t.s; return `<tr><td>${t.x?`<button class="crm-link r-name" data-s4cl="${i}">${esc(s.cliente||"Sem nome")}</button>`:`<b>${esc(s.cliente||"Sem nome")}</b>`}</td>
+    <td class="sub">${s.tipo==="Avulso"?"Serviço avulso":"Plano"}</td><td class="num sub">${s.data?crmData(s.data+"T12:00"):""}</td><td class="num sub">${esc(s.proposta_numero||"")}</td>
+    <td>${t.x?esc(t.x.nome):`<span class="pill neutral">Fora da plataforma</span>`}</td>
+    <td class="right">${s.arquivo_path?`<button class="view-btn ghost" data-sabrir="${escAttr(s.sim_id)}">Abrir PDF</button>`:`<span class="sub">Sem PDF</span>`}</td></tr>`; }).join("")||`<tr><td colspan="6"><div class="empty">Nada encontrado.</div></td></tr>`}
+   </tbody></table></div>`;
+  const qi=sec.querySelector("#s4cQ"); qi.oninput=()=>{ S4C_Q=qi.value; const p=qi.selectionStart; pinta(); const n=sec.querySelector("#s4cQ"); n.focus(); n.setSelectionRange(p,p); };
+  sec.querySelectorAll("[data-s4cl]").forEach(b=>b.onclick=()=>s4cAbrirCliente(vis[+b.dataset.s4cl].x,null));
+  simLigar(sec); };
+ pinta();
+};
+
 // ficha do cliente G-Click: quadro de simulações logo abaixo das propostas
 const _crmFichaClienteSemSim=crmFichaCliente;
 crmFichaCliente=async function(gid){ await _crmFichaClienteSemSim(gid); const emp=EMPRESAS[gid]||{};
