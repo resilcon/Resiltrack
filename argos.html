@@ -510,7 +510,7 @@ TELAS.vivo = async c => {
     <div class="rc">${x.estado === 'offline' ? 'Último sinal ' + dataHoraBR(x.ultimo_contato) : (x.estado === 'ocioso' ? 'Parado desde ' : 'Desde ') + horaBR(x.desde)}</div>
     ${x.estado !== 'offline' && x.recurso ? `<div class="rc">Em: <b>${esc(x.recurso)}</b></div>` : ''}
     ${x.estado !== 'offline' && x.cliente ? `<div class="rc">Cliente: <b>${esc(x.cliente)}</b></div>` : ''}</div>`).join('') || '<div class="vazio">Nenhum computador com o Argos ainda.</div>'}</div>
-  <p class="ajuda">Atualiza sozinho a cada 30 segundos. O Argos não mostra a tela de ninguém: só o programa ou site em uso e o cliente identificado.</p>`;
+  <p class="ajuda">Atualiza sozinho a cada 30 segundos. Ver tela e Acessar aparecem para quem tem permissão, nos computadores com o Argos Controle ligado. A tela não é gravada.</p>`;
   c.querySelectorAll('[data-id]').forEach(el => el.onclick = () => abrirPessoa(el.dataset.id, l.find(x => x.colaborador_id === el.dataset.id).nome));
   clearTimeout(TELAS.vivo.t); TELAS.vivo.t = setTimeout(() => { if (S.aba === 'vivo' && !$('#gaveta').classList.contains('on')) pintar(); }, 30000);
 };
@@ -765,6 +765,350 @@ async function abrirCliente(emp) {
   </div>
   <div class="card" style="margin-top:14px"><h3>Arquivos do cliente abertos no período</h3>${tabela([{t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando}, {t:'Quem', f:x => esc(x.pessoa), v:x => x.pessoa}, {t:'Arquivo', f:x => `<b>${esc(x.nome)}</b><div class="ajuda" style="word-break:break-all">${esc(x.caminho)}</div>`, v:x => x.nome}], d.arquivos || [], {vazio: 'Nenhum arquivo registrado.'})}</div>`;
 }
+
+// ================= ARGOS v0.6 · classificação, bloqueio, tela ao vivo, acesso remoto e tarefas =================
+CAT.distracao = 'Improdutivo';
+Object.assign(IC, {
+  classificar:'<svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/><circle cx="17" cy="7" r="2.2"/><circle cx="14" cy="17" r="2.2"/></svg>',
+  bloqueio:'<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+  tela:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M9 20h6M12 16v4"/><circle cx="12" cy="10" r="2.2"/></svg>',
+  tarefas:'<svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/></svg>'
+});
+ABAS.splice(ABAS.findIndex(a => a[0] === 'alertas'), 0, ['tarefas','Tarefas'], ['classificar','Classificação'], ['bloqueio','Horário e bloqueio'], ['tela','Tela e acesso remoto']);
+Object.assign(TITULOS, {tarefas:'Mesma tarefa, colaboradores diferentes', classificar:'O que é produtivo, neutro ou improdutivo', bloqueio:'Horário de uso e bloqueio', tela:'Tela ao vivo e acesso remoto'});
+
+const rpcR = (acao, p) => rpc(acao, p, 'argos_remoto');
+const rpcT = (acao, p) => rpc(acao, p, 'argos_tarefas');
+const rpcC = (acao, p) => rpc(acao, p, 'argos_admin_v6');
+const ALVO = {app:'Programa', site:'Site ou sistema', titulo:'Função (trecho da janela)', tarefa:'Tarefa do G-Click'};
+const segBR = s => s == null ? '-' : s < 3600 ? Math.round(s / 60) + ' min' : H(s);
+const DEPTO_GC = ['Contabilidade','Fiscal','Pessoal','Societário','Regulatório','Jurídico','Financeiro','IRPF - Imposto de Renda Pessoa Física','Sucesso do Cliente'];
+
+// ---------- Classificação ----------
+TELAS.classificar = async c => {
+  const d = await rpcC('categorias', {}), ed = S.filtros.editor;
+  const optDep = (sel) => `<option value="">Todos os departamentos</option>` + (d.deptos || []).map(x => `<option value="${x.id}" ${sel === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('');
+  const optCat = (sel) => ['produtivo','neutro','distracao'].map(k => `<option value="${k}" ${sel === k ? 'selected' : ''}>${CAT[k]}</option>`).join('');
+  const por = {produtivo:0, neutro:0, distracao:0}; (d.categorias || []).forEach(x => por[x.categoria]++);
+  c.innerHTML = `<div class="grid g4">${kpi('Regras', N((d.categorias || []).length))}${kpi('Produtivo', N(por.produtivo))}${kpi('Neutro', N(por.neutro))}${kpi('Improdutivo', N(por.distracao))}</div>
+  <div class="grid g2" style="margin-top:14px">
+   <div class="card"><h3>Nova regra</h3>
+    <p class="ajuda">A regra de um departamento vale só para ele e passa na frente da regra geral. Exemplo: Instagram improdutivo para todos e produtivo para Comercial, Marketing e TI. Ao salvar, os últimos 30 dias são reclassificados.</p>
+    ${ed ? `<div style="display:grid;gap:8px">
+      <select class="inp" id="cl-a">${Object.entries(ALVO).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>
+      <input class="inp" id="cl-p" placeholder="Trecho. Ex.: excel.exe · youtube · Questor - Escrita Fiscal · Atendimento Digi-Sac">
+      <div style="display:flex;gap:8px"><select class="inp" id="cl-c" style="flex:1">${optCat('produtivo')}</select><select class="inp" id="cl-d" style="flex:1">${optDep('')}</select></div>
+      <button class="btn pri" id="cl-s">Salvar regra</button></div>` : '<div class="vazio">Só quem edita o Argos muda a classificação.</div>'}
+    <p class="ajuda"><b>Programa</b>: nome do .exe. <b>Site ou sistema</b>: nome que aparece em Programas e sites. <b>Função</b>: palavra ou trecho do título da janela (ex.: "folha de pagamento", "SPED"). <b>Tarefa do G-Click</b>: classifica a tarefa na comparação de tarefas.</p></div>
+   <div class="card"><h3>Sem regra ainda <small>o que mais apareceu nos últimos 14 dias sem classificação</small></h3>
+    ${tabela([{t:'Programa ou site', f:x => `<b>${esc(x.recurso || '(sem nome)')}</b><div class="ajuda">${esc(x.app || '')}</div>`, v:x => x.recurso},
+      {t:'Tempo', n:1, f:x => H(x.seg), v:x => x.seg}, {t:'Pessoas', n:1, f:x => N(x.pessoas), v:x => x.pessoas},
+      ...(ed ? [{t:'', f:x => ['produtivo','neutro','distracao'].map(k => `<button class="btn peq rap" data-r="${esc(x.recurso || '')}" data-k="${k}">${CAT[k]}</button>`).join(' ')}] : [])],
+      d.sem_regra || [], {vazio: 'Tudo classificado.'})}</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Regras <small><input class="inp busca" id="cl-q" placeholder="Buscar"> <select class="inp" id="cl-fa"><option value="">Todos os tipos</option>${Object.entries(ALVO).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></small></h3><div id="cl-t"></div></div>`;
+  const pintarT = () => { const q = ($('#cl-q').value || '').toLowerCase(), fa = $('#cl-fa').value;
+    const l = (d.categorias || []).filter(x => (!fa || x.alvo === fa) && (!q || x.padrao.includes(q) || (x.depto || '').toLowerCase().includes(q)));
+    $('#cl-t').innerHTML = tabela([{t:'Tipo', f:x => ALVO[x.alvo] || x.alvo, v:x => x.alvo}, {t:'Contém', f:x => `<code>${esc(x.padrao)}</code>`, v:x => x.padrao},
+      {t:'Classificação', f:x => `<span class="chip ${x.categoria}">${CAT[x.categoria]}</span>`, v:x => x.categoria},
+      {t:'Vale para', f:x => x.depto ? esc(x.depto) : '<span class="chip info">todos</span>', v:x => x.depto || ''},
+      ...(ed ? [{t:'', f:x => `<button class="btn peq rm-c" data-id="${x.id}">Remover</button>`}] : [])], l, {vazio: 'Nenhuma regra.', depois: t => t.querySelectorAll('.rm-c').forEach(b => b.onclick = async () => {
+        try { await rpc('remover_categoria', {id: b.dataset.id}, 'argos_admin'); aviso('Regra removida.'); pintar(); } catch (e) { aviso(e.message); } })}); };
+  $('#cl-q').oninput = pintarT; $('#cl-fa').onchange = pintarT; pintarT();
+  const salvar = async (p) => { try { const r = await rpcC('salvar_categoria', p); aviso(`Regra salva. ${N(r.reclassificados)} registros reclassificados.`); pintar(); } catch (e) { aviso(e.message); } };
+  if ($('#cl-s')) $('#cl-s').onclick = () => $('#cl-p').value.trim().length < 2 ? aviso('Informe o trecho.') : salvar({alvo: $('#cl-a').value, padrao: $('#cl-p').value, categoria: $('#cl-c').value, depto_id: $('#cl-d').value});
+  c.querySelectorAll('.rap').forEach(b => b.onclick = () => salvar({alvo: 'site', padrao: b.dataset.r, categoria: b.dataset.k, depto_id: ''}));
+};
+
+// troca o seletor da aba Programas e sites para gravar pelo modelo novo
+const _recursosV5 = TELAS.recursos;
+TELAS.recursos = async c => { await _recursosV5(c);
+  c.querySelectorAll('.cat').forEach(s => s.onchange = async () => {
+    try { const r = await rpcC('salvar_categoria', {alvo: 'site', padrao: s.dataset.r, categoria: s.value, depto_id: ''}); aviso(`Classificação salva. ${N(r.reclassificados)} registros ajustados.`); } catch (e) { aviso(e.message); } }); };
+
+// ---------- Horário e bloqueio ----------
+TELAS.bloqueio = async c => {
+  const d = await rpcR('bloqueios', {}), cf = d.config || {}, adm = S.filtros.admin, ed = S.filtros.editor;
+  const ligado = cf.bloqueio_ativo === true || cf.bloqueio_ativo === 'true';
+  const estado = p => { const x = p.politica || {};
+    if (p.isento) return '<span class="chip info">isento</span>';
+    if (x.liberado_ate) return `<span class="chip produtivo">liberado até ${horaBR(x.liberado_ate)}</span>`;
+    if (x.bloqueado_agora) return '<span class="chip recusado">bloqueado agora</span>';
+    if (x.folga) return '<span class="chip">folga</span>';
+    return `<span class="chip">bloqueia ${horaBR(x.bloquear_em)}</span>`; };
+  const pes = d.pessoas || [];
+  c.innerHTML = `<div class="grid g4">${kpi('Bloqueio', ligado ? 'Ligado' : 'Desligado', ligado ? 'pela escala do Kronos ID' : 'ligue depois de testar nos computadores piloto')}${kpi('Bloqueados agora', N(pes.filter(p => p.politica?.bloqueado_agora).length))}${kpi('Liberados agora', N(pes.filter(p => p.politica?.liberado_ate).length))}${kpi('Com Argos Controle ligado', N(pes.filter(p => (p.computadores || []).some(x => x.controle)).length), 'de ' + N(pes.length) + ' com Argos')}</div>
+  <div class="grid g2" style="margin-top:14px">
+   <div class="card"><h3>Regras ${adm ? '' : '<small>só administradores mudam</small>'}</h3>
+    ${[['bloqueio_ativo','Bloqueio ligado','bool'],['bloqueio_aviso_min','Avisar quantos minutos antes','num'],['bloqueio_tolerancia_min','Minutos de tolerância depois da saída da escala','num'],
+       ['bloqueio_apos_saida_ponto','Bloquear 5 minutos depois que a pessoa bate a saída','bool'],['bloqueio_folga','Bloquear em fim de semana, feriado e folga','bool'],['bloqueio_antes_entrada_min','Bloquear antes da entrada (minutos antes; vazio = não bloqueia)','num'],
+       ['tela_exige_aceite','Tela ao vivo pede aceite do colaborador','bool'],['remoto_aceite_expediente','Acesso remoto pede aceite durante o expediente','bool']].map(([k, n, t]) =>
+      `<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><label style="flex:1" class="ajuda">${n}</label>${t === 'bool'
+        ? `<select class="inp bq" data-k="${k}" ${adm ? '' : 'disabled'}><option value="true" ${String(cf[k]) === 'true' ? 'selected' : ''}>Sim</option><option value="false" ${String(cf[k]) !== 'true' ? 'selected' : ''}>Não</option></select>`
+        : `<input class="inp bq" data-k="${k}" value="${cf[k] == null ? '' : esc(cf[k])}" style="width:90px" ${adm ? '' : 'disabled'}>`}</div>`).join('')}
+    ${adm ? '<button class="btn pri" id="bq-s">Salvar regras</button>' : ''}
+    <p class="ajuda">O horário vem da escala de cada pessoa no Kronos ID. Escalas que não registram ponto ficam isentas. O aviso aparece na tela do colaborador; depois do horário o Windows é bloqueado e, se a pessoa desbloquear, bloqueia de novo. O gestor libera hora extra aqui, por tempo definido. Durante um acesso remoto o computador não é bloqueado.</p></div>
+   <div class="card"><h3>Liberações recentes</h3>${tabela([{t:'Quem', f:x => `<b>${esc(x.nome)}</b>`, v:x => x.nome}, {t:'Até', f:x => dataHoraBR(x.ate), v:x => x.ate},
+      {t:'Motivo', f:x => esc(x.motivo || ''), v:x => x.motivo || ''}, {t:'Por', f:x => esc(x.por || ''), v:x => x.por || ''},
+      {t:'', f:x => x.ativa && ed ? `<button class="btn peq no cl" data-id="${x.id}">Cancelar</button>` : (x.ativa ? '<span class="chip produtivo">ativa</span>' : '')}], d.liberacoes || [], {vazio: 'Nenhuma liberação ainda.'})}</div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>Hoje, por colaborador</h3>${tabela([
+    {t:'Colaborador', f:x => `<b>${esc(x.nome)}</b><div class="ajuda">${esc(x.depto || '')}</div>`, v:x => x.nome, x:x => x.nome},
+    {t:'Escala hoje', f:x => x.politica?.folga ? 'folga' : `${horaBR(x.politica?.entrada)} às ${horaBR(x.politica?.saida)}`, v:x => x.politica?.entrada || ''},
+    {t:'Batidas', f:x => (x.politica?.batidas || []).map((b, i) => `<span class="chip ${i % 2 ? '' : 'produtivo'}">${horaBR(b)}</span>`).join(' ') || '<span class="ajuda">nenhuma</span>'},
+    {t:'Situação', f:estado, v:x => x.politica?.bloquear_em || ''},
+    {t:'Computador', f:x => (x.computadores || []).map(m => `${esc(m.hostname)} ${m.controle ? '<span class="chip produtivo">controle ligado</span>' : '<span class="chip">sem controle</span>'}`).join('<br>')},
+    ...(ed ? [{t:'', f:x => `<span style="white-space:nowrap"><select class="inp lib-m" data-id="${x.colaborador_id}" style="width:auto"><option value="">Liberar...</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option><option value="480">8 horas</option></select>
+      <button class="btn peq ise" data-id="${x.colaborador_id}" data-v="${x.isento ? 0 : 1}">${x.isento ? 'Tirar isenção' : 'Isentar'}</button></span>`}] : [])], pes, {vazio: 'Nenhum computador com o Argos ainda.'})}</div>
+  <div class="card" style="margin-top:14px"><h3>Histórico <small>avisos, bloqueios, liberações e acessos</small></h3>${tabela([{t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando}, {t:'Colaborador', f:x => esc(x.nome || ''), v:x => x.nome || ''},
+    {t:'O que', f:x => esc(({aviso_bloqueio:'Aviso de fim do expediente', bloqueio:'Computador bloqueado', rebloqueio:'Bloqueado de novo (desbloqueou fora do horário)', liberacao:'Hora extra liberada', remoto_pedido:'Pedido de tela/acesso', remoto_inicio:'Tela/acesso iniciado', remoto_fim:'Tela/acesso encerrado', remoto_recusado:'Pedido recusado', controle_instalado:'Argos Controle instalado'})[x.tipo] || x.tipo), v:x => x.tipo},
+    {t:'Detalhe', f:x => esc([x.detalhe?.modo === 'controlar' ? 'acesso remoto' : x.detalhe?.modo === 'ver' ? 'tela ao vivo' : '', x.detalhe?.minutos ? x.detalhe.minutos + ' min' : '', x.detalhe?.motivo || '', x.detalhe?.erro || ''].filter(Boolean).join(' · ')), v:x => ''},
+    {t:'Por', f:x => esc(x.por || ''), v:x => x.por || ''}], d.eventos || [], {vazio: 'Nada registrado ainda.'})}</div>`;
+  if ($('#bq-s')) $('#bq-s').onclick = async () => { const v = {}; c.querySelectorAll('.bq').forEach(i => { const x = i.value.trim(); v[i.dataset.k] = x === '' ? null : (x === 'true' || x === 'false') ? x === 'true' : isNaN(+x) ? x : +x; });
+    try { await rpc('salvar_config', {valores: v}, 'argos_admin'); aviso('Regras salvas. Os computadores recebem em até 5 segundos.'); pintar(); } catch (e) { aviso(e.message); } };
+  c.querySelectorAll('.lib-m').forEach(s => s.onchange = async () => { if (!s.value) return; const motivo = prompt('Motivo da liberação (opcional):', 'Hora extra') ?? null; if (motivo === null) { s.value = ''; return; }
+    try { await rpcR('liberar', {colaborador_id: s.dataset.id, minutos: +s.value, motivo}); aviso('Liberado.'); pintar(); } catch (e) { aviso(e.message); } });
+  c.querySelectorAll('.ise').forEach(b => b.onclick = async () => { const isento = b.dataset.v === '1'; const motivo = isento ? prompt('Por que essa pessoa fica sem bloqueio?', 'Diretoria') : ''; if (isento && motivo === null) return;
+    try { await rpcR('isentar', {colaborador_id: b.dataset.id, isento, motivo}); pintar(); } catch (e) { aviso(e.message); } });
+  c.querySelectorAll('.cl').forEach(b => b.onclick = async () => { try { await rpcR('cancelar_liberacao', {id: b.dataset.id}); pintar(); } catch (e) { aviso(e.message); } });
+};
+
+// ---------- Tela ao vivo e acesso remoto ----------
+let MAQ = null;
+async function maquinas(forcar) { if (!MAQ || forcar) { try { MAQ = (await rpcR('bloqueios', {})).pessoas || []; } catch (e) { MAQ = []; } } return MAQ; }
+const maqDe = id => ((MAQ || []).find(p => p.colaborador_id === id)?.computadores || []);
+const podeRemoto = () => !!S.filtros.admin || !!S.filtros.remoto;
+
+TELAS.tela = async c => {
+  const [pes, ses] = await Promise.all([maquinas(true), rpcR('sessoes', {}).catch(e => { if (/permiss/.test(e.message)) return null; throw e; })]);
+  if (ses === null) { c.innerHTML = '<div class="card vazio">Você não tem permissão para tela ao vivo e acesso remoto. Peça ao administrador a permissão "argos_remoto".</div>'; return; }
+  const lista = pes.flatMap(p => (p.computadores || []).map(m => ({...m, nome: p.nome, depto: p.depto, colaborador_id: p.colaborador_id})));
+  c.innerHTML = `<div class="grid g4">${kpi('Computadores', N(lista.length))}${kpi('Prontos para conectar', N(lista.filter(m => m.controle).length), 'Argos Controle ligado agora')}${kpi('Sessões hoje', N(ses.filter(s => (s.quando || '').slice(0, 10) === hoje()).length))}${kpi('Recusadas', N(ses.filter(s => s.status === 'recusado').length), 'no histórico')}</div>
+  <div class="card" style="margin-top:14px"><h3>Computadores <small>a imagem passa ao vivo e não é gravada · fica registrado quem acessou, quando e por quanto tempo</small></h3>
+   ${tabela([{t:'Colaborador', f:x => `<b>${esc(x.nome)}</b><div class="ajuda">${esc(x.depto || '')}</div>`, v:x => x.nome}, {t:'Computador', f:x => esc(x.hostname), v:x => x.hostname},
+     {t:'Argos Controle', f:x => x.controle ? `<span class="chip produtivo">ligado</span> <span class="ajuda">${esc(x.controle_versao || '')}</span>` : '<span class="chip">desligado ou não instalado</span>', v:x => x.controle ? 1 : 0},
+     {t:'', f:x => x.controle ? `<button class="btn peq ver" data-id="${x.id}">Ver tela</button> <button class="btn peq pri ace" data-id="${x.id}">Acessar</button>` : ''}], lista, {vazio: 'Nenhum computador com o Argos ainda.',
+     depois: t => { t.querySelectorAll('.ver').forEach(b => b.onclick = () => abrirTela(lista.find(m => m.id === b.dataset.id), 'ver'));
+                    t.querySelectorAll('.ace').forEach(b => b.onclick = () => abrirTela(lista.find(m => m.id === b.dataset.id), 'controlar')); }})}
+   <p class="ajuda">Ver tela: só olhar, sem mexer. Acessar: usar mouse e teclado. Durante o expediente o acesso pede aceite do colaborador; com o computador bloqueado ou fora do horário entra direto. Enquanto durar, uma faixa no topo da tela do colaborador avisa quem está conectado.</p></div>
+  <div class="card" style="margin-top:14px"><h3>Histórico de sessões <small><button class="btn peq" id="csv">Exportar</button></small></h3>${tabela(COLS_SES, ses, {vazio: 'Nenhuma sessão ainda.'})}</div>`;
+  $('#csv').onclick = () => csv('argos_sessoes_remotas', COLS_SES, ses);
+};
+const COLS_SES = [{t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando, x:x => x.quando}, {t:'Colaborador', f:x => `<b>${esc(x.colaborador || '')}</b><div class="ajuda">${esc(x.hostname || '')}</div>`, v:x => x.colaborador || '', x:x => x.colaborador},
+  {t:'Tipo', f:x => x.modo === 'controlar' ? 'acesso remoto' : 'tela ao vivo', v:x => x.modo, x:x => x.modo}, {t:'Quem pediu', f:x => esc(x.pedido_por), v:x => x.pedido_por, x:x => x.pedido_por},
+  {t:'Aceite', f:x => x.exige_aceite ? 'pedido' : 'direto', v:x => x.exige_aceite ? 1 : 0, x:x => x.exige_aceite}, {t:'Duração', n:1, f:x => x.segundos != null ? H(x.segundos) : '-', v:x => x.segundos || 0, x:x => x.segundos},
+  {t:'Situação', f:x => `<span class="chip ${x.status === 'recusado' || x.status === 'falhou' ? 'recusado' : x.status === 'conectado' ? 'produtivo' : ''}">${esc(x.status)}</span>${x.erro ? `<div class="ajuda">${esc(x.erro)}</div>` : ''}`, v:x => x.status, x:x => x.status},
+  {t:'Motivo', f:x => esc(x.motivo || ''), v:x => x.motivo || '', x:x => x.motivo}];
+
+// visualizador: o computador manda quadros JPEG pelo canal Realtime da sessão; o painel manda mouse e teclado no mesmo canal
+let VIS = null;
+async function abrirTela(m, modo) {
+  if (!m) return;
+  if (DEMO) return aviso('No modo demonstração não há computador de verdade para conectar.');
+  const motivo = modo === 'controlar' ? prompt(`Motivo do acesso ao computador de ${m.nome} (aparece para o colaborador):`, 'Suporte de TI') : '';
+  if (modo === 'controlar' && motivo === null) return;
+  fecharTela();
+  const ov = document.createElement('div'); ov.className = 'vis'; ov.id = 'vis';
+  ov.innerHTML = `<div class="vis-barra"><b>${esc(m.nome)}</b><span class="ajuda" style="color:#cfe3ea">${esc(m.hostname)} · ${modo === 'controlar' ? 'acesso remoto' : 'tela ao vivo, sem gravar'}</span>
+    <span id="vis-st" class="chip">pedindo...</span><span style="flex:1"></span>
+    <select class="inp" id="vis-mon" title="Monitor"></select>
+    <select class="inp" id="vis-q" title="Qualidade"><option value="1024|45">Leve</option><option value="1366|55" selected>Normal</option><option value="1920|70">Nítida</option></select>
+    ${modo === 'controlar' ? '<button class="btn peq" id="vis-tx">Colar texto</button>' : ''}
+    <button class="btn peq no" id="vis-x">Encerrar</button></div>
+    <div class="vis-area"><canvas id="vis-c" tabindex="0"></canvas><div class="vis-msg" id="vis-msg">Aguardando o computador...</div></div>`;
+  document.body.appendChild(ov);
+  const st = t => { const e = $('#vis-st'); if (e) e.textContent = t; }, msg = t => { const e = $('#vis-msg'); if (e) { e.textContent = t; e.style.display = t ? 'flex' : 'none'; } };
+  const cv = $('#vis-c'), ctx = cv.getContext('2d');
+  VIS = {id: null, ch: null, fila: [], t: null, fim: false};
+  $('#vis-x').onclick = () => fecharTela();
+  let r;
+  try { r = await rpcR('pedir', {dispositivo_id: m.id, modo, motivo}); }
+  catch (e) { st('erro'); msg(e.message); return; }
+  VIS.id = r.id;
+  st(r.exige_aceite ? 'esperando o colaborador aceitar' : 'conectando');
+  msg(r.exige_aceite ? `Pedido enviado. ${m.nome} precisa clicar em Sim no aviso que apareceu na tela.` : 'Conectando...');
+  const ch = sb.channel('argos-tela:' + r.canal, {config: {broadcast: {self: false, ack: false}}});
+  VIS.ch = ch;
+  let primeiro = true, ultimo = Date.now();
+  ch.on('broadcast', {event: 'q'}, ({payload: p}) => {
+    ultimo = Date.now();
+    if (primeiro) { primeiro = false; st(modo === 'controlar' ? 'conectado · controlando' : 'conectado · só vendo'); msg(''); cv.focus(); }
+    const sel = $('#vis-mon');
+    if (sel && (p.mons || []).length !== sel.options.length) sel.innerHTML = (p.mons || []).map((x, i) => `<option value="${i}">${x.p ? 'Monitor principal' : 'Monitor ' + (i + 1)} (${x.w}x${x.h})</option>`).join('');
+    if (sel) sel.value = String(p.mi || 0);
+    const img = new Image();
+    img.onload = () => { if (cv.width !== img.width || cv.height !== img.height) { cv.width = img.width; cv.height = img.height; } ctx.drawImage(img, 0, 0); };
+    img.src = 'data:image/jpeg;base64,' + p.d;
+  });
+  ch.on('broadcast', {event: 'st'}, ({payload: p}) => { ultimo = Date.now(); if (p.bloqueada) msg('O computador está com a tela bloqueada. A imagem volta quando a pessoa desbloquear.'); });
+  ch.on('broadcast', {event: 'fim'}, ({payload: p}) => { st('encerrado'); msg(p.por === 'colaborador' ? 'O colaborador encerrou o acesso.' : 'Sessão encerrada.'); VIS && (VIS.fim = true); });
+  ch.subscribe(s => { if (s === 'SUBSCRIBED') ch.send({type: 'broadcast', event: 'oi', payload: {}}); });
+  // acompanha o pedido (aceite, recusa) e mantém o computador avisado de que o painel continua aberto
+  VIS.t = setInterval(async () => {
+    if (!VIS || VIS.fim) return;
+    ch.send({type: 'broadcast', event: 'pulso', payload: {}});
+    if (primeiro) { try { const s = await rpcR('status', {id: VIS.id});
+      if (s.status === 'recusado') { st('recusado'); msg('O colaborador não autorizou o acesso.'); VIS.fim = true; }
+      else if (s.status === 'expirado') { st('sem resposta'); msg('O computador não respondeu. Confira se o Argos Controle está ligado.'); VIS.fim = true; }
+      else if (s.status === 'falhou') { st('falhou'); msg('Não foi possível conectar: ' + (s.erro || '')); VIS.fim = true; }
+      else if (s.status === 'aceito' || s.status === 'conectado') ch.send({type: 'broadcast', event: 'oi', payload: {}}); } catch (e) {} }
+    else if (Date.now() - ultimo > 15000) msg('Sem imagem há alguns segundos. A conexão pode ter caído.');
+  }, 3000);
+  $('#vis-mon').onchange = e => ch.send({type: 'broadcast', event: 'cfg', payload: {i: +e.target.value}});
+  $('#vis-q').onchange = e => { const [w, q] = e.target.value.split('|'); ch.send({type: 'broadcast', event: 'cfg', payload: {w: +w, q: +q, i: +($('#vis-mon').value || 0)}}); };
+  if (modo !== 'controlar') return;
+  // entrada: junta os eventos e manda em lotes a cada 80 ms (o canal tem limite de mensagens por segundo)
+  const pos = e => { const b = cv.getBoundingClientRect(); return {x: Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), y: Math.min(1, Math.max(0, (e.clientY - b.top) / b.height))}; };
+  let mm = null; const fila = VIS.fila;
+  VIS.envio = setInterval(() => { if (!VIS || VIS.fim) return; const l = fila.splice(0); if (mm) { l.unshift(mm); mm = null; } if (l.length) ch.send({type: 'broadcast', event: 'in', payload: l}); }, 80);
+  cv.onmousemove = e => { mm = {t: 'mm', ...pos(e)}; };
+  cv.onmousedown = e => { e.preventDefault(); cv.focus(); fila.push({t: 'md', b: e.button, ...pos(e)}); };
+  cv.onmouseup = e => { e.preventDefault(); fila.push({t: 'mu', b: e.button, ...pos(e)}); };
+  cv.oncontextmenu = e => e.preventDefault();
+  cv.onwheel = e => { e.preventDefault(); fila.push({t: 'wh', dy: Math.round(e.deltaY / Math.abs(e.deltaY || 1)) * 120, dx: e.deltaX ? Math.round(e.deltaX / Math.abs(e.deltaX)) * 120 : 0}); };
+  cv.onkeydown = e => { e.preventDefault(); fila.push({t: 'kd', c: e.code}); };
+  cv.onkeyup = e => { e.preventDefault(); fila.push({t: 'ku', c: e.code}); };
+  $('#vis-tx').onclick = () => { const t = prompt('Texto para digitar no computador do colaborador:'); if (t) fila.push({t: 'tx', tx: t.slice(0, 2000)}); cv.focus(); };
+}
+async function fecharTela() {
+  const v = VIS; VIS = null;
+  if (v) { clearInterval(v.t); clearInterval(v.envio);
+    if (v.ch) { try { v.ch.send({type: 'broadcast', event: 'fim', payload: {}}); } catch (e) {} setTimeout(() => sb.removeChannel(v.ch), 300); }
+    if (v.id) rpcR('encerrar', {id: v.id}).catch(() => {}); }
+  const o = $('#vis'); if (o) o.remove();
+}
+window.addEventListener('beforeunload', () => { if (VIS && VIS.id) rpcR('encerrar', {id: VIS.id}); });
+
+// botões nos cartões da aba Ao vivo
+const _vivoV5 = TELAS.vivo;
+TELAS.vivo = async c => { await _vivoV5(c); if (!podeRemoto()) return; await maquinas(true);
+  c.querySelectorAll('.cl[data-id]').forEach(el => { const m = maqDe(el.dataset.id).find(x => x.controle); if (!m) return;
+    const p = (MAQ || []).find(x => x.colaborador_id === el.dataset.id);
+    const box = document.createElement('div'); box.style.cssText = 'display:flex;gap:6px;margin-top:10px';
+    box.innerHTML = `<button class="btn peq">Ver tela</button><button class="btn peq pri">Acessar</button>`;
+    const [bv, ba] = box.querySelectorAll('button');
+    bv.onclick = e => { e.stopPropagation(); abrirTela({...m, nome: p.nome}, 'ver'); };
+    ba.onclick = e => { e.stopPropagation(); abrirTela({...m, nome: p.nome}, 'controlar'); };
+    el.appendChild(box); }); };
+
+// ---------- Tarefas: mesma tarefa, colaboradores diferentes ----------
+const T = {dias: 60, dep: ''};
+TELAS.tarefas = async c => {
+  const de = addDias(hoje(), -T.dias + 1);
+  c.innerHTML = `<div class="card"><div class="vazio">Calculando as tarefas dos últimos ${T.dias} dias...</div></div>`;
+  const l = await rpcT('lista', {de, ate: hoje(), departamento: T.dep});
+  const exc = l.reduce((a, x) => a + (x.excesso_seg || 0), 0);
+  const cols = [
+    {t:'Tarefa', f:x => `<b>${esc(x.chave)}</b><div class="ajuda">${esc(x.departamento || '')}${x.categoria ? ` · <span class="chip ${x.categoria}">${CAT[x.categoria]}</span>` : ''}</div>`, v:x => x.chave, x:x => x.chave},
+    {t:'Execuções', n:1, f:x => N(x.execucoes), v:x => x.execucoes}, {t:'Pessoas', n:1, f:x => N(x.pessoas), v:x => x.pessoas},
+    {t:'Tempo típico', n:1, d:'Mediana das execuções', f:x => segBR(x.mediana_seg), v:x => x.mediana_seg, x:x => Math.round(x.mediana_seg / 60)},
+    {t:'Faixa comum', n:1, d:'Metade das execuções fica entre estes dois tempos', f:x => `${segBR(x.p25_seg)} a ${segBR(x.p75_seg)}`, v:x => x.p75_seg - x.p25_seg},
+    {t:'Tempo padrão', n:1, f:x => x.padrao_min ? `<b>${N(x.padrao_min)} min</b>` : '<span class="ajuda">definir</span>', v:x => x.padrao_min || 0, x:x => x.padrao_min},
+    {t:'Acima do típico', n:1, d:'Soma do tempo das execuções que passaram da mediana: onde há mais ganho', f:x => `<span class="${x.excesso_seg > 7200 ? 'desce' : ''}">${H(x.excesso_seg)}</span>`, v:x => x.excesso_seg, x:x => Math.round(x.excesso_seg / 60)}];
+  c.innerHTML = `<div class="grid g4">${kpi('Tarefas comparáveis', N(l.length), 'com 3 execuções ou mais')}${kpi('Execuções', N(l.reduce((a, x) => a + x.execucoes, 0)))}${kpi('Tempo acima do típico', H(exc), 'potencial de ganho no período')}${kpi('Com tempo padrão', N(l.filter(x => x.padrao_min).length))}</div>
+  <div class="card" style="margin-top:14px"><h3>Tarefas <small><select class="inp" id="tf-dep"><option value="">Todos os departamentos</option>${DEPTO_GC.map(d => `<option ${T.dep === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+    <select class="inp" id="tf-dias">${[30, 60, 90, 180].map(n => `<option value="${n}" ${T.dias === n ? 'selected' : ''}>Últimos ${n} dias</option>`).join('')}</select>
+    <input class="inp busca" id="tf-q" placeholder="Buscar tarefa"> <button class="btn peq" id="csv">Exportar</button></small></h3>
+    <p class="ajuda">Vem do tempo lançado no G-Click. Execução = a mesma tarefa, do mesmo cliente, pela mesma pessoa (os lançamentos são somados). Lançamentos com menos de 1 minuto não contam. A lista começa pelas tarefas com mais tempo acima do típico. Clique para comparar quem faz.</p><div id="tf-t"></div></div>`;
+  const pt = () => { const q = ($('#tf-q').value || '').toLowerCase(); $('#tf-t').innerHTML = tabela(cols, l.filter(x => !q || x.chave.toLowerCase().includes(q)), {clique: x => abrirTarefa(x.chave), vazio: 'Nenhuma tarefa com 3 execuções ou mais no período.'}); };
+  $('#tf-q').oninput = pt; pt();
+  $('#tf-dep').onchange = e => { T.dep = e.target.value; pintar(); };
+  $('#tf-dias').onchange = e => { T.dias = +e.target.value; pintar(); };
+  $('#csv').onclick = () => csv('argos_tarefas', cols, l);
+};
+
+async function abrirTarefa(chave) {
+  abrirGaveta(`<div class="cab"><h2>${esc(chave)}</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div><div class="vazio">Comparando...</div>`);
+  const de = addDias(hoje(), -T.dias + 1);
+  const d = await rpcT('detalhe', {chave, de, ate: hoje(), departamento: T.dep});
+  const eq = d.equipe || {}, pd = d.padrao, ref = pd ? pd.minutos * 60 : eq.mediana_seg;
+  const pes = d.pessoas || [], max = Math.max(...pes.map(p => p.mediana_seg || 0), ref || 0, 1);
+  const melhor = pes.filter(p => p.execucoes >= 2)[0];
+  const sug = melhor ? Math.round(Math.min(melhor.mediana_seg, eq.mediana_seg) / 60) : Math.round((eq.mediana_seg || 0) / 60);
+  const barra = p => { const w = p.mediana_seg / max * 100, cor = ref && p.mediana_seg > ref * 1.25 ? 'var(--c-dis)' : 'var(--c-prod)';
+    return `<div style="position:relative;height:12px;background:var(--card2);border-radius:6px;border:1px solid var(--borda)"><i style="position:absolute;left:0;top:0;bottom:0;width:${w}%;background:${cor};border-radius:6px"></i>${ref ? `<i title="referência" style="position:absolute;top:-3px;bottom:-3px;left:${ref / max * 100}%;width:2px;background:var(--tinta)"></i>` : ''}</div>`; };
+  $('#gpn').innerHTML = `<div class="cab"><h2>${esc(chave)}</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div>
+  <div class="grid g4">${kpi('Execuções', N(eq.execucoes), `${N(pes.length)} pessoa(s) · últimos ${T.dias} dias`)}${kpi('Tempo típico da equipe', segBR(eq.mediana_seg), 'média ' + segBR(eq.media_seg))}${kpi('Mais rápido (mediana)', melhor ? segBR(melhor.mediana_seg) : '-', melhor ? esc(melhor.nome) : '')}${kpi('Tempo padrão', pd ? N(pd.minutos) + ' min' : 'não definido', pd ? 'por ' + esc(pd.por || '') : 'sugestão: ' + sug + ' min')}</div>
+  <div class="card" style="margin-top:14px"><h3>Por colaborador <small>barra = tempo típico de cada um · risco preto = ${pd ? 'tempo padrão' : 'típico da equipe'}</small></h3>
+   ${tabela([{t:'Colaborador', f:x => `<b>${esc(x.nome)}</b>`, v:x => x.nome, x:x => x.nome}, {t:'Execuções', n:1, f:x => N(x.execucoes), v:x => x.execucoes},
+     {t:'Típico', n:1, f:x => segBR(x.mediana_seg), v:x => x.mediana_seg, x:x => Math.round(x.mediana_seg / 60)}, {t:'', f:x => `<div style="min-width:160px">${barra(x)}</div>`},
+     {t:'Mais rápida / mais lenta', n:1, f:x => `${segBR(x.min_seg)} / ${segBR(x.max_seg)}`, v:x => x.max_seg - x.min_seg},
+     {t:'vs referência', n:1, f:x => ref ? `<span class="${x.mediana_seg > ref ? 'desce' : 'sobe'}">${x.mediana_seg > ref ? '+' : ''}${Math.round((x.mediana_seg / ref - 1) * 100)}%</span>` : '-', v:x => ref ? x.mediana_seg / ref : 0},
+     {t:'Clientes', n:1, f:x => N(x.clientes), v:x => x.clientes},
+     {t:'No Argos', d:'Só para quem tem o Argos instalado: trocas de programa por execução, tempo ativo e produtivo durante a tarefa', f:x => x.com_argos ? `${N(x.trocas_por_exec)} trocas/exec · ${P(x.ativo_pct)} ativo · ${P(x.produtivo_pct)} produtivo${x.improdutivo_seg ? ' · <span class="desce">' + H(x.improdutivo_seg) + ' improdutivo</span>' : ''}` : '<span class="ajuda">sem Argos</span>', v:x => x.trocas_por_exec || 0}], pes)}</div>
+  <div class="grid g2" style="margin-top:14px">
+   <div class="card"><h3>Tempo padrão</h3>
+    <p class="ajuda">O tempo padrão vira a meta da tarefa: a comparação passa a usar ele como referência e o cronograma de produção pode usar ele no lugar da média.</p>
+    ${S.filtros.editor ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><input class="inp" id="tp-m" type="number" min="1" step="1" value="${pd ? pd.minutos : sug}" style="width:100px"> <span>minutos</span>
+      <input class="inp" id="tp-o" placeholder="Observação (ex.: com conferência)" value="${esc(pd?.obs || '')}" style="flex:1;min-width:180px"><button class="btn pri" id="tp-s">Salvar</button>${pd ? '<button class="btn peq no" id="tp-r">Tirar</button>' : ''}</div>` : '<div class="vazio">Só quem edita o Argos define o tempo padrão.</div>'}</div>
+   <div class="card"><h3>Análise da IA <small><button class="btn peq pri" id="ia-b">Analisar com IA</button></small></h3><div id="ia-r">${(d.analises || [])[0] ? iaHTML(d.analises[0]) : '<div class="vazio">A IA compara quem é mais rápido, o que faz diferente (programas, trocas, pausas) e sugere o tempo padrão e um passo a passo. Ela recebe só números e nomes de programas, nunca a tela.</div>'}</div></div>
+  </div>
+  ${(d.mesmo_cliente || []).length ? `<div class="card" style="margin-top:14px"><h3>Mesmo cliente, pessoas diferentes <small>a comparação mais justa: o tamanho do cliente é o mesmo</small></h3>
+    ${(d.mesmo_cliente || []).slice(0, 15).map(m => `<div class="alerta"><div style="flex:1;min-width:0"><b>${esc(m.cliente || m.inscricao)}</b><div class="ajuda">${(m.execucoes || []).map(e => `${esc(e.nome)} ${segBR(e.seg)}`).join(' · ')}</div></div></div>`).join('')}</div>` : ''}
+  <div class="card" style="margin-top:14px"><h3>Execuções</h3>${tabela([{t:'Quando', f:x => dataHoraBR(x.inicio), v:x => x.inicio}, {t:'Quem', f:x => esc(x.nome), v:x => x.nome}, {t:'Cliente', f:x => esc(x.cliente || ''), v:x => x.cliente || ''},
+    {t:'Tempo', n:1, f:x => segBR(x.seg), v:x => x.seg}, {t:'Lançamentos', n:1, f:x => `${N(x.lancamentos)} em ${N(x.dias)} dia(s)`, v:x => x.lancamentos},
+    {t:'Programas (Argos)', f:x => x.argos?.programas ? x.argos.programas.map(p => `${esc(p.recurso)} ${segBR(p.seg)}`).join(' · ') : '<span class="ajuda">-</span>'}], d.execucoes || [])}</div>`;
+  if ($('#tp-s')) $('#tp-s').onclick = async () => { try { await rpcT('salvar_padrao', {chave, minutos: $('#tp-m').value, obs: $('#tp-o').value}); aviso('Tempo padrão salvo.'); abrirTarefa(chave); } catch (e) { aviso(e.message); } };
+  if ($('#tp-r')) $('#tp-r').onclick = async () => { try { await rpcT('salvar_padrao', {chave, minutos: ''}); aviso('Tempo padrão retirado.'); abrirTarefa(chave); } catch (e) { aviso(e.message); } };
+  $('#ia-b').onclick = async () => { const b = $('#ia-b'); b.disabled = true; $('#ia-r').innerHTML = '<div class="vazio">A IA está comparando as execuções...</div>';
+    try { const { data, error } = await sb.functions.invoke('argos-ia', {body: {chave, de, ate: hoje(), departamento: T.dep}});
+      if (error) { let m = error.message; try { m = (await error.context.json()).erro || m; } catch (x) {} throw new Error(m); }
+      if (data.erro) throw new Error(data.erro);
+      $('#ia-r').innerHTML = iaHTML({resultado: data.resultado, criado_em: new Date().toISOString(), por: 'agora'}); }
+    catch (e) { $('#ia-r').innerHTML = `<div class="vazio">Não deu certo: ${esc(e.message)}</div>`; } b.disabled = false; };
+}
+function iaHTML(a) { const r = a.resultado || {};
+  const lst = (t, l) => (l || []).length ? `<h4 style="margin:12px 0 4px">${t}</h4><ul style="margin:0;padding-left:18px">${l.map(x => `<li>${esc(typeof x === 'string' ? x : (x.texto || JSON.stringify(x)))}</li>`).join('')}</ul>` : '';
+  return `<p class="ajuda">Análise de ${dataHoraBR(a.criado_em)}${a.por ? ' · ' + esc(a.por) : ''}</p><p>${esc(r.resumo || '')}</p>
+   ${r.tempo_padrao_sugerido_min ? `<p><b>Tempo padrão sugerido: ${N(r.tempo_padrao_sugerido_min)} min</b> ${esc(r.porque_tempo || '')}</p>` : ''}
+   ${lst('O que os mais rápidos fazem diferente', r.boas_praticas)}${lst('Pontos de atenção', r.pontos_atencao)}${lst('Passo a passo recomendado', r.passo_a_passo)}${lst('Por pessoa', (r.por_pessoa || []).map(p => `${p.nome}: ${p.observacao}`))}
+   ${r.limites ? `<p class="ajuda" style="margin-top:10px">${esc(r.limites)}</p>` : ''}`; }
+
+// estilos do visualizador
+(() => { const s = document.createElement('style'); s.textContent = `
+.vis{position:fixed;inset:0;z-index:80;background:#06141c;display:flex;flex-direction:column}
+.vis-barra{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f3a55;color:#fff;flex-wrap:wrap}
+.vis-barra .inp{padding:6px 10px;font-size:12px}
+.vis-area{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;padding:8px}
+.vis-area canvas{max-width:100%;max-height:100%;background:#000;outline:none;cursor:default;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.vis-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#d7e7ec;font-size:15px;text-align:center;padding:30px;pointer-events:none}
+`; document.head.appendChild(s); })();
+
+// dados de exemplo das telas novas (?demo=1)
+const _demoV5 = demo;
+demo = function (acao, p) {
+  const N0 = ['Marci Sousa','Donizete Costa','Bruno Silva','Esther Lima','Clissy Santana','Lucas Cabral'];
+  const agora = Date.now(), iso = m => new Date(agora + m * 60000).toISOString();
+  if (acao === 'categorias') return {deptos: [{id: 'd1', nome: 'Departamento Fiscal'}, {id: 'd2', nome: 'Comercial, Marketing e TI'}],
+    categorias: [{id: 1, alvo: 'app', padrao: 'excel.exe', categoria: 'produtivo'}, {id: 2, alvo: 'site', padrao: 'youtube', categoria: 'distracao'}, {id: 3, alvo: 'site', padrao: 'instagram', categoria: 'distracao'},
+      {id: 4, alvo: 'site', padrao: 'instagram', categoria: 'produtivo', depto_id: 'd2', depto: 'Comercial, Marketing e TI'}, {id: 5, alvo: 'titulo', padrao: 'escrita fiscal', categoria: 'produtivo', depto_id: 'd1', depto: 'Departamento Fiscal'},
+      {id: 6, alvo: 'tarefa', padrao: 'atendimento digi-sac', categoria: 'neutro'}],
+    sem_regra: [{recurso: 'Spotify', app: 'spotify.exe', seg: 15400, pessoas: 4}, {recurso: 'Receita Federal - e-CAC', app: 'chrome.exe', seg: 12100, pessoas: 6}, {recurso: 'Canva', app: 'msedge.exe', seg: 5300, pessoas: 2}]};
+  if (acao === 'bloqueios') return {config: {bloqueio_ativo: false, bloqueio_aviso_min: 10, bloqueio_tolerancia_min: 15, bloqueio_apos_saida_ponto: true, bloqueio_folga: true, bloqueio_antes_entrada_min: null, tela_exige_aceite: false, remoto_aceite_expediente: true},
+    pessoas: N0.map((n, i) => ({colaborador_id: 'c' + i, nome: n, depto: 'Departamento Fiscal', isento: i === 5,
+      politica: {entrada: iso(-480), saida: iso(40), bloquear_em: iso(55 - i * 30), bloqueado_agora: i === 3, liberado_ate: i === 2 ? iso(90) : null, folga: false, batidas: [iso(-480), iso(-240), iso(-180)].slice(0, i % 4)},
+      computadores: [{id: 'm' + i, hostname: 'DESKTOP-' + (1000 + i), controle: i !== 4, controle_versao: '0.6.0'}]})),
+    liberacoes: [{id: 1, nome: N0[2], inicio: iso(-10), ate: iso(90), motivo: 'Fechamento do mês', por: 'marcus.barros@resilcon.com.br', ativa: true}],
+    eventos: [{quando: iso(-5), tipo: 'liberacao', nome: N0[2], por: 'marcus.barros@resilcon.com.br', detalhe: {minutos: 100, motivo: 'Fechamento do mês'}}, {quando: iso(-60), tipo: 'bloqueio', nome: N0[3], detalhe: {motivo: 'saída registrada no ponto'}}]};
+  if (acao === 'sessoes') return [{id: 's1', quando: iso(-30), modo: 'controlar', status: 'encerrado', pedido_por: 'marcus.barros@resilcon.com.br', colaborador: N0[0], hostname: 'DESKTOP-1000', exige_aceite: true, segundos: 840, motivo: 'Instalar certificado digital'},
+    {id: 's2', quando: iso(-90), modo: 'ver', status: 'encerrado', pedido_por: 'marcus.barros@resilcon.com.br', colaborador: N0[1], hostname: 'DESKTOP-1001', exige_aceite: false, segundos: 300}];
+  if (acao === 'lista') return [['Tributação de Folha de Pagamento (Empregados) · DAE', 'Pessoal', 104, 6, 900, 1500], ['Fechamento Contábil - Mensal (A) · Lançamentos Contábeis', 'Contabilidade', 87, 8, 2400, 5200], ['Controle de Certidões Negativas (CND) - Trimestral · Verificar Certidões Federais', 'Contabilidade', 85, 2, 300, 700]]
+    .map(([chave, dep, n, pes, med, p75], i) => ({chave, departamento: dep, execucoes: n, pessoas: pes, clientes: n - 10, mediana_seg: med, media_seg: med * 1.2, p25_seg: med * 0.6, p75_seg: p75, total_seg: med * n, excesso_seg: (p75 - med) * n / 2, padrao_min: i === 0 ? 14 : null}));
+  if (acao === 'detalhe') return {chave: p.chave, padrao: {minutos: 14, por: 'marcus.barros@resilcon.com.br'}, equipe: {mediana_seg: 900, media_seg: 1080, execucoes: 104},
+    pessoas: N0.map((n, i) => ({nome: n, execucoes: 20 - i * 2, mediana_seg: 600 + i * 180, media_seg: 700 + i * 200, min_seg: 300 + i * 60, max_seg: 1500 + i * 300, clientes: 15 - i, com_argos: i < 2 ? 5 : 0, trocas_por_exec: 8 + i * 6, ativo_pct: 92 - i * 6, produtivo_pct: 88 - i * 5, improdutivo_seg: i * 240})),
+    mesmo_cliente: [{cliente: 'GRAM FARMA DROGARIA LTDA', execucoes: [{nome: N0[0], seg: 540}, {nome: N0[3], seg: 1320}]}],
+    execucoes: N0.map((n, i) => ({nome: n, cliente: 'Cliente ' + (i + 1), inicio: iso(-i * 600), seg: 600 + i * 180, dias: 1, lancamentos: 2, argos: i < 2 ? {programas: [{recurso: 'Questor - Folha', seg: 420}, {recurso: 'Excel', seg: 120}]} : null})),
+    analises: []};
+  return _demoV5(acao, p);
+};
+
+// a aba Configurações antiga grava a classificação pelo modelo novo (com departamento)
+const _configV5 = TELAS.config;
+TELAS.config = async c => { await _configV5(c);
+  const b = c.querySelector('#ct-s'); if (!b) return;
+  b.onclick = async () => { if (!$('#ct-p').value.trim()) return aviso('Informe o trecho.');
+    try { const r = await rpcC('salvar_categoria', {alvo: $('#ct-a').value, padrao: $('#ct-p').value, categoria: $('#ct-c').value, depto_id: ''}); aviso(`Classificação salva. ${N(r.reclassificados)} registros ajustados.`); pintar(); } catch (e) { aviso(e.message); } };
+  const sel = c.querySelector('#ct-c'); if (sel) sel.querySelector('option[value="distracao"]').textContent = 'Improdutivo'; };
 
 // ---------- início ----------
 async function iniciar() {
