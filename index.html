@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.74 (propostas da 4C ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.75 (busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -12515,6 +12515,23 @@ async function propEnviarVarios(fs,aoMudar){
  crmToast(`${ok} PDF(s) guardado(s)`+(sem.length?`. ${sem.length} sem número de proposta no nome`:"")+(erros.length?`. Erros: ${erros.join("; ").slice(0,240)}`:""));
  aoMudar&&aoMudar();
 }
+async function propBuscar4C(aoMudar,btn){
+ let ok=0, pular=0, semPdf=0, erros=[];
+ try{
+  const tok=(await sb.auth.getSession()).data.session?.access_token||"";
+  for(let i=0;i<20;i++){
+   if(btn) btn.textContent=`Buscando… ${ok} guardado(s)`;
+   const r=await fetch(`${SUPABASE_URL}/functions/v1/crm-propostas-pdf`,{method:"POST",headers:{Authorization:"Bearer "+tok,apikey:SUPABASE_KEY,"Content-Type":"application/json"},body:JSON.stringify({max:12,pular})});
+   const j=await r.json().catch(()=>({}));
+   if(!r.ok||j.erro){ erros.push(j.erro||("HTTP "+r.status)); break; }
+   ok+=j.ok; (j.erros||[]).forEach(x=>erros.push(x)); semPdf=j.sem_pdf;
+   pular+=j.tentadas-j.ok;
+   if(!j.tentadas||j.tentadas<12) break;
+  }
+ }catch(e){ erros.push(String(e&&e.message||e)); }
+ crmToast(`${ok} PDF(s) trazido(s) da 4C`+(semPdf?`. ${semPdf} ainda sem PDF (a 4C só entrega depois de gerado no app, envie esses pelo botão de PDFs)`:"")+(erros.length?`. Erros: ${erros.join("; ").slice(0,200)}`:""));
+ PROPS=null; PROPS_FALHOU=false; await propCarregar(true); aoMudar&&aoMudar();
+}
 function propModal(cnpj,nome){
  const ps=propDoCnpj(cnpj);
  const m=crmModal("Propostas da 4C",nome||"Cliente",cnpj?crmChip(esc(fmtCnpj(cnpj))):"",`<div class="prop-box">${ps.length?ps.map(propLinhaHTML).join(""):`<p class="sub" style="margin:0">Nenhuma proposta da 4C ligada a este cliente.</p>`}</div>`);
@@ -12547,7 +12564,7 @@ crmContrPinta=function(v){ _crmContrPintaSemProp(v); const box=v.querySelector("
   &&(!q||[t.p.numero,t.p.cliente,t.p.empresa,t.p.cnpj,t.p.plano].join(" ").toLowerCase().includes(q)));
  const fs=[["todas","Todas",todas.length],["com","Com cliente na plataforma",nCom],["sem","Sem cliente na plataforma",todas.length-nCom],["pdf","Sem PDF guardado",nSemPdf]];
  card.innerHTML=`<div class="prop-bar"><div class="ce-tabs" style="margin:0">${fs.map(([k,t,n])=>`<button class="${PROP_F===k?"on":""}" data-pf="${k}">${t} <span class="num">${n}</span></button>`).join("")}</div>
-   <span style="flex:1"></span>${nSemPdf?`<button class="view-btn ghost" data-pvarios>Enviar PDFs (vários)</button>`:""}</div>
+   <span style="flex:1"></span>${nSemPdf?`<button class="view-btn" data-p4c>Buscar PDFs da 4C</button> <button class="view-btn ghost" data-pvarios>Enviar PDFs (vários)</button>`:""}</div>
   <table><thead><tr><th>Proposta</th><th>Cliente</th><th>CNPJ</th><th>Situação</th><th>Plano</th><th class="right">Total</th><th>Data</th><th>Na plataforma</th><th></th></tr></thead><tbody>
   ${vis.slice(0,500).map((t,i)=>{ const p=t.p; return `<tr><td class="num"><b>${esc(p.numero)}</b></td>
    <td><b>${esc(p.empresa||p.cliente||"Sem nome")}</b>${p.empresa&&p.cliente?`<div class="sub">${esc(p.cliente)}</div>`:""}</td>
@@ -12559,6 +12576,7 @@ crmContrPinta=function(v){ _crmContrPintaSemProp(v); const box=v.querySelector("
   </tbody></table>${vis.length>500?`<p class="sub" style="padding:10px 16px;margin:0">Mostrando 500 de ${vis.length}. Use a busca.</p>`:""}`;
  const refaz=()=>crmContrPinta(v);
  card.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{ PROP_F=b.dataset.pf; refaz(); });
+ const b4=card.querySelector("[data-p4c]"); if(b4) b4.onclick=()=>{ b4.disabled=true; propBuscar4C(refaz,b4); };
  const vb=card.querySelector("[data-pvarios]"); if(vb) vb.onclick=()=>propEscolher(true,fs2=>{ vb.disabled=true; vb.textContent="Enviando…"; propEnviarVarios(fs2,refaz); });
  card.querySelectorAll("[data-pcl]").forEach(b=>b.onclick=()=>{ const x=vis[+b.dataset.pcl].x;
   if(x.tipo==="gclick") crmFichaCliente(x.id); else if(x.tipo==="novo"&&podeVendas()) crmFichaNegocio(x.id); else propModal(dig(x.cnpj),x.nome); });
