@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.73 (cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.74 (propostas da 4C ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -12457,6 +12457,130 @@ function waView(v){
       <a class="view-btn" href="whatsapp.html" target="_blank" rel="noopener">Abrir em tela cheia</a></div>
     <iframe class="wa-frame" src="whatsapp.html" title="WhatsApp" style="width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid var(--border);border-radius:12px;background:#eef5f7;display:block"></iframe>`;
 }
+
+// ================= PROPOSTAS DA 4C LIGADAS AOS CLIENTES (Hermes CRM > Contratos e ficha do cliente) =================
+// Dados de comercial.propostas_4c (RPC crm_propostas). A ligação com o cliente é pelo CNPJ. PDF no bucket crm-documentos, pasta propostas/ (RPC crm_proposta_arquivo).
+// Contratos: nova aba "Propostas" e coluna "Proposta" em todas as abas. Ficha do cliente G-Click: quadro "Propostas" logo abaixo dos documentos.
+const PROP_SIT={gerada:["neutral","Gerada"],enviada:["warn","Enviada"],aguardando_assinatura:["warn","Aguardando assinatura"],aprovada_sem_contrato:["warn","Aprovada, sem contrato"],assinado:["good","Assinada"]};
+let PROPS=null, PROPS_CARREGANDO=false, PROPS_FALHOU=false, PROP_F="todas";
+async function propCarregar(forca){
+ if(PROPS_CARREGANDO||(PROPS&&!forca)||(PROPS_FALHOU&&!forca)) return PROPS;
+ PROPS_CARREGANDO=true;
+ try{ const r=await crmRpc("crm_propostas",{p:{}}); PROPS=(r&&r.propostas)||[]; PROPS_FALHOU=false; }
+ catch(e){ PROPS_FALHOU=true; console.warn("propostas:",e); }
+ PROPS_CARREGANDO=false; return PROPS;
+}
+function propDoCnpj(c){ const d=dig(c); if(d.length<11||!PROPS) return []; return PROPS.filter(p=>p.cnpj===d); }
+function propPill(p){ const s=PROP_SIT[p.situacao]||["neutral",p.situacao||"—"]; return `<span class="pill ${s[0]}">${esc(s[1])}</span>`; }
+function propLinhaHTML(p){
+ const sub=[p.plano,p.data?crmData(p.data+"T12:00"):"",p.total!=null?brl(p.total):""].filter(Boolean).join(" · ");
+ return `<div class="prop-it"><div class="prop-tx"><b>Proposta ${esc(p.numero)}</b> ${propPill(p)}${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
+  <div class="prop-ac">${p.arquivo_path?`<button class="view-btn ghost" data-pabrir="${escAttr(p.proposta_id)}">Abrir PDF</button>`
+   :`<button class="view-btn ghost" data-penviar="${escAttr(p.proposta_id)}">Enviar PDF</button>${p.negocio_url?`<a class="txt-btn" href="${escAttr(p.negocio_url)}" target="_blank" rel="noopener">Ver no 4C</a>`:""}`}</div></div>`;
+}
+async function propAbrir(p){
+ if(!p.arquivo_path){ crmToast("O PDF desta proposta ainda não foi enviado."); return; }
+ const w=window.open("","_blank");
+ const {data,error}=await sb.storage.from("crm-documentos").createSignedUrl(p.arquivo_path,120);
+ if(error){ if(w) w.close(); crmToast("Não consegui abrir o PDF."); return; }
+ if(w) w.location=data.signedUrl; else location.href=data.signedUrl;
+}
+async function propGuardarPDF(p,f){
+ if(!f||(f.type&&f.type!=="application/pdf")&&!/\.pdf$/i.test(f.name)) throw new Error("Escolha um arquivo PDF.");
+ if(f.size>25*1024*1024) throw new Error("O PDF passa de 25 MB.");
+ const path=`propostas/${String(p.numero).replace(/[^\w.-]+/g,"_")}_${p.proposta_id}.pdf`;
+ const up=await sb.storage.from("crm-documentos").upload(path,f,{contentType:"application/pdf",upsert:false});
+ if(up.error&&!/already exists|Duplicate/i.test(up.error.message||"")) throw up.error;
+ try{ await crmRpc("crm_proposta_arquivo",{p:{proposta_id:p.proposta_id,arquivo_path:path,tamanho:f.size}}); }
+ catch(e){ if(!up.error) sb.storage.from("crm-documentos").remove([path]).catch(()=>{}); throw e; }
+ p.arquivo_path=path; p.arquivo_tamanho=f.size;
+}
+function propEscolher(multiplo,aoEscolher){
+ const inp=document.createElement("input"); inp.type="file"; inp.accept="application/pdf,.pdf"; inp.multiple=!!multiplo; inp.style.display="none";
+ inp.onchange=()=>{ const fs=[...inp.files]; inp.remove(); if(fs.length) aoEscolher(fs); };
+ document.body.appendChild(inp); inp.click();
+}
+function propLigar(root,aoMudar){
+ root.querySelectorAll("[data-pabrir]").forEach(b=>b.onclick=()=>{ const p=(PROPS||[]).find(x=>x.proposta_id===b.dataset.pabrir); if(p) propAbrir(p); });
+ root.querySelectorAll("[data-penviar]").forEach(b=>b.onclick=()=>{ const p=(PROPS||[]).find(x=>x.proposta_id===b.dataset.penviar); if(!p) return;
+  propEscolher(false,async fs=>{ b.disabled=true; b.textContent="Enviando…";
+   try{ await propGuardarPDF(p,fs[0]); crmToast("PDF da proposta "+p.numero+" guardado"); aoMudar&&aoMudar(); }
+   catch(e){ b.disabled=false; b.textContent="Enviar PDF"; crmToast(crmErro(e)); } }); });
+}
+async function propEnviarVarios(fs,aoMudar){
+ let ok=0, sem=[], erros=[];
+ for(const f of fs){ const m=/(\d{6})/.exec(f.name); const p=m&&(PROPS||[]).find(x=>x.numero===m[1]);
+  if(!p){ sem.push(f.name); continue; } if(p.arquivo_path){ continue; }
+  try{ await propGuardarPDF(p,f); ok++; }catch(e){ erros.push(`${f.name}: ${crmErro(e)}`); } }
+ crmToast(`${ok} PDF(s) guardado(s)`+(sem.length?`. ${sem.length} sem número de proposta no nome`:"")+(erros.length?`. Erros: ${erros.join("; ").slice(0,240)}`:""));
+ aoMudar&&aoMudar();
+}
+function propModal(cnpj,nome){
+ const ps=propDoCnpj(cnpj);
+ const m=crmModal("Propostas da 4C",nome||"Cliente",cnpj?crmChip(esc(fmtCnpj(cnpj))):"",`<div class="prop-box">${ps.length?ps.map(propLinhaHTML).join(""):`<p class="sub" style="margin:0">Nenhuma proposta da 4C ligada a este cliente.</p>`}</div>`);
+ propLigar(m,()=>propModal(cnpj,nome));
+}
+// Contratos: aba Propostas e coluna Proposta
+const _crmContrPintaSemProp=crmContrPinta;
+crmContrPinta=function(v){ _crmContrPintaSemProp(v); const box=v.querySelector("#crmBox"); if(!box) return;
+ if(PROPS===null&&!PROPS_FALHOU){ propCarregar().then(()=>{ if(v.isConnected&&MODE==="crm_contratos") crmContrPinta(v); }); return; }
+ if(!PROPS) return;
+ const emProp=CRMK.aba==="prop", tabs=box.querySelector(".ce-tabs");
+ if(tabs){ if(emProp) tabs.querySelectorAll("button.on").forEach(b=>b.classList.remove("on"));
+  const b=document.createElement("button"); if(emProp) b.className="on"; b.innerHTML=`Propostas <span class="num">${PROPS.length}</span>`;
+  b.onclick=()=>{ CRMK.aba="prop"; crmContrPinta(v); }; tabs.appendChild(b); }
+ if(!emProp){
+  const th=box.querySelector("thead tr"), tb=box.querySelector("tbody"); if(!th||!tb||th.querySelector(".prop-th")) return;
+  const h=document.createElement("th"); h.className="prop-th"; h.textContent="Proposta"; th.lastElementChild.before(h);
+  tb.querySelectorAll("tr").forEach(tr=>{ const c=tr.children; if(c.length<4||c[0].hasAttribute("colspan")) return;
+   const td=document.createElement("td"), d=dig(c[1].textContent), ps=propDoCnpj(d);
+   td.innerHTML=ps.length?`<button class="crm-link" data-pcli="${escAttr(d)}" data-pnome="${escAttr(c[0].firstElementChild?c[0].firstElementChild.textContent:"")}">${propPill(ps[0])} <span class="sub num">${esc(ps[0].numero)}${ps.length>1?` +${ps.length-1}`:""}</span></button>`:`<span class="sub">Sem proposta</span>`;
+   c[c.length-1].before(td); });
+  box.querySelectorAll("[data-pcli]").forEach(b=>b.onclick=()=>propModal(b.dataset.pcli,b.dataset.pnome));
+  return; }
+ // aba Propostas
+ const card=[...box.children].find(c=>c.classList&&c.classList.contains("card")&&c.querySelector("table")); if(!card) return;
+ const cli=new Map(); crmLinhasContrato().forEach(x=>{ const d=dig(x.cnpj); if(d&&!cli.has(d)) cli.set(d,x); });
+ const todas=PROPS.map(p=>({p,x:p.cnpj?cli.get(p.cnpj):null}));
+ const nCom=todas.filter(t=>t.x).length, nSemPdf=todas.filter(t=>!t.p.arquivo_path).length, q=(CRMK.q||"").toLowerCase();
+ const vis=todas.filter(t=>(PROP_F==="todas"||(PROP_F==="com"&&t.x)||(PROP_F==="sem"&&!t.x)||(PROP_F==="pdf"&&!t.p.arquivo_path))
+  &&(!q||[t.p.numero,t.p.cliente,t.p.empresa,t.p.cnpj,t.p.plano].join(" ").toLowerCase().includes(q)));
+ const fs=[["todas","Todas",todas.length],["com","Com cliente na plataforma",nCom],["sem","Sem cliente na plataforma",todas.length-nCom],["pdf","Sem PDF guardado",nSemPdf]];
+ card.innerHTML=`<div class="prop-bar"><div class="ce-tabs" style="margin:0">${fs.map(([k,t,n])=>`<button class="${PROP_F===k?"on":""}" data-pf="${k}">${t} <span class="num">${n}</span></button>`).join("")}</div>
+   <span style="flex:1"></span>${nSemPdf?`<button class="view-btn ghost" data-pvarios>Enviar PDFs (vários)</button>`:""}</div>
+  <table><thead><tr><th>Proposta</th><th>Cliente</th><th>CNPJ</th><th>Situação</th><th>Plano</th><th class="right">Total</th><th>Data</th><th>Na plataforma</th><th></th></tr></thead><tbody>
+  ${vis.slice(0,500).map((t,i)=>{ const p=t.p; return `<tr><td class="num"><b>${esc(p.numero)}</b></td>
+   <td><b>${esc(p.empresa||p.cliente||"Sem nome")}</b>${p.empresa&&p.cliente?`<div class="sub">${esc(p.cliente)}</div>`:""}</td>
+   <td class="num sub">${p.cnpj?esc(fmtCnpj(p.cnpj)):""}</td><td>${propPill(p)}</td><td class="sub">${esc(p.plano||"")}</td>
+   <td class="right num">${p.total!=null?brl(p.total):""}</td><td class="num sub">${p.data?crmData(p.data+"T12:00"):""}</td>
+   <td>${t.x?`<button class="crm-link" data-pcl="${i}">${esc(t.x.nome)}</button>`:`<span class="pill neutral">Fora da plataforma</span>`}</td>
+   <td class="right" style="white-space:nowrap">${p.arquivo_path?`<button class="view-btn ghost" data-pabrir="${escAttr(p.proposta_id)}">Abrir PDF</button>`:`<button class="view-btn ghost" data-penviar="${escAttr(p.proposta_id)}">Enviar PDF</button>`}</td></tr>`; }).join("")
+   ||`<tr><td colspan="9"><div class="empty">Nenhuma proposta nesta lista.</div></td></tr>`}
+  </tbody></table>${vis.length>500?`<p class="sub" style="padding:10px 16px;margin:0">Mostrando 500 de ${vis.length}. Use a busca.</p>`:""}`;
+ const refaz=()=>crmContrPinta(v);
+ card.querySelectorAll("[data-pf]").forEach(b=>b.onclick=()=>{ PROP_F=b.dataset.pf; refaz(); });
+ const vb=card.querySelector("[data-pvarios]"); if(vb) vb.onclick=()=>propEscolher(true,fs2=>{ vb.disabled=true; vb.textContent="Enviando…"; propEnviarVarios(fs2,refaz); });
+ card.querySelectorAll("[data-pcl]").forEach(b=>b.onclick=()=>{ const x=vis[+b.dataset.pcl].x;
+  if(x.tipo==="gclick") crmFichaCliente(x.id); else if(x.tipo==="novo"&&podeVendas()) crmFichaNegocio(x.id); else propModal(dig(x.cnpj),x.nome); });
+ propLigar(card,refaz);
+};
+// ficha do cliente G-Click: quadro de propostas logo abaixo dos documentos
+const _crmFichaClienteSemProp=crmFichaCliente;
+crmFichaCliente=async function(gid){ await _crmFichaClienteSemProp(gid); const emp=EMPRESAS[gid]||{};
+ let col=modal.querySelector(".crm-colline"); if(!col||modal.querySelector(".prop-painel")) return;
+ await propCarregar(); if(!PROPS) return;
+ col=modal.querySelector(".crm-colline"); if(!col||modal.querySelector(".prop-painel")) return;
+ const ps=propDoCnpj(emp.cnpj);
+ const html=`<div class="panel prop-painel" style="margin-top:12px"><h4>Propostas da 4C${ps.length?` (${ps.length})`:""}</h4><div class="prop-box">${ps.length?ps.map(propLinhaHTML).join(""):`<p class="sub" style="margin:0">Nenhuma proposta da 4C ligada a este cliente.</p>`}</div></div>`;
+ const ref=col.querySelector(".doc-painel"); if(ref) ref.insertAdjacentHTML("afterend",html); else col.insertAdjacentHTML("afterbegin",html);
+ const chips=modal.querySelector(".m-chips"); if(chips&&ps.length) chips.insertAdjacentHTML("beforeend",crmChip(`${ps.length} proposta${ps.length>1?"s":""} na 4C`));
+ propLigar(modal.querySelector(".prop-painel"),()=>{ const pn=modal.querySelector(".prop-painel"); if(pn) { pn.remove(); crmFichaCliente(gid); } }); };
+(function(){ const s=document.createElement("style"); s.textContent=`
+.prop-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 16px 4px}
+.prop-it{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--border,#eef1f2)}.prop-it:first-child{border-top:0}
+.prop-tx{flex:1;min-width:0}.prop-tx .sub{font-size:11.5px;overflow-wrap:anywhere}
+.prop-ac{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:700px){.prop-it{flex-wrap:wrap}.prop-ac{width:100%;justify-content:flex-start}}`; document.head.appendChild(s); })();
 
 (async function init(){
   if(!window.supabase){ document.getElementById("loginErr").textContent="Falha ao carregar Supabase."; return; }
