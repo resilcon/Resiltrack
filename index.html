@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.76 (correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.77 (simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -12603,6 +12603,107 @@ crmFichaCliente=async function(gid){ await _crmFichaClienteSemProp(gid); const e
 .prop-tx{flex:1;min-width:0}.prop-tx .sub{font-size:11.5px;overflow-wrap:anywhere}
 .prop-ac{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:700px){.prop-it{flex-wrap:wrap}.prop-ac{width:100%;justify-content:flex-start}}`; document.head.appendChild(s); })();
+
+// ====== SIMULAÇÕES DA 4C LIGADAS AOS CLIENTES ======
+let SIMS=null, SIMS_P=null, SIMS_FALHOU=false, SIM_F="todas";
+function simCarregar(forca){
+ if(SIMS_P) return SIMS_P;
+ if((SIMS&&!forca)||(SIMS_FALHOU&&!forca)) return Promise.resolve(SIMS);
+ SIMS_P=(async()=>{
+  try{ const r=await crmRpc("crm_simulacoes",{p:{}}); SIMS=(r&&r.simulacoes)||[]; SIMS_FALHOU=false; }
+  catch(e){ SIMS_FALHOU=true; console.warn("simulacoes:",e); }
+  SIMS_P=null; return SIMS;
+ })();
+ return SIMS_P;
+}
+function simNorm(s){ return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9 ]+/g," ").replace(/\s+/g," ").trim(); }
+function simDoCliente(cnpj,nome){
+ if(!SIMS) return [];
+ const d=dig(cnpj), n=simNorm(nome);
+ return SIMS.filter(s=>(d.length>=11&&s.cnpj===d)||(n.length>=8&&(()=>{ const c=simNorm(s.cliente); return c&&(c===n||c.includes(n)||(c.length>=8&&n.includes(c))); })()));
+}
+function simLinhaHTML(s){
+ const sub=[s.tipo==="Avulso"?"Serviço avulso":"Plano",s.data?crmData(s.data+"T12:00"):"",s.proposta_numero?"proposta "+s.proposta_numero:""].filter(Boolean).join(" · ");
+ return `<div class="prop-it"><div class="prop-tx"><b>Simulação</b>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
+  <div class="prop-ac">${s.arquivo_path?`<button class="view-btn ghost" data-sabrir="${escAttr(s.sim_id)}">Abrir PDF</button>`:`<span class="sub">Sem PDF</span>`}</div></div>`;
+}
+async function simAbrir(s){
+ if(!s.arquivo_path){ crmToast("Esta simulação ainda não tem PDF."); return; }
+ const w=window.open("","_blank");
+ const {data,error}=await sb.storage.from("crm-documentos").createSignedUrl(s.arquivo_path,120);
+ if(error){ if(w) w.close(); crmToast("Não consegui abrir o PDF."); return; }
+ if(w) w.location=data.signedUrl; else location.href=data.signedUrl;
+}
+function simLigar(root){ root.querySelectorAll("[data-sabrir]").forEach(b=>b.onclick=()=>{ const s=(SIMS||[]).find(x=>x.sim_id===b.dataset.sabrir); if(s) simAbrir(s); }); }
+// nome do arquivo: SIM <id> __ <aaaa-mm-dd> __ <nº proposta ou -> __ <cliente> __ <Plano|Avulso>.pdf
+async function simEnviarVarios(fs,aoMudar){
+ let ok=0, sem=[], erros=[];
+ for(const f of fs){
+  const m=/SIM ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}) __ (\d{4}-\d{2}-\d{2}) __ (\S+) __ (.*) __ (Plano|Avulso)/i.exec(f.name);
+  if(!m){ sem.push(f.name); continue; }
+  const id=m[1].toLowerCase(), path=`simulacoes/${id}.pdf`;
+  if(f.size>25*1024*1024){ erros.push(f.name+": passa de 25 MB"); continue; }
+  try{
+   const up=await sb.storage.from("crm-documentos").upload(path,f,{contentType:"application/pdf",upsert:true});
+   if(up.error) throw up.error;
+   await crmRpc("crm_simulacao_arquivo",{p:{sim_id:id,data:m[2],proposta_numero:/^\d{6}$/.test(m[3])?m[3]:"",cliente:m[4],tipo:m[5],arquivo_path:path,tamanho:f.size}});
+   ok++;
+  }catch(e){ erros.push(`${f.name.slice(0,40)}: ${crmErro(e)}`); }
+ }
+ crmToast(`${ok} simulação(ões) guardada(s)`+(sem.length?`. ${sem.length} arquivo(s) com nome fora do padrão`:"")+(erros.length?`. Erros: ${erros.join("; ").slice(0,240)}`:""));
+ SIMS_FALHOU=false; await simCarregar(true); aoMudar&&aoMudar();
+}
+// Contratos: aba Simulações
+const _crmContrPintaSemSim=crmContrPinta;
+crmContrPinta=function(v){
+ const emSim=CRMK.aba==="sim";
+ if(emSim) CRMK.aba="prop";
+ _crmContrPintaSemSim(v);
+ if(emSim) CRMK.aba="sim";
+ const box=v.querySelector("#crmBox"); if(!box) return;
+ if(SIMS===null&&!SIMS_FALHOU){ simCarregar().then(()=>{ if((SIMS||SIMS_FALHOU)&&v.isConnected&&MODE==="crm_contratos") crmContrPinta(v); }); return; }
+ if(!SIMS) return;
+ const tabs=box.querySelector(".ce-tabs"); if(!tabs||tabs.querySelector(".sim-tab")) return;
+ if(emSim) tabs.querySelectorAll("button.on").forEach(b=>b.classList.remove("on"));
+ const b=document.createElement("button"); b.className=(emSim?"on ":"")+"sim-tab"; b.innerHTML=`Simulações <span class="num">${SIMS.length}</span>`;
+ b.onclick=()=>{ CRMK.aba="sim"; crmContrPinta(v); }; tabs.appendChild(b);
+ if(!emSim) return;
+ const card=[...box.children].find(c=>c.classList&&c.classList.contains("card")); if(!card) return;
+ const cli=[]; crmLinhasContrato().forEach(x=>cli.push(x));
+ const acha=s=>{ const d=s.cnpj; if(d){ const x=cli.find(y=>dig(y.cnpj)===d); if(x) return x; }
+  const n=simNorm(s.cliente); if(n.length<8) return null; return cli.find(y=>{ const c=simNorm(y.nome); return c&&(c===n||(c.length>=8&&(n.includes(c)||c.includes(n)))); })||null; };
+ const todas=SIMS.map(s=>({s,x:acha(s)})), q=(CRMK.q||"").toLowerCase();
+ const nCom=todas.filter(t=>t.x).length, nSemPdf=todas.filter(t=>!t.s.arquivo_path).length;
+ const vis=todas.filter(t=>(SIM_F==="todas"||(SIM_F==="com"&&t.x)||(SIM_F==="sem"&&!t.x))&&(!q||[t.s.cliente,t.s.proposta_numero,t.s.tipo].join(" ").toLowerCase().includes(q)));
+ const fs=[["todas","Todas",todas.length],["com","Com cliente na plataforma",nCom],["sem","Sem cliente na plataforma",todas.length-nCom]];
+ card.innerHTML=`<div class="prop-bar"><div class="ce-tabs" style="margin:0">${fs.map(([k,t,n])=>`<button class="${SIM_F===k?"on":""}" data-sf="${k}">${t} <span class="num">${n}</span></button>`).join("")}</div>
+  <span style="flex:1"></span><button class="view-btn ghost" data-svarios>Enviar PDFs das simulações</button></div>
+  <table><thead><tr><th>Cliente na 4C</th><th>Tipo</th><th>Data</th><th>Proposta</th><th>Na plataforma</th><th></th></tr></thead><tbody>
+  ${vis.slice(0,500).map((t,i)=>{ const s=t.s; return `<tr><td><b>${esc(s.cliente||"Sem nome")}</b></td><td class="sub">${s.tipo==="Avulso"?"Serviço avulso":"Plano"}</td>
+   <td class="num sub">${s.data?crmData(s.data+"T12:00"):""}</td><td class="num sub">${esc(s.proposta_numero||"")}</td>
+   <td>${t.x?`<button class="crm-link" data-scl="${i}">${esc(t.x.nome)}</button>`:`<span class="pill neutral">Fora da plataforma</span>`}</td>
+   <td class="right">${s.arquivo_path?`<button class="view-btn ghost" data-sabrir="${escAttr(s.sim_id)}">Abrir PDF</button>`:`<span class="sub">Sem PDF</span>`}</td></tr>`; }).join("")
+   ||`<tr><td colspan="6"><div class="empty">${SIMS.length?"Nenhuma simulação nesta lista.":"Nenhuma simulação ainda. Use Enviar PDFs das simulações."}</div></td></tr>`}
+  </tbody></table>${vis.length>500?`<p class="sub" style="padding:10px 16px;margin:0">Mostrando 500 de ${vis.length}. Use a busca.</p>`:""}`;
+ const refaz=()=>crmContrPinta(v);
+ card.querySelectorAll("[data-sf]").forEach(x=>x.onclick=()=>{ SIM_F=x.dataset.sf; refaz(); });
+ const vb=card.querySelector("[data-svarios]"); if(vb) vb.onclick=()=>propEscolher(true,fs2=>{ vb.disabled=true; vb.textContent="Enviando…"; simEnviarVarios(fs2,refaz); });
+ card.querySelectorAll("[data-scl]").forEach(x=>x.onclick=()=>{ const c=vis[+x.dataset.scl].x;
+  if(c.tipo==="gclick") crmFichaCliente(c.id); else if(c.tipo==="novo"&&podeVendas()) crmFichaNegocio(c.id); });
+ simLigar(card);
+};
+// ficha do cliente G-Click: quadro de simulações logo abaixo das propostas
+const _crmFichaClienteSemSim=crmFichaCliente;
+crmFichaCliente=async function(gid){ await _crmFichaClienteSemSim(gid); const emp=EMPRESAS[gid]||{};
+ let col=modal.querySelector(".crm-colline"); if(!col||modal.querySelector(".sim-painel")) return;
+ await simCarregar(); if(!SIMS) return;
+ col=modal.querySelector(".crm-colline"); if(!col||modal.querySelector(".sim-painel")) return;
+ const ss=simDoCliente(emp.cnpj,emp.nome);
+ const html=`<div class="panel sim-painel" style="margin-top:12px"><h4>Simulações da 4C${ss.length?` (${ss.length})`:""}</h4><div class="prop-box">${ss.length?ss.map(simLinhaHTML).join(""):`<p class="sub" style="margin:0">Nenhuma simulação da 4C ligada a este cliente.</p>`}</div></div>`;
+ const ref=col.querySelector(".prop-painel")||col.querySelector(".doc-painel"); if(ref) ref.insertAdjacentHTML("afterend",html); else col.insertAdjacentHTML("afterbegin",html);
+ const chips=modal.querySelector(".m-chips"); if(chips&&ss.length) chips.insertAdjacentHTML("beforeend",crmChip(`${ss.length} simulaç${ss.length>1?"ões":"ão"} na 4C`));
+ simLigar(modal.querySelector(".sim-painel")); };
+
 
 (async function init(){
   if(!window.supabase){ document.getElementById("loginErr").textContent="Falha ao carregar Supabase."; return; }
