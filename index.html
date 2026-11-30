@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.77 (simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.78 (simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -12610,7 +12610,7 @@ function simCarregar(forca){
  if(SIMS_P) return SIMS_P;
  if((SIMS&&!forca)||(SIMS_FALHOU&&!forca)) return Promise.resolve(SIMS);
  SIMS_P=(async()=>{
-  try{ const r=await crmRpc("crm_simulacoes",{p:{}}); SIMS=(r&&r.simulacoes)||[]; SIMS_FALHOU=false; }
+  try{ const r=await crmRpc("crm_simulacoes_4c",{p:{}}); SIMS=(r&&r.simulacoes)||[]; SIMS_FALHOU=false; }
   catch(e){ SIMS_FALHOU=true; console.warn("simulacoes:",e); }
   SIMS_P=null; return SIMS;
  })();
@@ -12627,14 +12627,14 @@ function simLinhaHTML(s){
  return `<div class="prop-it"><div class="prop-tx"><b>Simulação</b>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>
   <div class="prop-ac">${s.arquivo_path?`<button class="view-btn ghost" data-sabrir="${escAttr(s.sim_id)}">Abrir PDF</button>`:`<span class="sub">Sem PDF</span>`}</div></div>`;
 }
-async function simAbrir(s){
+async function s4cAbrir(s){
  if(!s.arquivo_path){ crmToast("Esta simulação ainda não tem PDF."); return; }
  const w=window.open("","_blank");
  const {data,error}=await sb.storage.from("crm-documentos").createSignedUrl(s.arquivo_path,120);
  if(error){ if(w) w.close(); crmToast("Não consegui abrir o PDF."); return; }
  if(w) w.location=data.signedUrl; else location.href=data.signedUrl;
 }
-function simLigar(root){ root.querySelectorAll("[data-sabrir]").forEach(b=>b.onclick=()=>{ const s=(SIMS||[]).find(x=>x.sim_id===b.dataset.sabrir); if(s) simAbrir(s); }); }
+function simLigar(root){ root.querySelectorAll("[data-sabrir]").forEach(b=>b.onclick=()=>{ const s=(SIMS||[]).find(x=>x.sim_id===b.dataset.sabrir); if(s) s4cAbrir(s); }); }
 // nome do arquivo: SIM <id> __ <aaaa-mm-dd> __ <nº proposta ou -> __ <cliente> __ <Plano|Avulso>.pdf
 async function simEnviarVarios(fs,aoMudar){
  let ok=0, sem=[], erros=[];
