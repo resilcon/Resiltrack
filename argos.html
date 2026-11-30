@@ -510,7 +510,7 @@ TELAS.vivo = async c => {
     <div class="rc">${x.estado === 'offline' ? 'Último sinal ' + dataHoraBR(x.ultimo_contato) : (x.estado === 'ocioso' ? 'Parado desde ' : 'Desde ') + horaBR(x.desde)}</div>
     ${x.estado !== 'offline' && x.recurso ? `<div class="rc">Em: <b>${esc(x.recurso)}</b></div>` : ''}
     ${x.estado !== 'offline' && x.cliente ? `<div class="rc">Cliente: <b>${esc(x.cliente)}</b></div>` : ''}</div>`).join('') || '<div class="vazio">Nenhum computador com o Argos ainda.</div>'}</div>
-  <p class="ajuda">Atualiza sozinho a cada 30 segundos. Ver tela e Acessar aparecem para quem tem permissão, nos computadores com o Argos Controle ligado. A tela não é gravada.</p>`;
+  <p class="ajuda">Atualiza sozinho a cada 30 segundos. Ver tela, Acessar e Bloquear aparecem para quem tem permissão, nos computadores com o Argos Controle. A tela não é gravada.</p>`;
   c.querySelectorAll('[data-id]').forEach(el => el.onclick = () => abrirPessoa(el.dataset.id, l.find(x => x.colaborador_id === el.dataset.id).nome));
   clearTimeout(TELAS.vivo.t); TELAS.vivo.t = setTimeout(() => { if (S.aba === 'vivo' && !$('#gaveta').classList.contains('on')) pintar(); }, 30000);
 };
@@ -857,13 +857,14 @@ TELAS.bloqueio = async c => {
     {t:'Escala hoje', f:x => x.politica?.folga ? 'folga' : `${horaBR(x.politica?.entrada)} às ${horaBR(x.politica?.saida)}`, v:x => x.politica?.entrada || ''},
     {t:'Batidas', f:x => (x.politica?.batidas || []).map((b, i) => `<span class="chip ${i % 2 ? '' : 'produtivo'}">${horaBR(b)}</span>`).join(' ') || '<span class="ajuda">nenhuma</span>'},
     {t:'Situação', f:estado, v:x => x.politica?.bloquear_em || ''},
-    {t:'Computador', f:x => (x.computadores || []).map(m => `${esc(m.hostname)} ${m.controle ? '<span class="chip produtivo">controle ligado</span>' : '<span class="chip">sem controle</span>'}`).join('<br>')},
+    {t:'Computador', f:x => (x.computadores || []).map(m => `${esc(m.hostname)} ${m.controle ? '<span class="chip produtivo">controle ligado</span>' : '<span class="chip">sem controle</span>'} ${chipBloq(m)} ${podeRemoto() ? btnBloq({...m, nome: x.nome}) : ''}`).join('<br>')},
     ...(ed ? [{t:'', f:x => `<span style="white-space:nowrap"><select class="inp lib-m" data-id="${x.colaborador_id}" style="width:auto"><option value="">Liberar...</option><option value="30">30 min</option><option value="60">1 hora</option><option value="120">2 horas</option><option value="240">4 horas</option><option value="480">8 horas</option></select>
       <button class="btn peq ise" data-id="${x.colaborador_id}" data-v="${x.isento ? 0 : 1}">${x.isento ? 'Tirar isenção' : 'Isentar'}</button></span>`}] : [])], pes, {vazio: 'Nenhum computador com o Argos ainda.'})}</div>
   <div class="card" style="margin-top:14px"><h3>Histórico <small>avisos, bloqueios, liberações e acessos</small></h3>${tabela([{t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando}, {t:'Colaborador', f:x => esc(x.nome || ''), v:x => x.nome || ''},
-    {t:'O que', f:x => esc(({aviso_bloqueio:'Aviso de fim do expediente', bloqueio:'Computador bloqueado', rebloqueio:'Bloqueado de novo (desbloqueou fora do horário)', liberacao:'Hora extra liberada', remoto_pedido:'Pedido de tela/acesso', remoto_inicio:'Tela/acesso iniciado', remoto_fim:'Tela/acesso encerrado', remoto_recusado:'Pedido recusado', controle_instalado:'Argos Controle instalado'})[x.tipo] || x.tipo), v:x => x.tipo},
+    {t:'O que', f:x => esc(({aviso_bloqueio:'Aviso de fim do expediente', bloqueio:'Computador bloqueado', rebloqueio:'Bloqueado de novo (desbloqueou fora do horário)', liberacao:'Hora extra liberada', remoto_pedido:'Pedido de tela/acesso', remoto_inicio:'Tela/acesso iniciado', remoto_fim:'Tela/acesso encerrado', remoto_recusado:'Pedido recusado', controle_instalado:'Argos Controle instalado', bloqueio_ti:'Bloqueado pela TI (botão)', desbloqueio_ti:'Desbloqueado pela TI', bloqueio_ti_aplicado:'Bloqueio da TI aplicado no computador', bloqueio_ti_rebloqueio:'Tentou desbloquear e foi bloqueado de novo', bloqueio_ti_liberado:'Computador recebeu o desbloqueio'})[x.tipo] || x.tipo), v:x => x.tipo},
     {t:'Detalhe', f:x => esc([x.detalhe?.modo === 'controlar' ? 'acesso remoto' : x.detalhe?.modo === 'ver' ? 'tela ao vivo' : '', x.detalhe?.minutos ? x.detalhe.minutos + ' min' : '', x.detalhe?.motivo || '', x.detalhe?.erro || ''].filter(Boolean).join(' · ')), v:x => ''},
     {t:'Por', f:x => esc(x.por || ''), v:x => x.por || ''}], d.eventos || [], {vazio: 'Nada registrado ainda.'})}</div>`;
+  ligarBloq(c, pes.flatMap(p => (p.computadores || []).map(m => ({...m, nome: p.nome}))), () => pintar());
   if ($('#bq-s')) $('#bq-s').onclick = async () => { const v = {}; c.querySelectorAll('.bq').forEach(i => { const x = i.value.trim(); v[i.dataset.k] = x === '' ? null : (x === 'true' || x === 'false') ? x === 'true' : isNaN(+x) ? x : +x; });
     try { await rpc('salvar_config', {valores: v}, 'argos_admin'); aviso('Regras salvas. Os computadores recebem em até 5 segundos.'); pintar(); } catch (e) { aviso(e.message); } };
   c.querySelectorAll('.lib-m').forEach(s => s.onchange = async () => { if (!s.value) return; const motivo = prompt('Motivo da liberação (opcional):', 'Hora extra') ?? null; if (motivo === null) { s.value = ''; return; }
@@ -872,6 +873,25 @@ TELAS.bloqueio = async c => {
     try { await rpcR('isentar', {colaborador_id: b.dataset.id, isento, motivo}); pintar(); } catch (e) { aviso(e.message); } });
   c.querySelectorAll('.cl').forEach(b => b.onclick = async () => { try { await rpcR('cancelar_liberacao', {id: b.dataset.id}); pintar(); } catch (e) { aviso(e.message); } });
 };
+
+// ---------- Bloqueio pela TI (botão vermelho) ----------
+async function bloquearMaquina(m, nome) {
+  const motivo = prompt(`Bloquear o computador de ${nome} agora?\n\nA tela fica vermelha e o Windows bloqueado até alguém desbloquear aqui, mesmo sem internet e depois de reiniciar.\n\nMotivo (aparece na tela do colaborador):`, '');
+  if (motivo === null) return false;
+  if (motivo.trim().length < 3) { aviso('Informe o motivo do bloqueio.'); return false; }
+  try { const r = await rpcR('bloquear', {dispositivo_id: m.id, motivo}); aviso(r.online ? 'Bloqueado. O computador recebe em até 5 segundos.' : 'Bloqueio registrado. O computador está sem sinal agora e bloqueia assim que o Argos Controle conectar.'); return true; }
+  catch (e) { aviso(e.message); return false; }
+}
+async function desbloquearMaquina(m, nome) {
+  if (!confirm(`Desbloquear o computador de ${nome}? A pessoa volta a usar depois de digitar a senha do Windows.`)) return false;
+  try { await rpcR('desbloquear', {dispositivo_id: m.id}); aviso('Desbloqueado. O computador recebe em até 5 segundos.'); return true; } catch (e) { aviso(e.message); return false; }
+}
+const btnBloq = m => m.bloqueado_ti ? `<button class="btn peq ok dbq" data-id="${m.id}">Desbloquear</button>` : `<button class="btn peq vermelho bq-ti" data-id="${m.id}">Bloquear</button>`;
+const chipBloq = m => m.bloqueado_ti ? `<span class="chip" style="background:#c0473b;color:#fff" title="${esc(m.bloqueado_motivo || '')} · ${esc(m.bloqueado_por || '')}">bloqueado pela TI desde ${dataHoraBR(m.bloqueado_desde)}</span>` : '';
+function ligarBloq(raiz, lista, depois) {
+  raiz.querySelectorAll('.bq-ti').forEach(b => b.onclick = async e => { e.stopPropagation(); const m = lista.find(x => x.id === b.dataset.id); if (await bloquearMaquina(m, m.nome)) depois(); });
+  raiz.querySelectorAll('.dbq').forEach(b => b.onclick = async e => { e.stopPropagation(); const m = lista.find(x => x.id === b.dataset.id); if (await desbloquearMaquina(m, m.nome)) depois(); });
+}
 
 // ---------- Tela ao vivo e acesso remoto ----------
 let MAQ = null;
@@ -883,14 +903,16 @@ TELAS.tela = async c => {
   const [pes, ses] = await Promise.all([maquinas(true), rpcR('sessoes', {}).catch(e => { if (/permiss/.test(e.message)) return null; throw e; })]);
   if (ses === null) { c.innerHTML = '<div class="card vazio">Você não tem permissão para tela ao vivo e acesso remoto. Peça ao administrador a permissão "argos_remoto".</div>'; return; }
   const lista = pes.flatMap(p => (p.computadores || []).map(m => ({...m, nome: p.nome, depto: p.depto, colaborador_id: p.colaborador_id})));
-  c.innerHTML = `<div class="grid g4">${kpi('Computadores', N(lista.length))}${kpi('Prontos para conectar', N(lista.filter(m => m.controle).length), 'Argos Controle ligado agora')}${kpi('Sessões hoje', N(ses.filter(s => (s.quando || '').slice(0, 10) === hoje()).length))}${kpi('Recusadas', N(ses.filter(s => s.status === 'recusado').length), 'no histórico')}</div>
+  c.innerHTML = `<div class="grid g4">${kpi('Computadores', N(lista.length))}${kpi('Prontos para conectar', N(lista.filter(m => m.controle).length), 'Argos Controle ligado agora')}${kpi('Sessões hoje', N(ses.filter(s => (s.quando || '').slice(0, 10) === hoje()).length))}${kpi('Bloqueados pela TI', N(lista.filter(m => m.bloqueado_ti).length), N(ses.filter(s => s.status === 'recusado').length) + ' acesso(s) recusado(s) no histórico')}</div>
   <div class="card" style="margin-top:14px"><h3>Computadores <small>a imagem passa ao vivo e não é gravada · fica registrado quem acessou, quando e por quanto tempo</small></h3>
    ${tabela([{t:'Colaborador', f:x => `<b>${esc(x.nome)}</b><div class="ajuda">${esc(x.depto || '')}</div>`, v:x => x.nome}, {t:'Computador', f:x => esc(x.hostname), v:x => x.hostname},
      {t:'Argos Controle', f:x => x.controle ? `<span class="chip produtivo">ligado</span> <span class="ajuda">${esc(x.controle_versao || '')}</span>` : '<span class="chip">desligado ou não instalado</span>', v:x => x.controle ? 1 : 0},
-     {t:'', f:x => x.controle ? `<button class="btn peq ver" data-id="${x.id}">Ver tela</button> <button class="btn peq pri ace" data-id="${x.id}">Acessar</button>` : ''}], lista, {vazio: 'Nenhum computador com o Argos ainda.',
+     {t:'Situação', f:x => chipBloq(x) || '<span class="ajuda">liberado</span>', v:x => x.bloqueado_ti ? 1 : 0},
+     {t:'', f:x => `<span style="white-space:nowrap">${x.controle && !x.bloqueado_ti ? `<button class="btn peq ver" data-id="${x.id}">Ver tela</button> <button class="btn peq pri ace" data-id="${x.id}">Acessar</button> ` : ''}${btnBloq(x)}</span>`}], lista, {vazio: 'Nenhum computador com o Argos ainda.',
      depois: t => { t.querySelectorAll('.ver').forEach(b => b.onclick = () => abrirTela(lista.find(m => m.id === b.dataset.id), 'ver'));
-                    t.querySelectorAll('.ace').forEach(b => b.onclick = () => abrirTela(lista.find(m => m.id === b.dataset.id), 'controlar')); }})}
-   <p class="ajuda">Ver tela: só olhar, sem mexer. Acessar: usar mouse e teclado. Durante o expediente o acesso pede aceite do colaborador; com o computador bloqueado ou fora do horário entra direto. Enquanto durar, uma faixa no topo da tela do colaborador avisa quem está conectado.</p></div>
+                    t.querySelectorAll('.ace').forEach(b => b.onclick = () => abrirTela(lista.find(m => m.id === b.dataset.id), 'controlar'));
+                    ligarBloq(t, lista, () => pintar()); }})}
+   <p class="ajuda">Ver tela: só olhar, sem mexer. Acessar: usar mouse e teclado. Durante o expediente o acesso pede aceite do colaborador; com o computador bloqueado ou fora do horário entra direto. Enquanto durar, uma faixa no topo da tela do colaborador avisa quem está conectado.<br><b>Bloquear</b> deixa a tela vermelha e o Windows bloqueado até alguém clicar em Desbloquear, mesmo se a pessoa desligar a internet ou reiniciar o computador.</p></div>
   <div class="card" style="margin-top:14px"><h3>Histórico de sessões <small><button class="btn peq" id="csv">Exportar</button></small></h3>${tabela(COLS_SES, ses, {vazio: 'Nenhuma sessão ainda.'})}</div>`;
   $('#csv').onclick = () => csv('argos_sessoes_remotas', COLS_SES, ses);
 };
@@ -982,13 +1004,12 @@ window.addEventListener('beforeunload', () => { if (VIS && VIS.id) rpcR('encerra
 // botões nos cartões da aba Ao vivo
 const _vivoV5 = TELAS.vivo;
 TELAS.vivo = async c => { await _vivoV5(c); if (!podeRemoto()) return; await maquinas(true);
-  c.querySelectorAll('.cl[data-id]').forEach(el => { const m = maqDe(el.dataset.id).find(x => x.controle); if (!m) return;
-    const p = (MAQ || []).find(x => x.colaborador_id === el.dataset.id);
-    const box = document.createElement('div'); box.style.cssText = 'display:flex;gap:6px;margin-top:10px';
-    box.innerHTML = `<button class="btn peq">Ver tela</button><button class="btn peq pri">Acessar</button>`;
-    const [bv, ba] = box.querySelectorAll('button');
-    bv.onclick = e => { e.stopPropagation(); abrirTela({...m, nome: p.nome}, 'ver'); };
-    ba.onclick = e => { e.stopPropagation(); abrirTela({...m, nome: p.nome}, 'controlar'); };
+  c.querySelectorAll('.cl[data-id]').forEach(el => { const ms = maqDe(el.dataset.id); const m = ms.find(x => x.bloqueado_ti) || ms.find(x => x.controle) || ms[0]; if (!m) return;
+    const p = (MAQ || []).find(x => x.colaborador_id === el.dataset.id), mm = {...m, nome: p.nome};
+    const box = document.createElement('div'); box.style.cssText = 'display:flex;gap:6px;margin-top:10px;flex-wrap:wrap';
+    box.innerHTML = (m.bloqueado_ti ? chipBloq(m) : '') + (m.controle && !m.bloqueado_ti ? `<button class="btn peq vt">Ver tela</button><button class="btn peq pri ac">Acessar</button>` : '') + btnBloq(m);
+    if (box.querySelector('.vt')) { box.querySelector('.vt').onclick = e => { e.stopPropagation(); abrirTela(mm, 'ver'); }; box.querySelector('.ac').onclick = e => { e.stopPropagation(); abrirTela(mm, 'controlar'); }; }
+    ligarBloq(box, [mm], () => pintar());
     el.appendChild(box); }); };
 
 // ---------- Tarefas: mesma tarefa, colaboradores diferentes ----------
@@ -1066,6 +1087,7 @@ function iaHTML(a) { const r = a.resultado || {};
 
 // estilos do visualizador
 (() => { const s = document.createElement('style'); s.textContent = `
+.btn.vermelho{background:#c0473b;border-color:#c0473b;color:#fff;font-weight:700}.btn.vermelho:hover{background:#a63a2f}
 .vis{position:fixed;inset:0;z-index:80;background:#06141c;display:flex;flex-direction:column}
 .vis-barra{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#0f3a55;color:#fff;flex-wrap:wrap}
 .vis-barra .inp{padding:6px 10px;font-size:12px}
@@ -1087,7 +1109,7 @@ demo = function (acao, p) {
   if (acao === 'bloqueios') return {config: {bloqueio_ativo: false, bloqueio_aviso_min: 10, bloqueio_tolerancia_min: 15, bloqueio_apos_saida_ponto: true, bloqueio_folga: true, bloqueio_antes_entrada_min: null, tela_exige_aceite: false, remoto_aceite_expediente: true},
     pessoas: N0.map((n, i) => ({colaborador_id: 'c' + i, nome: n, depto: 'Departamento Fiscal', isento: i === 5,
       politica: {entrada: iso(-480), saida: iso(40), bloquear_em: iso(55 - i * 30), bloqueado_agora: i === 3, liberado_ate: i === 2 ? iso(90) : null, folga: false, batidas: [iso(-480), iso(-240), iso(-180)].slice(0, i % 4)},
-      computadores: [{id: 'm' + i, hostname: 'DESKTOP-' + (1000 + i), controle: i !== 4, controle_versao: '0.6.0'}]})),
+      computadores: [{id: 'm' + i, hostname: 'DESKTOP-' + (1000 + i), controle: i !== 4, controle_versao: '0.6.1', bloqueado_ti: i === 1, bloqueado_motivo: i === 1 ? 'Desligamento' : null, bloqueado_por: 'marcus.barros@resilcon.com.br', bloqueado_desde: iso(-20)}]})),
     liberacoes: [{id: 1, nome: N0[2], inicio: iso(-10), ate: iso(90), motivo: 'Fechamento do mês', por: 'marcus.barros@resilcon.com.br', ativa: true}],
     eventos: [{quando: iso(-5), tipo: 'liberacao', nome: N0[2], por: 'marcus.barros@resilcon.com.br', detalhe: {minutos: 100, motivo: 'Fechamento do mês'}}, {quando: iso(-60), tipo: 'bloqueio', nome: N0[3], detalhe: {motivo: 'saída registrada no ponto'}}]};
   if (acao === 'sessoes') return [{id: 's1', quando: iso(-30), modo: 'controlar', status: 'encerrado', pedido_por: 'marcus.barros@resilcon.com.br', colaborador: N0[0], hostname: 'DESKTOP-1000', exige_aceite: true, segundos: 840, motivo: 'Instalar certificado digital'},
