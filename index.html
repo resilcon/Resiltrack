@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.75 (busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.76 (correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -12463,12 +12463,16 @@ function waView(v){
 // Contratos: nova aba "Propostas" e coluna "Proposta" em todas as abas. Ficha do cliente G-Click: quadro "Propostas" logo abaixo dos documentos.
 const PROP_SIT={gerada:["neutral","Gerada"],enviada:["warn","Enviada"],aguardando_assinatura:["warn","Aguardando assinatura"],aprovada_sem_contrato:["warn","Aprovada, sem contrato"],assinado:["good","Assinada"]};
 let PROPS=null, PROPS_CARREGANDO=false, PROPS_FALHOU=false, PROP_F="todas";
-async function propCarregar(forca){
- if(PROPS_CARREGANDO||(PROPS&&!forca)||(PROPS_FALHOU&&!forca)) return PROPS;
- PROPS_CARREGANDO=true;
- try{ const r=await crmRpc("crm_propostas",{p:{}}); PROPS=(r&&r.propostas)||[]; PROPS_FALHOU=false; }
- catch(e){ PROPS_FALHOU=true; console.warn("propostas:",e); }
- PROPS_CARREGANDO=false; return PROPS;
+let PROPS_P=null;
+function propCarregar(forca){
+ if(PROPS_P) return PROPS_P;
+ if((PROPS&&!forca)||(PROPS_FALHOU&&!forca)) return Promise.resolve(PROPS);
+ PROPS_P=(async()=>{
+  try{ const r=await crmRpc("crm_propostas",{p:{}}); PROPS=(r&&r.propostas)||[]; PROPS_FALHOU=false; }
+  catch(e){ PROPS_FALHOU=true; console.warn("propostas:",e); }
+  PROPS_P=null; return PROPS;
+ })();
+ return PROPS_P;
 }
 function propDoCnpj(c){ const d=dig(c); if(d.length<11||!PROPS) return []; return PROPS.filter(p=>p.cnpj===d); }
 function propPill(p){ const s=PROP_SIT[p.situacao]||["neutral",p.situacao||"—"]; return `<span class="pill ${s[0]}">${esc(s[1])}</span>`; }
@@ -12530,7 +12534,7 @@ async function propBuscar4C(aoMudar,btn){
   }
  }catch(e){ erros.push(String(e&&e.message||e)); }
  crmToast(`${ok} PDF(s) trazido(s) da 4C`+(semPdf?`. ${semPdf} ainda sem PDF (a 4C só entrega depois de gerado no app, envie esses pelo botão de PDFs)`:"")+(erros.length?`. Erros: ${erros.join("; ").slice(0,200)}`:""));
- PROPS=null; PROPS_FALHOU=false; await propCarregar(true); aoMudar&&aoMudar();
+ PROPS_FALHOU=false; await propCarregar(true); aoMudar&&aoMudar();
 }
 function propModal(cnpj,nome){
  const ps=propDoCnpj(cnpj);
@@ -12540,7 +12544,7 @@ function propModal(cnpj,nome){
 // Contratos: aba Propostas e coluna Proposta
 const _crmContrPintaSemProp=crmContrPinta;
 crmContrPinta=function(v){ _crmContrPintaSemProp(v); const box=v.querySelector("#crmBox"); if(!box) return;
- if(PROPS===null&&!PROPS_FALHOU){ propCarregar().then(()=>{ if(v.isConnected&&MODE==="crm_contratos") crmContrPinta(v); }); return; }
+ if(PROPS===null&&!PROPS_FALHOU){ propCarregar().then(()=>{ if((PROPS||PROPS_FALHOU)&&v.isConnected&&MODE==="crm_contratos") crmContrPinta(v); }); return; }
  if(!PROPS) return;
  const emProp=CRMK.aba==="prop", tabs=box.querySelector(".ce-tabs");
  if(tabs){ if(emProp) tabs.querySelectorAll("button.on").forEach(b=>b.classList.remove("on"));
