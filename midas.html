@@ -105,6 +105,8 @@ input[type=month],input[type=search]{border:0;background:var(--card);border-radi
 .modal-topo.alerta{background:linear-gradient(150deg,#F6E7C9 0%,#F5EFE3 45%,var(--tela) 100%)}
 .modal-topo.ruim{background:linear-gradient(150deg,#F5D9D1 0%,#F6ECE8 45%,var(--tela) 100%)}
 .modal-corpo{padding:6px 22px 22px;overflow:auto}
+.modal-card.largo{width:min(1100px,100%)}
+.modal-card .card{background:var(--card)}
 .modal-resumo{display:flex;gap:26px;flex-wrap:wrap;margin-top:12px}
 .tit-lista{margin:6px 0 0;padding:0;list-style:none}
 .tit-lista li{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--t2);padding:3px 0;border-top:1px dashed var(--linha)}
@@ -169,6 +171,7 @@ async function carregar() {
     if (!S.mes) S.mes = S.dados.mes;
     S.grupoIdx = Math.min(S.grupoIdx, Math.max(0, (S.dados.grupos || []).length - 1));
     S.grupoDet = null;
+    S.clientesLista = undefined;
     desenhar();
     carregarGrupoFoco();
   } catch (e) {
@@ -183,16 +186,19 @@ async function carregarGrupoFoco() {
   ligarDestaque();
 }
 async function abrirCliente(conta, codigo) {
-  S.aba = "clientes"; S.cliente = { carregando: true };
-  desenhar();
-  try { S.cliente = await chamar({ acao: "cliente", conta, codigo }); } catch (e) { S.cliente = { erro: e.message }; }
-  desenhar();
+  const m = montarModal('<div class="mini">Carregando cliente…</div>', '<div class="vazio">Carregando…</div>', "");
+  let c;
+  try { c = await chamar({ acao: "cliente", conta, codigo }); } catch (e) { c = { erro: e.message }; }
+  if (!document.body.contains(m.fundo)) return;
+  if (!c || c.erro || !c.cliente) { m.corpo.innerHTML = `<div class="aviso">${esc((c && c.erro) || "Cliente não encontrado.")}</div>`; return; }
+  m.topo.innerHTML = fichaTopo(c) + m.botaoFechar;
+  m.corpo.innerHTML = fichaCorpo(c);
+  m.ligarFechar();
 }
-async function buscar(q) {
-  S.q = q;
-  if (q.trim().length < 2) { S.busca = []; desenharBusca(); return; }
-  try { S.busca = await chamar({ acao: "buscar", q, conta: S.conta || null }); } catch (e) { S.busca = []; }
-  desenharBusca();
+async function carregarClientes() {
+  S.clientesLista = null; desenharListaClientes();
+  try { S.clientesLista = await chamar({ acao: "clientes", conta: S.conta || null, mes: S.mes || null }); } catch (e) { S.clientesLista = { erro: e.message }; }
+  desenharListaClientes();
 }
 
 // ---------------- gráficos ----------------
@@ -376,46 +382,82 @@ function telaGrupos() {
   </div>`;
 }
 function telaClientes() {
-  const c = S.cliente;
-  let det = '<div class="vazio">Busque um cliente pelo nome, CNPJ ou grupo.</div>';
-  if (c && c.carregando) det = '<div class="vazio">Carregando…</div>';
-  else if (c && c.erro) det = `<div class="aviso">${esc(c.erro)}</div>`;
-  else if (c && c.cliente) {
-    const k = c.cliente, r = c.resumo || {};
-    det = `<div class="card destaque" style="margin-bottom:14px">
-        <div class="cab"><h3>${contaNome(k.conta)} · cliente Omie ${esc(k.codigo)}</h3><span class="id">${doc(k.cnpj_cpf)}</span></div>
-        <div class="dnome">${esc(k.nome)}</div><div class="dsub">${esc(k.razao_social || "")}${k.cidade ? " · " + esc(k.cidade) + "/" + esc(k.uf || "") : ""}</div>
-        <div class="dsub" style="margin-top:4px">${k.grupo ? "Grupo: " + esc(k.grupo) : "Sem grupo empresarial"}${k.atividade ? " · " + esc(k.atividade) : ""}${k.regime ? " · " + esc(k.regime) : ""}</div>
-        <div style="display:flex;gap:26px;margin-top:16px;flex-wrap:wrap">
-          <div><div class="mini">Recebido em 12 meses</div><div class="num" style="font-size:26px">${brl(r.recebido_12m)}</div></div>
-          <div><div class="mini">A vencer</div><div class="num" style="font-size:26px">${brl(r.a_vencer)}</div></div>
-          <div><div class="mini">Atrasado</div><div class="num" style="font-size:26px;${r.atrasado > 0 ? "color:var(--ruim)" : ""}">${brl(r.atrasado)}</div></div>
-        </div></div>
-      <div class="duas">
-        <div class="card"><div class="cab"><h3>Títulos a receber</h3><span class="mini">últimos 24</span></div>
-          <div class="rolar" style="max-height:420px"><table class="tabela"><thead><tr><th>Vencimento</th><th>Documento</th><th class="r">Valor</th><th>Situação</th></tr></thead><tbody>
-          ${(c.titulos || []).map((t) => `<tr><td>${dataBR(t.vencimento)}</td><td>${esc(t.documento || "")}${t.parcela ? " · " + esc(t.parcela) : ""}<div class="mini">${esc(t.categoria || "")}</div></td><td class="r">${brl(t.valor, true)}</td><td>${statusChip(t.status)}</td></tr>`).join("") || '<tr><td colspan="4" class="vazio">Sem títulos.</td></tr>'}
-          </tbody></table></div></div>
-        <div>
-          <div class="card" style="margin-bottom:14px"><div class="cab"><h3>Contratos</h3></div>
-            ${(c.contratos || []).map((t) => `<div style="padding:10px 0;border-bottom:1px solid var(--linha)"><div style="display:flex;justify-content:space-between;gap:8px"><b class="fnum" style="font-weight:600">${esc(t.numero || "Contrato")}</b><span>${t.situacao === "10" ? '<span class="chip ok">Ativo</span>' : '<span class="chip ci">Situação ' + esc(t.situacao) + "</span>"}</span></div>
-              <div class="mini">${brl(t.valor, true)}/mês · desde ${dataBR(t.inicio)}${t.fim ? " até " + dataBR(t.fim) : ""}${t.dia ? " · fatura dia " + t.dia : ""}</div>
-              ${(t.itens || []).map((i) => `<div class="mini" style="margin-top:3px">• ${esc(i.descricao || "")} ${i.valor ? "(" + brl(i.valor, true) + ")" : ""}</div>`).join("")}</div>`).join("") || '<div class="mini">Nenhum contrato.</div>'}
-          </div>
-          <div class="card"><div class="cab"><h3>Contatos</h3></div>
-            ${(c.contatos || []).map((t) => `<div style="padding:8px 0;border-bottom:1px solid var(--linha)"><b>${esc(t.nome || "Sem nome")}</b><div class="mini">${esc(t.email || "")}${t.telefone ? " · " + esc(t.telefone) : ""}</div></div>`).join("") || '<div class="mini">Nenhum contato cadastrado no Omie.</div>'}
-          </div>
-        </div>
-      </div>`;
-  }
-  return `<div class="card" style="margin-bottom:14px"><div class="cab"><h3>Buscar cliente</h3></div>
-      <input type="search" id="q" placeholder="Nome, CNPJ ou grupo" value="${esc(S.q)}" style="width:100%;background:var(--card2)" autocomplete="off">
-      <div id="resBusca"></div></div>${det}`;
+  const f = S.cliFiltro || "todos";
+  const chips = [["todos", "Todos"], ["com", "Com contrato"], ["sem", "Sem contrato"], ["atraso", "Com atraso"]];
+  return `<div class="card"><div class="cab" style="flex-wrap:wrap"><h3>Clientes</h3>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <div class="seg">${chips.map(([k, n]) => `<button class="${f === k ? "on" : ""}" data-clif="${k}">${n}</button>`).join("")}</div>
+        <input type="search" id="q" placeholder="Filtrar por nome, CNPJ ou grupo" value="${esc(S.q)}" style="min-width:260px;background:var(--card2)" autocomplete="off">
+      </div></div>
+      <div id="listaClientes"><div class="vazio">Carregando…</div></div></div>`;
 }
-function desenharBusca() {
-  const el = $("#resBusca"); if (!el) return;
-  el.innerHTML = S.busca.length ? `<table class="tabela" style="margin-top:8px"><tbody>${S.busca.map((b) => `<tr class="clic" data-cli="${esc(b.conta)}|${esc(b.codigo)}"><td>${esc(b.nome)}<div class="mini">${doc(b.cnpj_cpf)}${b.grupo ? " · " + esc(b.grupo) : ""}</div></td><td>${contaNome(b.conta)}</td><td class="r">${b.mensal ? brl(b.mensal, true) + "/mês" : '<span class="mini">sem contrato ativo</span>'}</td></tr>`).join("")}</tbody></table>` : (S.q.length >= 2 ? '<div class="mini" style="padding:10px 2px">Nada encontrado.</div>' : "");
+function clientesFiltrados() {
+  const L = Array.isArray(S.clientesLista) ? S.clientesLista : [];
+  const f = S.cliFiltro || "todos", q = (S.q || "").trim().toLowerCase(), qn = q.replace(/\D/g, "");
+  return L.filter((c) => (f === "todos" || (f === "com" && c.mensal > 0) || (f === "sem" && !(c.mensal > 0)) || (f === "atraso" && c.atrasado > 0))
+    && (!q || (c.nome || "").toLowerCase().includes(q) || (c.razao_social || "").toLowerCase().includes(q) || (c.grupo || "").toLowerCase().includes(q) || (qn.length >= 3 && String(c.cnpj_cpf || "").includes(qn))));
+}
+function desenharListaClientes() {
+  const el = $("#listaClientes"); if (!el) return;
+  if (S.clientesLista === null || S.clientesLista === undefined) { el.innerHTML = '<div class="vazio">Carregando…</div>'; return; }
+  if (S.clientesLista.erro) { el.innerHTML = `<div class="aviso">${esc(S.clientesLista.erro)}</div>`; return; }
+  const L = clientesFiltrados();
+  const soma = (k) => L.reduce((s, c) => s + (+c[k] || 0), 0);
+  el.innerHTML = `<div class="mini" style="margin:-2px 0 8px">${L.length} clientes · contratos ${brl(soma("mensal"))}/mês · faturado em ${nomeMes(S.mes || S.dados.mes)} ${brl(soma("faturado_mes"))} · atrasado ${brl(soma("atrasado"))}</div>
+    <div class="rolar" style="max-height:calc(100vh - 260px);min-height:300px"><table class="tabela"><thead><tr><th>Cliente</th><th>Grupo</th><th>Empresa Omie</th><th class="r">Contrato/mês</th><th class="r">Faturado no mês</th><th class="r">Recebido 12 meses</th><th class="r">Atrasado</th></tr></thead><tbody>
+    ${L.slice(0, 600).map((c) => `<tr class="clic" data-cli="${esc(c.conta)}|${esc(c.codigo)}"><td>${esc(c.nome)}<div class="mini">${doc(c.cnpj_cpf)}${c.atividade ? " · " + esc(c.atividade) : ""}</div></td>
+      <td>${c.grupo ? esc(c.grupo) : '<span class="mini">–</span>'}</td><td>${contaNome(c.conta)}</td>
+      <td class="r">${c.mensal > 0 ? brl(c.mensal, true) : '<span class="mini">sem contrato</span>'}</td>
+      <td class="r">${c.faturado_mes > 0 ? brl(c.faturado_mes, true) : "–"}</td><td class="r">${c.recebido_12m > 0 ? brl(c.recebido_12m) : "–"}</td>
+      <td class="r">${c.atrasado > 0 ? `<span class="chip ru">${brl(c.atrasado, true)}</span>` : "–"}</td></tr>`).join("") || '<tr><td colspan="7" class="vazio">Nenhum cliente com esse filtro.</td></tr>'}
+    </tbody></table></div>`;
   el.querySelectorAll("[data-cli]").forEach((r) => r.onclick = () => { const [c, k] = r.dataset.cli.split("|"); if (c && k) abrirCliente(c, k); });
+}
+function fichaTopo(c) {
+  const k = c.cliente, r = c.resumo || {};
+  return `<div style="min-width:0"><div class="mini">${contaNome(k.conta)} · cliente Omie ${esc(k.codigo)} · ${doc(k.cnpj_cpf)}</div>
+    <h2 id="mdT" style="margin:2px 0 0;font-size:24px;font-weight:600">${esc(k.nome)}</h2>
+    <div class="dsub">${esc(k.razao_social || "")}${k.cidade ? " · " + esc(k.cidade) + "/" + esc(k.uf || "") : ""}</div>
+    <div class="dsub" style="margin-top:2px">${k.grupo ? "Grupo: " + esc(k.grupo) : "Sem grupo empresarial"}${k.atividade ? " · " + esc(k.atividade) : ""}${k.regime ? " · " + esc(k.regime) : ""}</div>
+    <div class="modal-resumo">
+      <div><div class="mini">Recebido em 12 meses</div><div class="num" style="font-size:24px">${brl(r.recebido_12m)}</div></div>
+      <div><div class="mini">A vencer</div><div class="num" style="font-size:24px">${brl(r.a_vencer)}</div></div>
+      <div><div class="mini">Atrasado</div><div class="num" style="font-size:24px;${r.atrasado > 0 ? "color:var(--ruim)" : ""}">${brl(r.atrasado)}</div></div>
+    </div></div>`;
+}
+function fichaCorpo(c) {
+  return `<div class="duas" style="margin-top:10px">
+    <div class="card"><div class="cab"><h3>Títulos a receber</h3><span class="mini">últimos 24</span></div>
+      <div class="rolar" style="max-height:420px"><table class="tabela"><thead><tr><th>Vencimento</th><th>Documento</th><th class="r">Valor</th><th>Situação</th></tr></thead><tbody>
+      ${(c.titulos || []).map((t) => `<tr><td>${dataBR(t.vencimento)}</td><td>${esc(t.documento || "")}${t.parcela ? " · " + esc(t.parcela) : ""}<div class="mini">${esc(t.categoria || "")}</div></td><td class="r">${brl(t.valor, true)}</td><td>${statusChip(t.status)}</td></tr>`).join("") || '<tr><td colspan="4" class="vazio">Sem títulos.</td></tr>'}
+      </tbody></table></div></div>
+    <div>
+      <div class="card" style="margin-bottom:14px"><div class="cab"><h3>Contratos</h3></div>
+        ${(c.contratos || []).map((t) => `<div style="padding:10px 0;border-bottom:1px solid var(--linha)"><div style="display:flex;justify-content:space-between;gap:8px"><b class="fnum" style="font-weight:600">${esc(t.numero || "Contrato")}</b><span>${t.situacao === "10" ? '<span class="chip ok">Ativo</span>' : '<span class="chip ci">Situação ' + esc(t.situacao) + "</span>"}</span></div>
+          <div class="mini">${brl(t.valor, true)}/mês · desde ${dataBR(t.inicio)}${t.fim ? " até " + dataBR(t.fim) : ""}${t.dia ? " · fatura dia " + t.dia : ""}</div>
+          ${(t.itens || []).map((i) => `<div class="mini" style="margin-top:3px">• ${esc(i.descricao || "")} ${i.valor ? "(" + brl(i.valor, true) + ")" : ""}</div>`).join("")}</div>`).join("") || '<div class="mini">Nenhum contrato.</div>'}
+      </div>
+      <div class="card"><div class="cab"><h3>Contatos</h3></div>
+        ${(c.contatos || []).map((t) => `<div style="padding:8px 0;border-bottom:1px solid var(--linha)"><b>${esc(t.nome || "Sem nome")}</b><div class="mini">${esc(t.email || "")}${t.telefone ? " · " + esc(t.telefone) : ""}</div></div>`).join("") || '<div class="mini">Nenhum contato cadastrado no Omie.</div>'}
+      </div>
+    </div></div>`;
+}
+function montarModal(topoHTML, corpoHTML, cl) {
+  const fundo = document.createElement("div");
+  fundo.className = "modal-fundo";
+  const botaoFechar = `<button class="ic-btn" data-fechar aria-label="Fechar" style="background:rgba(255,255,255,.7)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  fundo.innerHTML = `<div class="modal-card largo" role="dialog" aria-modal="true" aria-labelledby="mdT"><div class="modal-topo ${cl || ""}">${topoHTML}${botaoFechar}</div><div class="modal-corpo"></div></div>`;
+  const corpo = fundo.querySelector(".modal-corpo"), topo = fundo.querySelector(".modal-topo");
+  corpo.innerHTML = corpoHTML;
+  const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla); };
+  const tecla = (ev) => { if (ev.key === "Escape") fechar(); };
+  const ligarFechar = () => { const b = fundo.querySelector("[data-fechar]"); if (b) { b.onclick = fechar; b.focus(); } };
+  fundo.onclick = (ev) => { if (ev.target === fundo) fechar(); };
+  document.addEventListener("keydown", tecla);
+  document.querySelectorAll(".modal-fundo").forEach((m) => m.remove());
+  document.body.appendChild(fundo);
+  ligarFechar();
+  return { fundo, corpo, topo, fechar, botaoFechar, ligarFechar };
 }
 const AUD = {
   atrasados: { t: "Títulos atrasados", d: "Clientes com títulos vencidos e não recebidos.", cols: [["Cliente", (x) => cli(x)], ["Desde", (x) => dataBR(x.desde) + `<div class="mini">${x.dias} dias</div>`], ["Títulos", (x) => x.titulos, "r"], ["Valor", (x) => brl(x.valor, true), "r"]] },
@@ -508,7 +550,9 @@ function ligar() {
   document.querySelectorAll("[data-aud]").forEach((c) => { if (!c.dataset.aba) { c.onclick = () => { S.audSel = c.dataset.aud; desenhar(); }; c.onkeydown = (e) => { if (e.key === "Enter") c.onclick(); }; } });
   document.querySelectorAll("[data-gi]").forEach((r) => r.onclick = async () => { S.grupoIdx = +r.dataset.gi; S.grupoDet = null; desenhar(); try { S.grupoDet = await chamar({ acao: "grupo", id: S.dados.grupos[S.grupoIdx].id }); } catch (e) { } desenhar(); });
   document.querySelectorAll("[data-cli]").forEach((r) => r.onclick = () => { const [c, k] = r.dataset.cli.split("|"); if (c && k) abrirCliente(c, k); });
-  const q = $("#q"); if (q) { let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => buscar(q.value), 300); }; desenharBusca(); }
+  const q = $("#q"); if (q) { let t; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { S.q = q.value; desenharListaClientes(); }, 200); }; }
+  document.querySelectorAll("[data-clif]").forEach((b) => b.onclick = () => { S.cliFiltro = b.dataset.clif; document.querySelectorAll("[data-clif]").forEach((x) => x.classList.toggle("on", x === b)); desenharListaClientes(); });
+  if (S.aba === "clientes") { if (S.clientesLista === undefined || S.clientesChave !== (S.conta + "|" + S.mes)) { S.clientesChave = S.conta + "|" + S.mes; carregarClientes(); } else desenharListaClientes(); }
   if (S.aba === "geral") ligarDestaque();
 }
 async function sincronizar() {
@@ -562,6 +606,7 @@ function demo(p) {
       } };
   }
   if (p.acao === "grupo") { const n = 3 + (p.id % 6); return { id: p.id, nome: nomes[(p.id - 1) % 10], empresas: Array.from({ length: n }, (_, i) => ({ cnpj_cpf: "1234567800019" + i, nome: emp[i % 8] + " " + (i + 1), atividade: i % 2 ? "RAMO FARMA" : "Comércio", regime: i % 3 ? "Simples Nacional" : "Lucro Presumido", conta: i % 3 === 2 ? null : "resilcon", codigo: i % 3 === 2 ? null : 500 + i, mensal: i % 3 === 2 ? null : 9000 - i * 1100, atrasado: i === 1 ? 1200 : 0, contas_omie: i % 3 === 2 ? (i === 2 ? null : "resilcon") : "resilcon", valor_3m: i === 5 ? 2400 : 0, ultimo_titulo: i % 3 === 2 && i !== 2 ? "2026-10-10" : null, titulos_atrasados: i === 1 ? [{ documento: "23054", parcela: "001/001", vencimento: "2026-11-10", valor: 1200, status: "ATRASADO", conta: "resilcon" }] : [] })) }; }
+  if (p.acao === "clientes") return Array.from({ length: 40 }, (_, i) => ({ conta: i % 7 ? "resilcon" : "sater", codigo: 700 + i, nome: emp[i % 8] + " " + (i + 1), razao_social: emp[i % 8].toUpperCase() + " LTDA", cnpj_cpf: "1122233300" + String(1000 + i), grupo: i % 3 ? nomes[i % 10] : null, atividade: i % 2 ? "RAMO FARMA" : "Comércio", mensal: i % 5 === 4 ? null : 9000 - i * 180, faturado_mes: i % 6 === 5 ? null : 9000 - i * 180, recebido_12m: (9000 - i * 180) * 11, atrasado: i % 4 === 1 ? 1500 + i * 10 : 0, titulos_atrasados: i % 4 === 1 ? 1 : 0, ultimo_titulo: "2026-11-10" }));
   if (p.acao === "buscar") return emp.filter((e) => e.toLowerCase().includes(String(p.q).toLowerCase())).map((e, i) => ({ conta: "resilcon", codigo: 600 + i, nome: e, cnpj_cpf: "11222333000181", grupo: nomes[i], mensal: 3200 }));
   if (p.acao === "cliente") return { cliente: { conta: p.conta, codigo: p.codigo, nome: "Drogaria Central", razao_social: "DROGARIA CENTRAL LTDA", cnpj_cpf: "11222333000181", cidade: "São Paulo", uf: "SP", grupo: "Grupo Aurora Farma", atividade: "RAMO FARMA", regime: "Simples Nacional" },
     resumo: { recebido_12m: 38400, a_vencer: 3200, atrasado: 0 },
