@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.79 (simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.80 (Mida$ Bank com painel do Omie, grupos e auditoria; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -3574,7 +3574,7 @@ function openEmpresa(empId){
     </div>`);
   modal.querySelectorAll("[data-eval2]").forEach(b=>b.onclick=()=>openAvaliacao(+b.dataset.eval2));
   modal.querySelectorAll("[data-col2]").forEach(b=>b.onclick=()=>{ closeModal(); openColaborador(b.dataset.col2); });
-  modal.querySelectorAll("[data-openfin]").forEach(b=>b.onclick=()=>{ closeModal(); MODE="financeiro"; try{localStorage.setItem("resiltrack_mode","financeiro");}catch(e){} render(); openFinCliente(b.dataset.openfin); });
+  modal.querySelectorAll("[data-openfin]").forEach(b=>b.onclick=()=>{ closeModal(); MODE="financeiro"; try{localStorage.setItem("resiltrack_mode","financeiro");}catch(e){} if(typeof midasSub==="function") midasSub("cobranca",true); render(); openFinCliente(b.dataset.openfin); });
   const cp=modal.querySelector("[data-cpdf]"); if(cp) cp.onclick=()=>baixarClientePDF(empId,cp);
   // ---- Hermes CRM: coluna, CS e tags ----
   let csEscolha=csM;
@@ -12739,6 +12739,33 @@ crmFichaCliente=async function(gid){ await _crmFichaClienteSemSim(gid); const em
  const chips=modal.querySelector(".m-chips"); if(chips&&ss.length) chips.insertAdjacentHTML("beforeend",crmChip(`${ss.length} simulaç${ss.length>1?"ões":"ão"} na 4C`));
  simLigar(modal.querySelector(".sim-painel")); };
 
+
+// ================= MIDA$ BANK · PAINEL OMIE, GRUPOS E AUDITORIA (v3.80) =================
+// Painel novo em midas.html (raiz do repositório, ao lado deste index): contas a receber e contratos do Omie (Sater e Resilcon),
+// grupos do G-Click, ficha do cliente e auditoria. Lê pela função public.midas_painel (permissão de financeiro).
+// A tela antiga (inadimplência e decisões de cobrança) continua na segunda aba do Mida$ Bank.
+let MIDAS_SUB="painel"; try{ MIDAS_SUB=localStorage.getItem("midas_sub")||"painel"; }catch(e){}
+function midasSub(s,semRender){ MIDAS_SUB=s; try{localStorage.setItem("midas_sub",s);}catch(e){} if(!semRender) render(); }
+const _viewFinanceiroCobranca=viewFinanceiro;
+viewFinanceiro=function(v){
+  if(v && v.classList && v.classList.contains("midas-cobranca")) return _viewFinanceiroCobranca(v);
+  try{ window.__RT_SB=sb; }catch(e){}
+  const barra=()=>`<div class="midas-barra" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 10px;flex-wrap:wrap">
+      <div style="display:flex;gap:4px;background:var(--border);padding:3px;border-radius:10px">
+        <button class="btn-line" data-midassub="painel" style="border:0;padding:6px 12px;border-radius:8px;${MIDAS_SUB==="painel"?"background:#fff;font-weight:600":"background:transparent"}">Painel</button>
+        <button class="btn-line" data-midassub="cobranca" style="border:0;padding:6px 12px;border-radius:8px;${MIDAS_SUB==="cobranca"?"background:#fff;font-weight:600":"background:transparent"}">Inadimplência e cobrança</button>
+      </div>
+      ${MIDAS_SUB==="painel"?'<a class="view-btn" href="midas.html" target="_blank" rel="noopener">Abrir em tela cheia</a>':""}</div>`;
+  const ligar=()=>v.querySelectorAll("[data-midassub]").forEach(b=>b.onclick=()=>midasSub(b.dataset.midassub));
+  if(MIDAS_SUB==="painel"){
+    if(v.querySelector("iframe.midas-frame") && v.querySelector(".midas-barra")) return;
+    v.innerHTML=barra()+`<iframe class="midas-frame" src="midas.html" title="Mida$ Bank" style="width:100%;height:calc(100vh - 140px);min-height:600px;border:0;border-radius:16px;background:#E9EEF0;display:block"></iframe>`;
+    ligar(); return;
+  }
+  let box=v.querySelector(".midas-cobranca");
+  if(!box || !v.querySelector(".midas-barra")){ v.innerHTML=barra()+`<div class="midas-cobranca"></div>`; box=v.querySelector(".midas-cobranca"); ligar(); }
+  _viewFinanceiroCobranca(box);
+};
 
 (async function init(){
   if(!window.supabase){ document.getElementById("loginErr").textContent="Falha ao carregar Supabase."; return; }
