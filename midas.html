@@ -486,7 +486,7 @@ async function carregarRent() {
 }
 const horasFmt = (h) => (Number(h) || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " h";
 function margemCel(x) {
-  if (x.margem == null) return '<span class="mini">defina o custo/hora</span>';
+  if (x.margem == null) return "–";
   const cl = x.margem < 0 ? "ru" : (x.margem_pct != null && x.margem_pct < 20) ? "al" : "ok";
   return `<span class="chip ${cl}">${brl(x.margem)}${x.margem_pct != null ? " · " + pct(x.margem_pct) : ""}</span>`;
 }
@@ -496,9 +496,7 @@ function telaRent() {
         <label class="mini" style="display:flex;align-items:center;gap:6px">Período
           <select id="rMeses" style="background:var(--card2);border:0;border-radius:10px;padding:8px 10px;font:inherit">${[1, 3, 6, 12].map((n) => `<option value="${n}" ${(S.rentMeses || 3) === n ? "selected" : ""}>${n === 1 ? "1 mês" : n + " meses"}</option>`).join("")}</select>
           até <input type="month" id="rMes" value="${esc(S.rentMes || mesAnterior())}"></label>
-        <label class="mini" style="display:flex;align-items:center;gap:6px">Custo médio por hora
-          <input type="number" id="rCusto" min="1" step="0.01" placeholder="R$ por hora" style="width:120px;background:var(--card2);border:0;border-radius:10px;padding:8px 10px;font:inherit"></label>
-        <button class="btn-dest" id="rSalvar">Salvar custo</button>
+        <button class="btn-dest" id="rParam">Custos e deduções</button>
       </div></div>
       <div id="rInfo" class="mini"></div></div>
     <div id="rCorpo"><div class="vazio">Carregando…</div></div>`;
@@ -517,45 +515,54 @@ function rentLista() {
 function desenharRent() {
   const el = $("#rCorpo"); if (!el) return;
   const R = S.rent;
-  const inp = $("#rCusto"), info = $("#rInfo"), bt = $("#rSalvar");
+  const info = $("#rInfo");
   if (!R) { el.innerHTML = '<div class="vazio">Carregando…</div>'; return; }
   if (R.erro) { el.innerHTML = `<div class="aviso">Não foi possível carregar: ${esc(R.erro)}</div>`; return; }
-  if (inp && document.activeElement !== inp) inp.value = R.custo_hora != null ? R.custo_hora : "";
-  if (inp) inp.disabled = !R.pode_editar && !DEMO;
-  if (bt) bt.style.display = (R.pode_editar || DEMO) ? "" : "none";
   const per = R.periodo || {};
   if (info) info.innerHTML = `Receita: títulos de honorários e serviços (categorias 1.01) com vencimento de ${dataBR(per.inicio)} a ${dataBR(per.fim)}, sem cancelados. Horas: tarefas do G-Click no mesmo período.
-    ${R.custo_hora != null ? ` Custo usado: <b>${brl(R.custo_hora, true)}/h</b>${R.custo_info && R.custo_info.por ? " · alterado por " + esc(R.custo_info.por) + " em " + dataBR(String(R.custo_info.em).slice(0, 10)) : ""}.` : ' <b>Informe o custo médio por hora para calcular custo e margem.</b>'}`;
+    Mão de obra por cargo do Themis RH: <b>analista ${brl(CX(R).analista, true)}/h, assistente ${brl(CX(R).assistente, true)}/h, demais ${brl(CX(R).demais, true)}/h</b>. Impostos, taxas e premiações: <b>${pct(R.deducoes_pct)} do faturamento</b>. Resultado = receita − deduções − mão de obra.`;
   const T = R.totais || {};
-  const margemTot = T.custo != null ? T.receita - T.custo : null;
+  const margemTot = T.receita - (T.deducoes || 0) - (T.custo || 0);
+  const FX = { analista: "Analista", assistente: "Assistente", demais: "Demais cargos" };
+  const fxs = R.faixas || [], sc = R.sem_cargo || [], it = R.interno || {};
   const deps = R.departamentos || [], maxD = Math.max(1, ...deps.map((d) => d.horas));
   const L = rentLista(), gs = (R.grupos || []).slice().sort((a, b) => (S.rentOrdem === "margem" ? ((a.margem ?? 0) - (b.margem ?? 0)) : (b.receita - a.receita)));
   const th = (k, n, cl) => `<th class="${cl || ""}" data-ro="${k}" style="cursor:pointer;white-space:nowrap">${n}${(S.rentOrdem || "receita") === k ? ((S.rentDir || -1) < 0 ? " ↓" : " ↑") : ""}</th>`;
   el.innerHTML = `<div class="aud-cards">
       <div class="card"><div class="mini">Receita no período</div><div class="num" style="margin:6px 0 2px">${brl(T.receita)}</div><div class="mini">${T.clientes || 0} clientes pagantes</div></div>
       <div class="card"><div class="mini">Horas trabalhadas</div><div class="num" style="margin:6px 0 2px">${horasFmt(T.horas)}</div><div class="mini">${T.receita && T.horas ? brl(T.receita / T.horas, true) + " de receita por hora" : ""}</div></div>
-      <div class="card"><div class="mini">Custo estimado</div><div class="num" style="margin:6px 0 2px">${T.custo != null ? brl(T.custo) : "–"}</div><div class="mini">${margemTot != null ? "Margem " + brl(margemTot) + (T.receita ? " · " + pct(margemTot / T.receita * 100) : "") : "defina o custo por hora"}</div></div>
-      <div class="card"><div class="mini">Pontos de atenção</div><div class="num" style="margin:6px 0 2px">${T.custo != null ? (T.prejuizo || 0) : (T.sem_receita || 0)}</div><div class="mini">${T.custo != null ? "clientes com prejuízo · " : ""}${T.sem_receita || 0} com horas e sem receita própria (${horasFmt(T.horas_sem_receita)})</div></div>
+      <div class="card"><div class="mini">Custos</div><div class="num" style="margin:6px 0 2px">${brl((T.custo || 0) + (T.deducoes || 0))}</div><div class="mini">mão de obra ${brl(T.custo)} · deduções ${pct(R.deducoes_pct)} ${brl(T.deducoes)}</div></div>
+      <div class="card"><div class="mini">Resultado</div><div class="num" style="margin:6px 0 2px;${margemTot < 0 ? "color:var(--ruim)" : ""}">${brl(margemTot)}</div><div class="mini">${T.receita ? pct(margemTot / T.receita * 100) + " da receita · " : ""}${T.prejuizo || 0} clientes com prejuízo</div></div>
     </div>
+    ${T.sem_receita ? `<div class="aviso">${T.sem_receita} CNPJs tiveram ${horasFmt(T.horas_sem_receita)} de trabalho (${brl(T.custo_sem_receita)} de mão de obra) sem nenhum título próprio no período. Use o filtro "Horas sem receita própria" para conferir: a maioria é cobrada em outra empresa do mesmo grupo.</div>` : ""}
     <div class="card" style="margin-bottom:14px"><div class="cab" style="flex-wrap:wrap;gap:8px"><h3>Clientes</h3>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="seg" id="rFiltros">${RFILTROS.map(([k, n]) => `<button class="${(S.rentFiltro || "todos") === k ? "on" : ""}" data-rf="${k}">${n}</button>`).join("")}</div>
         <input type="search" id="rQ" placeholder="Filtrar por nome, CNPJ ou grupo" value="${esc(S.rentQ || "")}" style="min-width:240px;background:var(--card2)" autocomplete="off"></div></div>
       <div class="mini" style="margin:-2px 0 8px">${L.length} clientes · receita ${brl(L.reduce((s, c) => s + (+c.receita || 0), 0))} · ${horasFmt(L.reduce((s, c) => s + (+c.horas || 0), 0))}. Clique num cliente para ver o detalhe.</div>
-      <div class="rolar" style="max-height:calc(100vh - 300px);min-height:300px"><table class="tabela"><thead><tr>${th("nome", "Cliente")}${th("receita", "Receita", "r")}${th("horas", "Horas", "r")}${th("receita_hora", "Receita/hora", "r")}${th("custo", "Custo", "r")}${th("margem", "Margem", "r")}</tr></thead><tbody>
+      <div class="rolar" style="max-height:calc(100vh - 300px);min-height:300px"><table class="tabela"><thead><tr>${th("nome", "Cliente")}${th("receita", "Receita", "r")}${th("horas", "Horas", "r")}${th("receita_hora", "Receita/hora", "r")}${th("custo", "Custos", "r")}${th("margem", "Resultado", "r")}</tr></thead><tbody>
       ${L.slice(0, 700).map((c) => `<tr class="clic" data-ri="${esc(c.cnpj)}"><td>${esc(c.nome)}<div class="mini">${doc(c.cnpj)}${c.grupo ? " · " + esc(c.grupo) : ""}${!c.conta ? " · fora do Omie" : ""}</div></td>
         <td class="r">${c.receita > 0 ? brl(c.receita) : '<span class="chip al">sem receita</span>'}</td><td class="r">${c.horas > 0 ? horasFmt(c.horas) + `<div class="mini">${c.colaboradores} pessoa${c.colaboradores === 1 ? "" : "s"}</div>` : '<span class="mini">sem horas</span>'}</td>
-        <td class="r">${c.receita_hora != null ? brl(c.receita_hora) : "–"}</td><td class="r">${c.custo != null ? brl(c.custo) : "–"}</td><td class="r">${margemCel(c)}</td></tr>`).join("") || '<tr><td colspan="6" class="vazio">Nenhum cliente com esse filtro.</td></tr>'}
+        <td class="r">${c.receita_hora != null ? brl(c.receita_hora) : "–"}</td><td class="r">${brl((+c.custo || 0) + (+c.deducoes || 0))}<div class="mini">MO ${brl(c.custo)}${c.deducoes ? " · ded. " + brl(c.deducoes) : ""}</div></td><td class="r">${margemCel(c)}</td></tr>`).join("") || '<tr><td colspan="6" class="vazio">Nenhum cliente com esse filtro.</td></tr>'}
       </tbody></table></div></div>
     <div class="duas">
       <div class="card"><div class="cab"><h3>Grupos empresariais</h3><span class="mini">soma das empresas do grupo · ${gs.length} grupos</span></div>
-        <div class="rolar" style="max-height:440px"><table class="tabela"><thead><tr><th>Grupo</th><th class="r">Receita</th><th class="r">Horas</th><th class="r">Margem</th></tr></thead><tbody>
+        <div class="rolar" style="max-height:440px"><table class="tabela"><thead><tr><th>Grupo</th><th class="r">Receita</th><th class="r">Horas</th><th class="r">Resultado</th></tr></thead><tbody>
         ${gs.map((g) => `<tr><td>${esc(g.nome)}<div class="mini">${g.empresas} empresa${g.empresas === 1 ? "" : "s"}${g.receita_hora != null ? " · " + brl(g.receita_hora) + "/h" : ""}</div></td><td class="r">${brl(g.receita)}</td><td class="r">${horasFmt(g.horas)}</td><td class="r">${margemCel(g)}</td></tr>`).join("") || '<tr><td colspan="4" class="vazio">Sem grupos no período.</td></tr>'}
         </tbody></table></div>
         <div class="mini" style="margin-top:8px">Muitos grupos pagam por uma empresa só. Por isso a margem do grupo é mais confiável que a de cada empresa sozinha.</div></div>
-      <div class="card"><div class="cab"><h3>Horas por departamento</h3><span class="mini">todas as tarefas com cliente</span></div>
-        ${deps.map((d) => `<div style="margin:9px 0"><div style="display:flex;justify-content:space-between" class="mini"><span>${esc(d.departamento)}</span><b>${horasFmt(d.horas)}${R.custo_hora != null ? " · " + brl(d.horas * R.custo_hora) : ""}</b></div>
-          <div style="height:8px;border-radius:6px;background:var(--card2);margin-top:4px"><div style="height:8px;border-radius:6px;width:${(d.horas / maxD * 100).toFixed(1)}%;background:var(--grad)"></div></div></div>`).join("") || '<div class="vazio">Sem horas no período.</div>'}
+      <div>
+      <div class="card" style="margin-bottom:14px"><div class="cab"><h3>Mão de obra por cargo</h3><span class="mini">cargo de quem fez a tarefa, pelo Themis RH</span></div>
+        <table class="tabela"><thead><tr><th>Faixa</th><th class="r">Pessoas</th><th class="r">Horas</th><th class="r">Custo</th></tr></thead><tbody>
+        ${fxs.map((f) => `<tr><td>${FX[f.faixa] || esc(f.faixa)}<div class="mini">${brl(f.taxa, true)}/h</div></td><td class="r">${f.pessoas}</td><td class="r">${horasFmt(f.horas)}</td><td class="r">${brl(f.custo)}</td></tr>`).join("")}
+        </tbody></table>
+        ${sc.length ? `<details style="margin-top:10px"><summary class="mini" style="cursor:pointer"><span class="chip al">${sc.length} sem cargo no Themis</span> contadas como "demais" (${horasFmt(sc.reduce((s, x) => s + (+x.horas || 0), 0))})</summary>
+          <div class="mini" style="margin-top:6px">${sc.map((x) => `${esc(x.nome)} · ${horasFmt(x.horas)}${x.status === "desligado" ? " · desligado" : ""}`).join("<br>")}</div></details>` : ""}
       </div>
+      <div class="card"><div class="cab"><h3>Horas por departamento</h3><span class="mini">tarefas de clientes</span></div>
+        ${deps.map((d) => `<div style="margin:9px 0"><div style="display:flex;justify-content:space-between" class="mini"><span>${esc(d.departamento)}</span><b>${horasFmt(d.horas)} · ${brl(d.custo)}</b></div>
+          <div style="height:8px;border-radius:6px;background:var(--card2);margin-top:4px"><div style="height:8px;border-radius:6px;width:${(d.horas / maxD * 100).toFixed(1)}%;background:var(--grad)"></div></div></div>`).join("") || '<div class="vazio">Sem horas no período.</div>'}
+        ${it.horas > 0 ? `<div class="mini" style="margin-top:12px;padding-top:10px;border-top:1px solid var(--linha)">Fora da conta: ${horasFmt(it.horas)} (${brl(it.custo)}) lançadas no CNPJ da própria Resilcon ou da Sater, trabalho interno.</div>` : ""}
+      </div></div>
     </div>`;
   el.querySelectorAll("[data-rf]").forEach((b) => b.onclick = () => { S.rentFiltro = b.dataset.rf; desenharRent(); });
   el.querySelectorAll("[data-ro]").forEach((h) => h.onclick = () => { const k = h.dataset.ro; if ((S.rentOrdem || "receita") === k) S.rentDir = -(S.rentDir || -1); else { S.rentOrdem = k; S.rentDir = k === "nome" || k === "margem" ? 1 : -1; } desenharRent(); });
@@ -572,17 +579,19 @@ function abrirRent(cnpj) {
     <div class="modal-resumo">
       <div><div class="mini">Receita</div><div class="num" style="font-size:24px">${brl(c.receita)}</div></div>
       <div><div class="mini">Horas</div><div class="num" style="font-size:24px">${horasFmt(c.horas)}</div></div>
-      <div><div class="mini">Custo</div><div class="num" style="font-size:24px">${c.custo != null ? brl(c.custo) : "–"}</div></div>
-      <div><div class="mini">Margem</div><div class="num" style="font-size:24px;${c.margem < 0 ? "color:var(--ruim)" : ""}">${c.margem != null ? brl(c.margem) : "–"}</div></div>
+      <div><div class="mini">Mão de obra</div><div class="num" style="font-size:24px">${brl(c.custo)}</div></div>
+      <div><div class="mini">Deduções ${pct(R.deducoes_pct)}</div><div class="num" style="font-size:24px">${brl(c.deducoes)}</div></div>
+      <div><div class="mini">Resultado</div><div class="num" style="font-size:24px;${c.margem < 0 ? "color:var(--ruim)" : ""}">${brl(c.margem)}</div></div>
     </div></div>`;
   const aviso = !(c.receita > 0) && c.horas > 0 ? `<div class="aviso">Este CNPJ teve horas trabalhadas mas nenhum título próprio no período. ${c.grupo ? "Confira se a cobrança está em outra empresa do " + esc(c.grupo) + "." : "Pode ser cliente sem contrato, cobrança em outro CNPJ ou cadastro faltando no Omie."}</div>` : "";
   const corpo = `${aviso}<div class="duas" style="margin-top:10px">
     <div class="card"><div class="cab"><h3>Horas por departamento</h3><span class="mini">${c.colaboradores} colaborador${c.colaboradores === 1 ? "" : "es"}</span></div>
-      ${deps.map((d) => `<div style="margin:9px 0"><div style="display:flex;justify-content:space-between" class="mini"><span>${esc(d.departamento)}</span><b>${horasFmt(d.horas)}${R.custo_hora != null ? " · " + brl(d.horas * R.custo_hora) : ""}</b></div>
+      ${deps.map((d) => `<div style="margin:9px 0"><div style="display:flex;justify-content:space-between" class="mini"><span>${esc(d.departamento)}</span><b>${horasFmt(d.horas)} · ${brl(d.custo)}</b></div>
         <div style="height:8px;border-radius:6px;background:var(--card2);margin-top:4px"><div style="height:8px;border-radius:6px;width:${(d.horas / maxD * 100).toFixed(1)}%;background:var(--grad)"></div></div></div>`).join("") || '<div class="mini">Nenhuma hora registrada no G-Click.</div>'}</div>
     <div class="card"><div class="cab"><h3>Indicadores</h3></div>
       <div style="padding:6px 0;border-bottom:1px solid var(--linha)" class="mini">Receita por hora: <b>${c.receita_hora != null ? brl(c.receita_hora, true) : "–"}</b></div>
-      <div style="padding:6px 0;border-bottom:1px solid var(--linha)" class="mini">Margem: <b>${c.margem_pct != null ? pct(c.margem_pct) : "–"}</b></div>
+      <div style="padding:6px 0;border-bottom:1px solid var(--linha)" class="mini">Resultado sobre a receita: <b>${c.margem_pct != null ? pct(c.margem_pct) : "–"}</b></div>
+      <div style="padding:6px 0;border-bottom:1px solid var(--linha)" class="mini">Horas por cargo: <b>${(c.faixas || []).map((f) => ({ analista: "analista", assistente: "assistente", demais: "demais" }[f.faixa] || f.faixa) + " " + horasFmt(f.horas)).join(" · ") || "–"}</b></div>
       <div style="padding:6px 0;border-bottom:1px solid var(--linha)" class="mini">Receita média por mês: <b>${brl(c.receita / (R.periodo.meses || 1))}</b></div>
       <div style="padding:6px 0" class="mini">Horas por mês: <b>${horasFmt(c.horas / (R.periodo.meses || 1))}</b></div>
       ${c.conta ? `<button class="btn-dest" id="rFicha" style="margin-top:12px">Abrir ficha do cliente</button>` : ""}</div>
@@ -590,17 +599,32 @@ function abrirRent(cnpj) {
   const m = montarModal(topo, corpo, cl);
   const b = m.corpo.querySelector("#rFicha"); if (b) b.onclick = () => abrirCliente(c.conta, c.codigo);
 }
-async function salvarCusto() {
-  const inp = $("#rCusto"); if (!inp) return;
-  const v = inp.value === "" ? null : Number(inp.value);
-  if (v != null && !(v > 0)) { alertaTopo("Informe um custo por hora maior que zero."); return; }
-  const b = $("#rSalvar"); if (b) { b.disabled = true; b.textContent = "Salvando…"; }
-  try {
-    if (DEMO) S.demoCusto = v;
-    else { const { error } = await sb.rpc("midas_config_salvar", { p: { custo_hora: v } }); if (error) throw new Error(error.message); }
-    await carregarRent();
-  } catch (e) { alertaTopo("Não foi possível salvar: " + e.message); }
-  finally { const b2 = $("#rSalvar"); if (b2) { b2.disabled = false; b2.textContent = "Salvar custo"; } }
+const CX = (R) => Object.assign({ analista: 45, assistente: 39, demais: 30 }, (R && R.custo_cargo) || {});
+function abrirParametros() {
+  const R = S.rent; if (!R || R.erro) return;
+  const cx = CX(R), pode = R.pode_editar || DEMO;
+  const campo = (id, rot, v, suf) => `<label class="mini" style="display:block;margin:0 0 12px">${rot}<div style="display:flex;align-items:center;gap:8px;margin-top:4px"><input type="number" id="${id}" min="0" step="0.01" value="${esc(v)}" ${pode ? "" : "disabled"} style="width:140px;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit"><span>${suf}</span></div></label>`;
+  const topo = `<div><div class="mini">Rentabilidade</div><h2 id="mdT" style="margin:2px 0 0;font-size:22px;font-weight:600">Custos e deduções</h2>
+    <div class="dsub">${R.custo_info && R.custo_info.por ? "Última alteração: " + esc(R.custo_info.por) + " em " + dataBR(String(R.custo_info.em).slice(0, 10)) : ""}</div></div>`;
+  const corpo = `<div class="duas"><div class="card"><div class="cab"><h3>Mão de obra por cargo</h3></div>
+      ${campo("pAna", "Cargos que começam com Analista", cx.analista, "por hora")}${campo("pAss", "Cargos que começam com Assistente", cx.assistente, "por hora")}${campo("pDem", "Demais cargos (auxiliar, diretor, sem cargo...)", cx.demais, "por hora")}
+      <div class="mini">O cargo vem do Themis RH, de quem registrou a tarefa no G-Click.</div></div>
+    <div class="card"><div class="cab"><h3>Deduções</h3></div>${campo("pDed", "Impostos, taxas e premiações", R.deducoes_pct, "% do faturamento")}
+      <div class="mini">Descontado da receita de cada cliente antes da mão de obra.</div>
+      ${pode ? '<button class="btn-dest" id="pSalvar" style="margin-top:16px">Salvar e recalcular</button>' : '<div class="aviso" style="margin-top:12px">Só administradores ou quem edita o financeiro podem alterar.</div>'}</div></div>`;
+  const m = montarModal(topo, corpo, "");
+  const bt = m.corpo.querySelector("#pSalvar");
+  if (bt) bt.onclick = async () => {
+    const v = (id) => Number(m.corpo.querySelector(id).value);
+    const p = { custo_cargo: { analista: v("#pAna"), assistente: v("#pAss"), demais: v("#pDem") }, deducoes_pct: v("#pDed") };
+    if (![p.custo_cargo.analista, p.custo_cargo.assistente, p.custo_cargo.demais].every((x) => x > 0) || !(p.deducoes_pct >= 0 && p.deducoes_pct < 100)) { alert("Confira os valores."); return; }
+    bt.disabled = true; bt.textContent = "Salvando…";
+    try {
+      if (DEMO) S.demoParam = p;
+      else { const { error } = await sb.rpc("midas_config_salvar", { p }); if (error) throw new Error(error.message); }
+      m.fechar(); await carregarRent();
+    } catch (e) { bt.disabled = false; bt.textContent = "Salvar e recalcular"; m.corpo.insertAdjacentHTML("afterbegin", `<div class="aviso">Não foi possível salvar: ${esc(e.message)}</div>`); }
+  };
 }
 function desenhar() {
   $("#raiz").innerHTML = moldura();
@@ -674,11 +698,10 @@ function ligar() {
   if (S.aba === "clientes") { if (S.clientesLista === undefined || S.clientesChave !== (S.conta + "|" + S.mes)) { S.clientesChave = S.conta + "|" + S.mes; carregarClientes(); } else desenharListaClientes(); }
   if (S.aba === "geral") ligarDestaque();
   if (S.aba === "rent") {
-    const rm = $("#rMes"), rn = $("#rMeses"), rs = $("#rSalvar"), rc = $("#rCusto");
+    const rm = $("#rMes"), rn = $("#rMeses"), rs = $("#rParam");
     if (rm) rm.onchange = () => { S.rentMes = rm.value; carregarRent(); };
     if (rn) rn.onchange = () => { S.rentMeses = +rn.value; carregarRent(); };
-    if (rs) rs.onclick = salvarCusto;
-    if (rc) rc.onkeydown = (e) => { if (e.key === "Enter") salvarCusto(); };
+    if (rs) rs.onclick = abrirParametros;
     if (S.rent && !S.rent.erro) desenharRent(); else carregarRent();
   }
 }
@@ -741,17 +764,22 @@ function demo(p) {
     titulos: Array.from({ length: 12 }, (_, i) => { const d = new Date(A, M - 1 - i, 10); return { documento: "NF " + (1200 - i), parcela: "001/001", vencimento: d.toISOString().slice(0, 10), valor: 3200, status: i === 0 ? "A VENCER" : "RECEBIDO", categoria: "1.01.01" }; }),
     contatos: [{ nome: "Ana Souza", email: "financeiro@exemplo.com.br", telefone: "11 99999-0000" }] };
   if (p.acao === "rentabilidade") {
-    const ch = S.demoCusto == null ? null : S.demoCusto, depN = ["Pessoal", "Contabilidade", "Fiscal", "Administrativo", "Jurídico"];
-    const clientes = Array.from({ length: 36 }, (_, i) => { const rec = i % 9 === 8 ? 0 : Math.round(18000 - i * 420 + rnd(i) * 3000); const h = i % 11 === 10 ? 0 : Math.round(20 + rnd(i + 5) * 90);
-      const custo = ch == null ? null : Math.round(h * ch * 100) / 100; const mg = custo == null ? null : rec - custo;
+    const P = S.demoParam || { custo_cargo: { analista: 45, assistente: 39, demais: 30 }, deducoes_pct: 12 }, tx = P.custo_cargo, dp = P.deducoes_pct;
+    const depN = ["Pessoal", "Contabilidade", "Fiscal", "Administrativo", "Jurídico"], fxN = ["analista", "assistente", "demais"];
+    const clientes = Array.from({ length: 36 }, (_, i) => { const rec = i % 9 === 8 ? 0 : Math.round(9000 - i * 200 + rnd(i) * 3000); const h = i % 11 === 10 ? 0 : Math.round(20 + rnd(i + 5) * 90);
+      const fx = fxN.map((f, k) => ({ faixa: f, horas: Math.round(h * [0.5, 0.3, 0.2][k]) })).map((f) => ({ ...f, custo: f.horas * tx[f.faixa] })).filter((f) => f.horas);
+      const custo = fx.reduce((s, f) => s + f.custo, 0), ded = rec * dp / 100, mg = rec - ded - custo;
       return { cnpj: "1122233300" + String(1000 + i), nome: emp[i % 8] + " " + (i + 1), grupo: i % 3 ? nomes[i % 10] : null, conta: i % 13 === 12 ? null : "resilcon", codigo: i % 13 === 12 ? null : 700 + i, receita: rec, horas: h, colaboradores: 1 + i % 6,
-        departamentos: depN.slice(0, 2 + i % 3).map((d, k) => ({ departamento: d, horas: Math.round(h / (k + 1.6)) })), custo, margem: mg, margem_pct: mg == null || !rec ? null : Math.round(mg / rec * 1000) / 10, receita_hora: h ? Math.round(rec / h * 100) / 100 : null }; });
-    const soma = (k) => clientes.reduce((s, c) => s + (+c[k] || 0), 0);
-    const grupos = nomes.map((n, i) => { const cs = clientes.filter((c) => c.grupo === n); const rec = cs.reduce((s, c) => s + c.receita, 0), h = cs.reduce((s, c) => s + c.horas, 0), custo = ch == null ? null : h * ch, mg = custo == null ? null : rec - custo;
-      return { grupo_id: i + 1, nome: n, empresas: cs.length, receita: rec, horas: h, custo, margem: mg, margem_pct: mg == null || !rec ? null : mg / rec * 100, receita_hora: h ? rec / h : null }; }).filter((g) => g.empresas);
-    return { periodo: { inicio: "2026-09-01", fim: "2026-11-30", meses: 3, mes: "2026-11" }, custo_hora: ch, pode_editar: true, custo_info: ch == null ? null : { em: new Date().toISOString(), por: "exemplo@resilcon.com.br" },
-      totais: { receita: soma("receita"), horas: soma("horas"), custo: ch == null ? null : soma("custo"), clientes: clientes.filter((c) => c.receita > 0).length, sem_receita: clientes.filter((c) => !c.receita && c.horas).length, sem_horas: clientes.filter((c) => c.receita && !c.horas).length, horas_sem_receita: clientes.filter((c) => !c.receita).reduce((s, c) => s + c.horas, 0), prejuizo: clientes.filter((c) => c.margem != null && c.margem < 0).length },
-      departamentos: depN.map((d, i) => ({ departamento: d, horas: 900 - i * 150 })), clientes, grupos };
+        departamentos: depN.slice(0, 2 + i % 3).map((d, k) => ({ departamento: d, horas: Math.round(h / (k + 1.6)), custo: Math.round(h / (k + 1.6)) * 40 })), faixas: fx, custo, deducoes: ded, margem: mg, margem_pct: rec ? Math.round(mg / rec * 1000) / 10 : null, receita_hora: h ? rec / h : null }; });
+    const soma = (L, k) => L.reduce((s, c) => s + (+c[k] || 0), 0);
+    const grupos = nomes.map((n, i) => { const cs = clientes.filter((c) => c.grupo === n); const rec = soma(cs, "receita"), h = soma(cs, "horas"), custo = soma(cs, "custo"), ded = soma(cs, "deducoes"), mg = rec - ded - custo;
+      return { grupo_id: i + 1, nome: n, empresas: cs.length, receita: rec, horas: h, custo, deducoes: ded, margem: mg, margem_pct: rec ? mg / rec * 100 : null, receita_hora: h ? rec / h : null }; }).filter((g) => g.empresas);
+    const semRec = clientes.filter((c) => !c.receita && c.horas);
+    return { periodo: { inicio: "2026-09-01", fim: "2026-11-30", meses: 3, mes: "2026-11" }, custo_cargo: tx, deducoes_pct: dp, pode_editar: true, custo_info: { em: new Date().toISOString(), por: "exemplo@resilcon.com.br" },
+      totais: { receita: soma(clientes, "receita"), horas: soma(clientes, "horas"), custo: soma(clientes, "custo"), deducoes: soma(clientes, "deducoes"), clientes: clientes.filter((c) => c.receita > 0).length, sem_receita: semRec.length, horas_sem_receita: soma(semRec, "horas"), custo_sem_receita: soma(semRec, "custo"), prejuizo: clientes.filter((c) => c.receita > 0 && c.margem < 0).length },
+      faixas: fxN.map((f, k) => ({ faixa: f, taxa: tx[f], pessoas: [15, 8, 17][k], horas: [3900, 1500, 1700][k], custo: [3900, 1500, 1700][k] * tx[f] })),
+      sem_cargo: [{ nome: "Colaborador Exemplo", horas: 120, status: "ativo" }, { nome: "Outro Exemplo", horas: 40, status: "desligado" }],
+      interno: { horas: 1860, custo: 67000 }, departamentos: depN.map((d, i) => ({ departamento: d, horas: 900 - i * 150, custo: (900 - i * 150) * 40 })), clientes, grupos };
   }
   return null;
 }
