@@ -466,17 +466,123 @@ const AUD = {
   titulo_sem_contrato: { t: "Título sem contrato", d: "Títulos nos últimos 3 meses de clientes sem contrato ativo (avulsos ou contrato faltando).", cols: [["Cliente", (x) => cli(x)], ["Títulos em 3 meses", (x) => brl(x.valor_3m, true), "r"]] },
 };
 function cli(x) { return `${esc(x.nome || "Cliente " + x.codigo)}<div class="mini">${contaNome(x.conta)}${x.grupo ? " · " + esc(x.grupo) : ""}</div>`; }
+const ENC = { corrigir_contrato: "Corrigir o contrato", corrigir_cobranca: "Corrigir a cobrança", cobrar_cliente: "Cobrar o cliente", justificar: "Só justificar", conferir: "Conferir" };
+const PRIO = { alta: "ru", media: "al", baixa: "ci" };
+const PN = (v) => ({ alta: "alta", media: "média", baixa: "baixa" }[v] || v || "");
+function casoDe(tipo, x) { return (S.audCasos || {})[tipo + "|" + x.conta + "|" + x.codigo] || null; }
+function situacao(k) {
+  if (!k || k.status === "aberto" || !k.status) return "aberto";
+  if (k.status === "resolvido" && k.em && Date.now() - new Date(k.em).getTime() > 10 * 86400000) return "reaberto";
+  return k.status;
+}
+const SIT = { aberto: ["Aberto", ""], reaberto: ["Voltou a aparecer", "ru"], resolvido: ["Resolvido", "ok"], justificado: ["Justificado", "ci"] };
+const abertoSit = (st) => st === "aberto" || st === "reaberto";
+async function carregarCasos() {
+  try {
+    const r = DEMO ? demoAud() : await sbAud({ acao: "listar" });
+    const m = {}; (r.casos || []).forEach((c) => { m[c.tipo + "|" + c.conta + "|" + c.codigo] = c; });
+    S.audCasos = m; S.audResumo = r.resumo_ia || null; S.audResumoEm = r.resumo_ia_em || null;
+  } catch (e) { S.audCasos = S.audCasos || {}; S.audErro = e.message; }
+  if (S.aba === "auditoria") desenhar();
+}
+async function sbAud(p) { const { data, error } = await sb.rpc("midas_auditoria", { p }); if (error) throw new Error(error.message); return data; }
 function telaAuditoria() {
   const a = S.dados.auditoria || {};
-  const soma = (k, f) => (a[k] || []).reduce((s, x) => s + (Number(x[f]) || 0), 0);
-  const res = { atrasados: brl(soma("atrasados", "valor")), valor_diferente: brl(soma("valor_diferente", "diferenca")) + " por mês", contrato_sem_titulo: brl(soma("contrato_sem_titulo", "contrato")) + " por mês", titulo_sem_contrato: brl(soma("titulo_sem_contrato", "valor_3m")) + " em 3 meses" };
-  const sel = AUD[S.audSel], lista = a[S.audSel] || [];
-  return `<div class="aviso">Conferência automática entre contratos e contas a receber do Omie. A análise da IA e a conferência com o Questor entram nas próximas etapas.</div>
-    <div class="aud-cards">${Object.keys(AUD).map((k) => `<div class="card ${S.audSel === k ? "on" : ""}" data-aud="${k}" role="button" tabindex="0"><div class="mini">${AUD[k].t}</div><div class="num" style="margin:6px 0 2px">${(a[k] || []).length}</div><div class="mini">${res[k]}</div></div>`).join("")}</div>
-    <div class="card"><div class="cab"><h3>${sel.t}</h3><span class="mini">${esc(sel.d)}</span></div>
-      <div class="rolar"><table class="tabela"><thead><tr>${sel.cols.map((c) => `<th class="${c[2] || ""}">${c[0]}</th>`).join("")}</tr></thead><tbody>
-      ${lista.map((x) => `<tr class="clic" data-cli="${esc(x.conta)}|${esc(x.codigo)}">${sel.cols.map((c) => `<td class="${c[2] || ""}">${c[1](x)}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${sel.cols.length}" class="vazio">Nada a apontar.</td></tr>`}
+  if (S.audCasos === undefined) { S.audCasos = null; setTimeout(carregarCasos, 0); }
+  const ver = S.audVer || "abertos";
+  const filtra = (k) => (a[k] || []).filter((x) => { const st = situacao(casoDe(k, x)); return ver === "todos" || (ver === "abertos" ? abertoSit(st) : !abertoSit(st)); });
+  const somaL = (L, f) => L.reduce((s, x) => s + (Number(x[f]) || 0), 0);
+  const res = (k) => { const L = filtra(k); return k === "atrasados" ? brl(somaL(L, "valor")) : k === "valor_diferente" ? brl(somaL(L, "diferenca")) + " por mês" : k === "contrato_sem_titulo" ? brl(somaL(L, "contrato")) + " por mês" : brl(somaL(L, "valor_3m")) + " em 3 meses"; };
+  const sel = AUD[S.audSel], lista = filtra(S.audSel);
+  const prioOrd = { alta: 0, media: 1, baixa: 2 };
+  const listaOrd = lista.slice().sort((x, y) => { const px = (casoDe(S.audSel, x) || {}).ia, py = (casoDe(S.audSel, y) || {}).ia; return (px ? prioOrd[px.prioridade] ?? 3 : 4) - (py ? prioOrd[py.prioridade] ?? 3 : 4); });
+  const R = S.audResumo;
+  const semIA = Object.keys(AUD).reduce((n, k) => n + (a[k] || []).filter((x) => { const c = casoDe(k, x); return !(c && c.ia) && situacao(c) !== "justificado"; }).length, 0);
+  return `<div class="card" style="margin-bottom:14px"><div class="cab" style="flex-wrap:wrap;gap:10px"><h3>Análise da IA</h3>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="mini" id="iaStatus">${S.audCasos === null ? "carregando casos…" : semIA ? semIA + " casos ainda sem análise" : "todos os casos analisados"}${S.audResumoEm ? " · última análise " + dataBR(String(S.audResumoEm).slice(0, 10)) : ""}</span>
+        <button class="btn-line" id="iaRefazer" style="background:var(--card2);border:0;border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer">Refazer todos</button>
+        <button class="btn-dest" id="iaRodar">${semIA ? "Analisar casos novos" : "Analisar de novo"}</button></div></div>
+      ${R ? `<div class="dsub" style="line-height:1.6;max-width:980px">${esc(R.resumo || "")}</div>
+        <div class="duas" style="margin-top:10px"><div><div class="mini" style="font-weight:600;margin-bottom:4px">Prioridades</div>${(R.prioridades || []).map((t) => `<div class="mini" style="margin:3px 0">• ${esc(t)}</div>`).join("") || '<div class="mini">–</div>'}</div>
+        <div><div class="mini" style="font-weight:600;margin-bottom:4px">Padrões que se repetem</div>${(R.padroes || []).map((t) => `<div class="mini" style="margin:3px 0">• ${esc(t)}</div>`).join("") || '<div class="mini">–</div>'}</div></div>`
+      : '<div class="mini">A IA lê cada caso com o contrato, os últimos títulos, a outra empresa (Resilcon ou Sater) e o grupo, e diz a causa provável, o que fazer e a prioridade. Clique em "Analisar casos novos".</div>'}
+      ${S.audErro ? `<div class="aviso" style="margin-top:10px">${esc(S.audErro)}</div>` : ""}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;flex-wrap:wrap;gap:8px"><div class="seg">${[["abertos", "Em aberto"], ["tratados", "Resolvidos e justificados"], ["todos", "Todos"]].map(([k, n]) => `<button class="${ver === k ? "on" : ""}" data-audver="${k}">${n}</button>`).join("")}</div>
+      <span class="mini">Conferência entre contratos e contas a receber do Omie, por empresa.</span></div>
+    <div class="aud-cards">${Object.keys(AUD).map((k) => `<div class="card ${S.audSel === k ? "on" : ""}" data-aud="${k}" role="button" tabindex="0"><div class="mini">${AUD[k].t}</div><div class="num" style="margin:6px 0 2px">${filtra(k).length}</div><div class="mini">${res(k)}</div></div>`).join("")}</div>
+    <div class="card"><div class="cab"><h3>${sel.t}</h3><span class="mini">${esc(sel.d)} Clique num caso para ver a análise e registrar a decisão.</span></div>
+      <div class="rolar"><table class="tabela"><thead><tr>${sel.cols.map((c) => `<th class="${c[2] || ""}">${c[0]}</th>`).join("")}<th>Análise da IA</th><th>Situação</th></tr></thead><tbody>
+      ${listaOrd.map((x) => { const k = casoDe(S.audSel, x), st = situacao(k), ia = k && k.ia;
+        return `<tr class="clic" data-caso="${esc(S.audSel)}|${esc(x.conta)}|${esc(x.codigo)}">${sel.cols.map((c) => `<td class="${c[2] || ""}">${c[1](x)}</td>`).join("")}
+          <td style="max-width:360px">${ia ? `<span class="chip ${PRIO[ia.prioridade] || ""}">${esc(PN(ia.prioridade))}</span> <span class="mini">${esc(ENC[ia.encaminhamento] || "")}</span><div class="mini" style="margin-top:3px;white-space:normal">${esc(ia.causa || "")}</div>` : '<span class="mini">sem análise</span>'}</td>
+          <td><span class="chip ${SIT[st][1]}">${SIT[st][0]}</span>${k && k.nota && !abertoSit(st) ? `<div class="mini" style="white-space:normal;max-width:180px">${esc(k.nota)}</div>` : ""}</td></tr>`; }).join("") || `<tr><td colspan="${sel.cols.length + 2}" class="vazio">${ver === "abertos" ? "Nada em aberto." : "Nada aqui."}</td></tr>`}
       </tbody></table></div></div>`;
+}
+async function rodarIA(refazer) {
+  const b = $("#iaRodar"), st = $("#iaStatus"); if (b) b.disabled = true; const br = $("#iaRefazer"); if (br) br.disabled = true;
+  S.audErro = null;
+  const nomes = { valor_diferente: "valor diferente", contrato_sem_titulo: "contrato sem título", titulo_sem_contrato: "título sem contrato", atrasados: "atrasados" };
+  const tipos = Object.keys(AUD); let total = 0;
+  try {
+    for (let i = 0; i < tipos.length; i++) {
+      const t = $("#iaStatus"); if (t) t.textContent = `Analisando ${nomes[tipos[i]]} (${i + 1} de ${tipos.length})… pode levar alguns minutos`;
+      const r = DEMO ? { analisados: 3 } : await invocarIA({ tipo: tipos[i], sem_resumo: true, refazer: !!refazer, mes: S.mes || null });
+      total += r.analisados || 0;
+    }
+    const t = $("#iaStatus"); if (t) t.textContent = "Escrevendo o resumo…";
+    if (!DEMO) await invocarIA({ so_resumo: true, mes: S.mes || null }); else S.demoIA = true;
+  } catch (e) { S.audErro = "A análise parou: " + e.message; }
+  await carregarCasos();
+}
+async function invocarIA(body) {
+  const { data, error } = await sb.functions.invoke("midas-auditoria-ia", { body });
+  if (error) { let m = error.message; try { const j = await error.context.json(); m = j.erro || m; } catch (e) { } throw new Error(m); }
+  if (data && data.erro) throw new Error(data.erro);
+  return data || {};
+}
+function abrirCaso(tipo, conta, codigo) {
+  const x = ((S.dados.auditoria || {})[tipo] || []).find((y) => String(y.conta) === conta && String(y.codigo) === codigo); if (!x) return;
+  const k = casoDe(tipo, x), st = situacao(k), ia = k && k.ia, def = AUD[tipo];
+  const cl = st === "reaberto" || (ia && ia.prioridade === "alta") ? "ruim" : abertoSit(st) ? "alerta" : "";
+  const topo = `<div style="min-width:0"><div class="mini">${def.t} · ${contaNome(x.conta)} · cliente Omie ${esc(x.codigo)}</div>
+    <h2 id="mdT" style="margin:2px 0 0;font-size:24px;font-weight:600">${esc(x.nome || "Cliente " + x.codigo)}</h2>
+    <div class="dsub">${x.grupo ? "Grupo: " + esc(x.grupo) : "Sem grupo empresarial"} · <span class="chip ${SIT[st][1]}">${SIT[st][0]}</span></div>
+    <div class="modal-resumo">${def.cols.slice(1).map((c) => `<div><div class="mini">${c[0]}</div><div class="num" style="font-size:22px">${c[1](x)}</div></div>`).join("")}</div></div>`;
+  const hist = (k && k.historico) || [];
+  const corpo = `<div class="duas" style="margin-top:10px">
+    <div class="card"><div class="cab"><h3>Análise da IA</h3>${ia ? `<span class="chip ${PRIO[ia.prioridade] || ""}">prioridade ${esc(PN(ia.prioridade))}</span>` : ""}</div>
+      <div id="casoIA">${ia ? `<div class="mini" style="font-weight:600">Causa provável</div><div class="dsub" style="line-height:1.55;margin:2px 0 10px">${esc(ia.causa || "")}</div>
+        <div class="mini" style="font-weight:600">O que fazer</div><div class="dsub" style="line-height:1.55;margin:2px 0 10px">${esc(ia.acao || "")}</div>
+        <div class="mini">Encaminhamento: <b>${esc(ENC[ia.encaminhamento] || ia.encaminhamento || "")}</b> · confiança ${esc(PN(ia.confianca))} · ${k.ia_em ? dataBR(String(k.ia_em).slice(0, 10)) : ""}</div>` : '<div class="mini">Este caso ainda não foi analisado.</div>'}</div>
+      <button class="btn-line" id="casoAnalisar" style="margin-top:12px;background:var(--card2);border:0;border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer">${ia ? "Analisar de novo" : "Analisar este caso"}</button>
+      <div class="mini" style="margin-top:8px">A IA sugere. Quem decide é o financeiro.</div></div>
+    <div class="card"><div class="cab"><h3>Decisão</h3></div>
+      <label class="mini">Motivo ou o que foi feito<textarea id="casoNota" rows="3" style="width:100%;margin-top:4px;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit;resize:vertical" placeholder="Ex.: contrato reajustado no Omie em 01/12; cobrança feita na empresa matriz do grupo">${esc(k && k.nota || "")}</textarea></label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+        <button class="btn-dest" data-marcar="resolvido">Marcar como resolvido</button>
+        <button class="btn-line" data-marcar="justificado" style="background:var(--card2);border:0;border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer">Justificar (não é erro)</button>
+        ${!abertoSit(st) || st === "reaberto" ? '<button class="btn-line" data-marcar="aberto" style="background:transparent;border:1px solid var(--linha);border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer">Reabrir</button>' : ""}</div>
+      <div class="mini" style="margin-top:8px">Resolvido: o erro foi corrigido no Omie; se o caso continuar aparecendo depois de 10 dias, volta para a lista. Justificado: a situação é normal e sai da lista de vez.</div>
+      ${hist.length ? `<div class="mini" style="font-weight:600;margin-top:12px">Histórico</div>${hist.slice().reverse().map((h) => `<div class="mini" style="padding:5px 0;border-bottom:1px solid var(--linha)">${dataBR(String(h.em).slice(0, 10))} · ${esc(SIT[h.status] ? SIT[h.status][0] : h.status)} · ${esc(h.por || "")}${h.nota ? "<br>" + esc(h.nota) : ""}</div>`).join("")}` : ""}
+      <button class="btn-line" id="casoFicha" style="margin-top:12px;background:transparent;border:0;color:var(--agua);font:inherit;cursor:pointer;padding:0">Abrir ficha do cliente</button></div></div>`;
+  const m = montarModal(topo, corpo, cl);
+  m.corpo.querySelector("#casoFicha").onclick = () => abrirCliente(x.conta, x.codigo);
+  m.corpo.querySelectorAll("[data-marcar]").forEach((bt) => bt.onclick = async () => {
+    const status = bt.dataset.marcar, nota = m.corpo.querySelector("#casoNota").value.trim();
+    if (status !== "aberto" && nota.length < 3) { m.corpo.querySelector("#casoNota").focus(); m.corpo.querySelector("#casoNota").placeholder = "Escreva o motivo antes de marcar"; return; }
+    bt.disabled = true;
+    try {
+      if (DEMO) { const key = tipo + "|" + x.conta + "|" + x.codigo; S.audCasos[key] = Object.assign({}, S.audCasos[key] || { tipo, conta: x.conta, codigo: x.codigo }, { status, nota, em: new Date().toISOString(), por: "exemplo@resilcon.com.br", historico: [...((S.audCasos[key] || {}).historico || []), { status, nota, por: "exemplo@resilcon.com.br", em: new Date().toISOString() }] }); }
+      else await sbAud({ acao: "marcar", tipo, conta: x.conta, codigo: x.codigo, status, nota });
+      m.fechar(); if (DEMO) desenhar(); else await carregarCasos();
+    } catch (e) { bt.disabled = false; m.corpo.insertAdjacentHTML("afterbegin", `<div class="aviso">Não foi possível salvar: ${esc(e.message)}</div>`); }
+  });
+  const ba = m.corpo.querySelector("#casoAnalisar");
+  ba.onclick = async () => {
+    ba.disabled = true; ba.textContent = "Analisando…";
+    try { if (!DEMO) await invocarIA({ tipo, codigo: x.codigo, mes: S.mes || null }); await carregarCasos(); m.fechar(); abrirCaso(tipo, conta, codigo); }
+    catch (e) { ba.disabled = false; ba.textContent = "Tentar de novo"; m.corpo.querySelector("#casoIA").insertAdjacentHTML("afterbegin", `<div class="aviso">${esc(e.message)}</div>`); }
+  };
 }
 function mesAnterior() { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
 async function carregarRent() {
@@ -697,6 +803,12 @@ function ligar() {
   document.querySelectorAll("[data-clif]").forEach((b) => b.onclick = () => { S.cliFiltro = b.dataset.clif; document.querySelectorAll("[data-clif]").forEach((x) => x.classList.toggle("on", x === b)); desenharListaClientes(); });
   if (S.aba === "clientes") { if (S.clientesLista === undefined || S.clientesChave !== (S.conta + "|" + S.mes)) { S.clientesChave = S.conta + "|" + S.mes; carregarClientes(); } else desenharListaClientes(); }
   if (S.aba === "geral") ligarDestaque();
+  if (S.aba === "auditoria") {
+    document.querySelectorAll("[data-caso]").forEach((r) => r.onclick = () => { const [t, c, k] = r.dataset.caso.split("|"); abrirCaso(t, c, k); });
+    document.querySelectorAll("[data-audver]").forEach((b) => b.onclick = () => { S.audVer = b.dataset.audver; desenhar(); });
+    const ir = $("#iaRodar"); if (ir) ir.onclick = () => rodarIA(false);
+    const rf = $("#iaRefazer"); if (rf) rf.onclick = () => rodarIA(true);
+  }
   if (S.aba === "rent") {
     const rm = $("#rMes"), rn = $("#rMeses"), rs = $("#rParam");
     if (rm) rm.onchange = () => { S.rentMes = rm.value; carregarRent(); };
@@ -734,6 +846,13 @@ function telaLogin(msg) {
 }
 
 // ---------------- dados de exemplo (?demo=1) ----------------
+function demoAud() {
+  if (S.audCasos && Object.keys(S.audCasos).length) return { casos: Object.values(S.audCasos), resumo_ia: S.audResumo, resumo_ia_em: S.audResumoEm };
+  const a = (S.dados && S.dados.auditoria) || {}; const casos = [];
+  const causas = { valor_diferente: ["Contrato começou dentro da janela de 3 meses, por isso a média ficou abaixo do contrato.", "Comparar o mês cheio com o contrato.", "baixa", "justificar"], contrato_sem_titulo: ["Contrato ativo sem cobrança: provável cliente que saiu ou cobrança feita na matriz do grupo.", "Confirmar com o atendimento e encerrar o contrato no Omie se o cliente saiu.", "alta", "corrigir_contrato"], titulo_sem_contrato: ["Títulos de serviço avulso (restituição) sem contrato mensal: situação normal.", "Registrar como justificado.", "baixa", "justificar"], atrasados: ["Atraso recorrente nos últimos 3 meses.", "Ligar para o financeiro do cliente e propor acordo.", "media", "cobrar_cliente"] };
+  Object.keys(a).forEach((t) => (a[t] || []).forEach((x, i) => { if (i % 4 === 3) return; const c = causas[t]; casos.push({ tipo: t, conta: x.conta, codigo: x.codigo, status: i === 2 ? "resolvido" : i === 5 ? "justificado" : "aberto", nota: i === 2 ? "Contrato corrigido no Omie." : i === 5 ? "Cobrança feita pela matriz." : null, em: i === 2 ? new Date().toISOString() : i === 5 ? new Date().toISOString() : null, por: "exemplo@resilcon.com.br", ia: { causa: c[0], acao: c[1], prioridade: i % 3 === 0 ? "alta" : c[2], encaminhamento: c[3], confianca: "media" }, ia_em: new Date().toISOString(), historico: [] }); }));
+  return { casos, resumo_ia: { resumo: "Exemplo: a maior parte dos casos de valor diferente vem de contratos que começaram no meio da janela. Os atrasos somam o maior valor em risco.", prioridades: ["Drogaria Central 1: cobrar R$ 9.000 em atraso", "Holding Gama 6: contrato sem título, confirmar se saiu"], padroes: ["Contrato cadastrado antes do primeiro faturamento distorce a média"] }, resumo_ia_em: new Date().toISOString() };
+}
 function demo(p) {
   const rnd = (s) => { let x = Math.sin(s) * 10000; return x - Math.floor(x); };
   const base = new Date(); const mesAt = S.mes || `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, "0")}`;
