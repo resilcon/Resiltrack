@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.80 (Mida$ Bank com painel do Omie, grupos e auditoria; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.79 (simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -3574,7 +3574,7 @@ function openEmpresa(empId){
     </div>`);
   modal.querySelectorAll("[data-eval2]").forEach(b=>b.onclick=()=>openAvaliacao(+b.dataset.eval2));
   modal.querySelectorAll("[data-col2]").forEach(b=>b.onclick=()=>{ closeModal(); openColaborador(b.dataset.col2); });
-  modal.querySelectorAll("[data-openfin]").forEach(b=>b.onclick=()=>{ closeModal(); MODE="financeiro"; try{localStorage.setItem("resiltrack_mode","financeiro");}catch(e){} if(typeof midasSub==="function") midasSub("cobranca",true); render(); openFinCliente(b.dataset.openfin); });
+  modal.querySelectorAll("[data-openfin]").forEach(b=>b.onclick=()=>{ closeModal(); MODE="financeiro"; try{localStorage.setItem("resiltrack_mode","financeiro");}catch(e){} render(); openFinCliente(b.dataset.openfin); });
   const cp=modal.querySelector("[data-cpdf]"); if(cp) cp.onclick=()=>baixarClientePDF(empId,cp);
   // ---- Hermes CRM: coluna, CS e tags ----
   let csEscolha=csM;
@@ -6059,7 +6059,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:9px 0;border
 .tot{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tot div{background:#f3f8fa;border-radius:12px;padding:16px 18px}.tot span{display:block;font-size:12px;color:#5b6770;text-transform:uppercase;letter-spacing:.08em}.tot b{font-size:24px;color:#0b1a20}
 .obs{white-space:pre-wrap;font-size:14px;color:#33414a}.rod{padding:22px 44px;font-size:12px;color:#5b6770}
 .bar{position:sticky;top:0;background:#006789;color:#fff;padding:10px 16px;text-align:center;font-size:14px}.bar button{margin-left:10px;padding:8px 16px;border-radius:999px;border:0;font-weight:700;cursor:pointer}
-@media print{.bar{display:none}body{background:#fff}.sec{break-inside:avoid}}
+@page{size:A4;margin:9mm}
+@media print{.bar{display:none!important}html,body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg{min-height:auto;max-width:none;width:100%;margin:0;box-shadow:none}
+.hero,.plano,.tot div{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hero{padding:18px 26px}.hero img{height:34px}.hero h1{font-size:23px;margin:14px 0 4px}
+.sec{padding:13px 26px;break-inside:avoid}.plano{padding:14px 16px;margin-bottom:10px}
+.rod{padding:12px 26px}.ass{margin-top:22px}}
 </style></head><body><div class="bar">Para salvar em PDF, use Imprimir e escolha "Salvar como PDF". <button onclick="print()">Imprimir ou salvar PDF</button></div><div class="pg">
 <div class="hero"><img src="https://aumfhrqrnudmprvmvesb.supabase.co/functions/v1/montar-email?logo=branco" alt="Resilcon"><h1>Proposta comercial</h1><p>${cli?"Preparada para "+e(cli)+" · ":""}${hoje.toLocaleDateString("pt-BR")}</p></div>
 <div class="sec"><h2>Plano escolhido</h2>${S.cesta.map(c=>`<div class="plano" style="--c:${e((PRECO_DB[c.arq]&&(PRECO_DB[c.arq].P.planos.find(p=>p.id===c.planoId)||{}).cor)||"#006789")}"><div class="t"><div><b>${e(c.plano)}</b><div style="font-size:13px;color:#5b6770">${e(c.produto)}</div></div><div class="v">${precoMoeda(c.valor)}<span style="font-size:13px;color:#5b6770;font-weight:400">/mês</span></div></div>
@@ -9422,7 +9428,13 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:9px 0;border
 .obs{white-space:pre-wrap;font-size:14px;color:#33414a}.rod{padding:22px 44px;font-size:12px;color:#5b6770}
 .ass{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:46px}.ass-c{text-align:center;font-size:12.5px;color:#33414a}.ass-l{border-top:1.5px solid #0b1a20;margin-bottom:8px}.ass-c b{display:block;font-size:13px;color:#0b1a20}.ass-c span{display:block}.ass-c small{display:block;margin-top:4px;font-size:11px;color:#006789;text-transform:uppercase;letter-spacing:.08em}
 .bar{position:sticky;top:0;background:#006789;color:#fff;padding:10px 16px;text-align:center;font-size:14px}.bar button{margin-left:10px;padding:8px 16px;border-radius:999px;border:0;font-weight:700;cursor:pointer}
-@media print{.bar{display:none}body{background:#fff}.sec{break-inside:avoid}}
+@page{size:A4;margin:9mm}
+@media print{.bar{display:none!important}html,body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pg{min-height:auto;max-width:none;width:100%;margin:0;box-shadow:none}
+.hero,.plano,.tot div{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hero{padding:18px 26px}.hero img{height:34px}.hero h1{font-size:23px;margin:14px 0 4px}
+.sec{padding:13px 26px;break-inside:avoid}.plano{padding:14px 16px;margin-bottom:10px}
+.rod{padding:12px 26px}.ass{margin-top:22px}}
 </style></head><body><div class="bar">Para salvar em PDF, use Imprimir e escolha "Salvar como PDF". <button onclick="print()">Imprimir ou salvar PDF</button></div><div class="pg">
 <div class="hero"><img src="https://aumfhrqrnudmprvmvesb.supabase.co/functions/v1/montar-email?logo=branco" alt="Resilcon"><h1>Proposta comercial</h1><p>Preparada para ${e(cli)} · ${hoje.toLocaleDateString("pt-BR")}</p></div>
 <div class="sec"><h2>Dados do cliente</h2><div class="cli">${B.dados.map(([k,v])=>`<div><small>${e(k)}</small><b>${e(v)}</b></div>`).join("")}</div></div>
@@ -12739,33 +12751,6 @@ crmFichaCliente=async function(gid){ await _crmFichaClienteSemSim(gid); const em
  const chips=modal.querySelector(".m-chips"); if(chips&&ss.length) chips.insertAdjacentHTML("beforeend",crmChip(`${ss.length} simulaç${ss.length>1?"ões":"ão"} na 4C`));
  simLigar(modal.querySelector(".sim-painel")); };
 
-
-// ================= MIDA$ BANK · PAINEL OMIE, GRUPOS E AUDITORIA (v3.80) =================
-// Painel novo em midas.html (raiz do repositório, ao lado deste index): contas a receber e contratos do Omie (Sater e Resilcon),
-// grupos do G-Click, ficha do cliente e auditoria. Lê pela função public.midas_painel (permissão de financeiro).
-// A tela antiga (inadimplência e decisões de cobrança) continua na segunda aba do Mida$ Bank.
-let MIDAS_SUB="painel"; try{ MIDAS_SUB=localStorage.getItem("midas_sub")||"painel"; }catch(e){}
-function midasSub(s,semRender){ MIDAS_SUB=s; try{localStorage.setItem("midas_sub",s);}catch(e){} if(!semRender) render(); }
-const _viewFinanceiroCobranca=viewFinanceiro;
-viewFinanceiro=function(v){
-  if(v && v.classList && v.classList.contains("midas-cobranca")) return _viewFinanceiroCobranca(v);
-  try{ window.__RT_SB=sb; }catch(e){}
-  const barra=()=>`<div class="midas-barra" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 10px;flex-wrap:wrap">
-      <div style="display:flex;gap:4px;background:var(--border);padding:3px;border-radius:10px">
-        <button class="btn-line" data-midassub="painel" style="border:0;padding:6px 12px;border-radius:8px;${MIDAS_SUB==="painel"?"background:#fff;font-weight:600":"background:transparent"}">Painel</button>
-        <button class="btn-line" data-midassub="cobranca" style="border:0;padding:6px 12px;border-radius:8px;${MIDAS_SUB==="cobranca"?"background:#fff;font-weight:600":"background:transparent"}">Inadimplência e cobrança</button>
-      </div>
-      ${MIDAS_SUB==="painel"?'<a class="view-btn" href="midas.html" target="_blank" rel="noopener">Abrir em tela cheia</a>':""}</div>`;
-  const ligar=()=>v.querySelectorAll("[data-midassub]").forEach(b=>b.onclick=()=>midasSub(b.dataset.midassub));
-  if(MIDAS_SUB==="painel"){
-    if(v.querySelector("iframe.midas-frame") && v.querySelector(".midas-barra")) return;
-    v.innerHTML=barra()+`<iframe class="midas-frame" src="midas.html" title="Mida$ Bank" style="width:100%;height:calc(100vh - 140px);min-height:600px;border:0;border-radius:16px;background:#E9EEF0;display:block"></iframe>`;
-    ligar(); return;
-  }
-  let box=v.querySelector(".midas-cobranca");
-  if(!box || !v.querySelector(".midas-barra")){ v.innerHTML=barra()+`<div class="midas-cobranca"></div>`; box=v.querySelector(".midas-cobranca"); ligar(); }
-  _viewFinanceiroCobranca(box);
-};
 
 (async function init(){
   if(!window.supabase){ document.getElementById("loginErr").textContent="Falha ao carregar Supabase."; return; }
