@@ -95,10 +95,23 @@ input[type=month],input[type=search]{border:0;background:var(--card);border-radi
 .login{max-width:360px;margin:12vh auto;background:var(--tela);border-radius:24px;padding:28px}
 .login input{width:100%;margin:6px 0 12px;border:0;background:var(--card);border-radius:12px;padding:11px 12px;font:inherit}
 .carregando{opacity:.55;pointer-events:none;transition:opacity .2s}
+.bolha{border:0;background:transparent;padding:0;font:inherit;cursor:pointer}
+.bolha:hover .cap,.bolha:focus-visible .cap{background:rgba(255,255,255,.75);transform:translateY(-2px)}
+.bolha .cap{transition:transform .15s,background .15s}
+.bolha:disabled{cursor:default}
+.modal-fundo{position:fixed;inset:0;background:rgba(28,40,45,.28);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.modal-card{background:var(--tela);border-radius:26px;width:min(900px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(4,75,100,.18);overflow:hidden}
+.modal-topo{padding:20px 22px 14px;background:linear-gradient(150deg,#C9ECE8 0%,#E3F1F1 45%,var(--tela) 100%);display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.modal-topo.alerta{background:linear-gradient(150deg,#F6E7C9 0%,#F5EFE3 45%,var(--tela) 100%)}
+.modal-topo.ruim{background:linear-gradient(150deg,#F5D9D1 0%,#F6ECE8 45%,var(--tela) 100%)}
+.modal-corpo{padding:6px 22px 22px;overflow:auto}
+.modal-resumo{display:flex;gap:26px;flex-wrap:wrap;margin-top:12px}
+.tit-lista{margin:6px 0 0;padding:0;list-style:none}
+.tit-lista li{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--t2);padding:3px 0;border-top:1px dashed var(--linha)}
 svg text{font-family:"DM Sans";fill:var(--t3);font-size:10.5px}
 @media (max-width:1180px){.grade>*{grid-column:span 12 !important}.aud-cards{grid-template-columns:repeat(2,1fr)}.duas{grid-template-columns:1fr}}
 @media (max-width:900px){.kpis{grid-template-columns:1fr}}
-@media (max-width:720px){.app{grid-template-columns:1fr;padding:10px}.trilho{display:none}.tela{padding:14px}.aud-cards{grid-template-columns:1fr}.pilulas{margin:0}}
+@media (max-width:720px){.modal-fundo{padding:10px}.modal-topo,.modal-corpo{padding-left:14px;padding-right:14px}.modal-corpo .tabela th:last-child,.modal-corpo .tabela td:last-child{display:none}.tit-lista li{flex-direction:column;gap:0}.tit-lista li b{align-self:flex-end}.app{grid-template-columns:1fr;padding:10px}.trilho{display:none}.tela{padding:14px}.aud-cards{grid-template-columns:1fr}.pilulas{margin:0}}
 </style>
 </head>
 <body>
@@ -330,9 +343,9 @@ function cardDestaque() {
       <div><div class="mini">Faturado em ${nomeMes(S.dados.mes)}</div><div class="num" style="font-size:28px">${brl(g.faturado_mes)}</div></div>
     </div>
     <div class="bolhas">
-      <div class="bolha"><div class="cap"><b>${det ? comContrato : "…"}</b></div>Com contrato</div>
-      <div class="bolha alerta"><div class="cap"><b>${det ? emps.length - comContrato : "…"}</b></div>Sem contrato</div>
-      <div class="bolha ruim"><div class="cap"><b>${det ? comAtraso : "…"}</b></div>Com atraso</div>
+      <button class="bolha" data-bolha="com" ${det ? "" : "disabled"} aria-label="Ver empresas com contrato"><div class="cap"><b>${det ? comContrato : "…"}</b></div>Com contrato</button>
+      <button class="bolha alerta" data-bolha="sem" ${det ? "" : "disabled"} aria-label="Ver empresas sem contrato"><div class="cap"><b>${det ? emps.length - comContrato : "…"}</b></div>Sem contrato</button>
+      <button class="bolha ruim" data-bolha="atraso" ${det ? "" : "disabled"} aria-label="Ver empresas com atraso"><div class="cap"><b>${det ? comAtraso : "…"}</b></div>Com atraso</button>
     </div>
     <div class="mini" style="margin-top:10px">Contrato mensal por empresa</div>
     <div class="faixa">${top.length ? top.map((e, i) => `<div class="${i === 0 ? "atual" : ""}" title="${esc(e.nome)}: ${brl(e.mensal)}"><span style="height:${Math.max(6, (e.mensal || 0) / mx * 100)}%"></span></div>`).join("") : "<div></div>"}</div>
@@ -445,6 +458,46 @@ function ligarDestaque() {
   if (a) a.onclick = () => mov(-1);
   if (p) p.onclick = () => mov(1);
   if (v) v.onclick = () => { S.aba = "grupos"; desenhar(); };
+  document.querySelectorAll("#cardDestaque [data-bolha]").forEach((b) => b.onclick = () => abrirBolha(b.dataset.bolha));
+}
+function diasDesde(d) { return d ? Math.max(0, Math.round((Date.now() - new Date(d + "T12:00:00").getTime()) / 86400000)) : 0; }
+function abrirBolha(tipo) {
+  const g = (S.dados.grupos || [])[S.grupoIdx], det = S.grupoDet;
+  if (!g || !det) return;
+  const emps = det.empresas || [];
+  const lista = tipo === "com" ? emps.filter((e) => e.mensal > 0) : tipo === "sem" ? emps.filter((e) => !(e.mensal > 0)) : emps.filter((e) => e.atrasado > 0);
+  const cfg = {
+    com: { t: "Empresas com contrato", cl: "", res: [["Empresas", lista.length], ["Contratos por mês", brl(lista.reduce((s, e) => s + (+e.mensal || 0), 0), true)], ["Atrasado", brl(lista.reduce((s, e) => s + (+e.atrasado || 0), 0), true)]] },
+    sem: { t: "Empresas sem contrato ativo", cl: "alerta", res: [["Empresas", lista.length], ["Fora do Omie", lista.filter((e) => !e.contas_omie).length], ["Faturadas nos últimos 3 meses", lista.filter((e) => e.valor_3m > 0).length]] },
+    atraso: { t: "Empresas com títulos atrasados", cl: "ruim", res: [["Empresas", lista.length], ["Títulos", lista.reduce((s, e) => s + (e.titulos_atrasados || []).length, 0)], ["Valor atrasado", brl(lista.reduce((s, e) => s + (+e.atrasado || 0), 0), true)]] },
+  }[tipo];
+  const nomeEmp = (e) => `${esc(e.nome)}<div class="mini">${doc(e.cnpj_cpf)}${e.atividade ? " · " + esc(e.atividade) : ""}${e.regime ? " · " + esc(e.regime) : ""}</div>`;
+  let tabela = "";
+  if (tipo === "com") tabela = `<table class="tabela"><thead><tr><th>Empresa</th><th>Empresa Omie</th><th class="r">Contrato/mês</th><th class="r">Atrasado</th></tr></thead><tbody>
+    ${lista.map((e) => `<tr class="clic" data-cli="${esc(e.conta || "")}|${esc(e.codigo || "")}"><td>${nomeEmp(e)}</td><td>${contaNome(e.conta)}</td><td class="r">${brl(e.mensal, true)}</td><td class="r">${e.atrasado > 0 ? `<span class="chip ru">${brl(e.atrasado, true)}</span>` : "–"}</td></tr>`).join("")}</tbody></table>`;
+  if (tipo === "sem") tabela = `<table class="tabela"><thead><tr><th>Empresa</th><th>Situação no Omie</th><th>Último título</th><th class="r">Faturado em 3 meses</th></tr></thead><tbody>
+    ${lista.map((e) => { const sit = !e.contas_omie ? '<span class="chip al">Não está no Omie</span>' : e.valor_3m > 0 ? `<span class="chip ru">Faturando sem contrato</span><div class="mini">${esc(e.contas_omie.split(",").map(contaNome).join(" e "))}</div>` : `<span class="chip ci">Cadastrada, sem cobrança</span><div class="mini">${esc(e.contas_omie.split(",").map(contaNome).join(" e "))}</div>`;
+      return `<tr class="${e.codigo ? "clic" : ""}" data-cli="${esc(e.conta || "")}|${esc(e.codigo || "")}"><td>${nomeEmp(e)}</td><td>${sit}</td><td>${e.ultimo_titulo ? dataBR(e.ultimo_titulo) : '<span class="mini">nunca</span>'}</td><td class="r">${e.valor_3m > 0 ? brl(e.valor_3m, true) : "–"}</td></tr>`; }).join("")}</tbody></table>`;
+  if (tipo === "atraso") tabela = `<table class="tabela"><thead><tr><th>Empresa</th><th>Títulos em atraso</th><th class="r">Total</th></tr></thead><tbody>
+    ${lista.map((e) => `<tr class="clic" data-cli="${esc(e.conta || "")}|${esc(e.codigo || "")}"><td>${nomeEmp(e)}<div class="mini">${e.mensal > 0 ? "Contrato " + brl(e.mensal, true) + "/mês" : "Sem contrato ativo"}</div></td>
+      <td><ul class="tit-lista">${(e.titulos_atrasados || []).map((t) => `<li><span>Venc. ${dataBR(t.vencimento)} · ${diasDesde(t.vencimento)} dias</span><span>${esc(t.documento || "")}${t.parcela ? " " + esc(t.parcela) : ""} · ${contaNome(t.conta)}</span><b>${brl(t.valor, true)}</b></li>`).join("") || '<li>Sem detalhe</li>'}</ul></td>
+      <td class="r"><span class="chip ru">${brl(e.atrasado, true)}</span></td></tr>`).join("")}</tbody></table>`;
+  const fundo = document.createElement("div");
+  fundo.className = "modal-fundo";
+  fundo.innerHTML = `<div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="mdT">
+    <div class="modal-topo ${cfg.cl}"><div><div class="mini">${esc(g.nome)}</div><h2 id="mdT" style="margin:2px 0 0;font-size:22px;font-weight:600">${cfg.t}</h2>
+      <div class="modal-resumo">${cfg.res.map(([n, v]) => `<div><div class="mini">${n}</div><div class="num" style="font-size:24px">${v}</div></div>`).join("")}</div></div>
+      <button class="ic-btn" id="mdX" aria-label="Fechar" style="background:rgba(255,255,255,.7)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="modal-corpo">${lista.length ? tabela : '<div class="vazio">Nenhuma empresa nesta situação.</div>'}
+      <div class="mini" style="margin-top:12px">Clique numa empresa para abrir a ficha do cliente.</div></div></div>`;
+  const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla); };
+  const tecla = (ev) => { if (ev.key === "Escape") fechar(); };
+  fundo.onclick = (ev) => { if (ev.target === fundo) fechar(); };
+  document.addEventListener("keydown", tecla);
+  document.body.appendChild(fundo);
+  fundo.querySelector("#mdX").onclick = fechar;
+  fundo.querySelector("#mdX").focus();
+  fundo.querySelectorAll("[data-cli]").forEach((r) => r.onclick = () => { const [c, k] = r.dataset.cli.split("|"); if (c && k) { fechar(); abrirCliente(c, k); } });
 }
 function ligar() {
   document.querySelectorAll("[data-aba]").forEach((b) => b.onclick = () => { S.aba = b.dataset.aba; if (b.dataset.aud) S.audSel = b.dataset.aud; desenhar(); });
@@ -508,7 +561,7 @@ function demo(p) {
         titulo_sem_contrato: L(8, (i) => ({ conta: i % 3 ? "resilcon" : "sater", codigo: 400 + i, nome: emp[(i + 1) % 8] + " " + (i + 1), grupo: null, valor_3m: 6000 - i * 500 })),
       } };
   }
-  if (p.acao === "grupo") { const n = 3 + (p.id % 6); return { id: p.id, nome: nomes[(p.id - 1) % 10], empresas: Array.from({ length: n }, (_, i) => ({ cnpj_cpf: "1234567800019" + i, nome: emp[i % 8] + " " + (i + 1), atividade: i % 2 ? "RAMO FARMA" : "Comércio", regime: i % 3 ? "Simples Nacional" : "Lucro Presumido", conta: i % 3 === 2 ? null : "resilcon", codigo: i % 3 === 2 ? null : 500 + i, mensal: i % 3 === 2 ? null : 9000 - i * 1100, atrasado: i === 1 ? 1200 : 0 })) }; }
+  if (p.acao === "grupo") { const n = 3 + (p.id % 6); return { id: p.id, nome: nomes[(p.id - 1) % 10], empresas: Array.from({ length: n }, (_, i) => ({ cnpj_cpf: "1234567800019" + i, nome: emp[i % 8] + " " + (i + 1), atividade: i % 2 ? "RAMO FARMA" : "Comércio", regime: i % 3 ? "Simples Nacional" : "Lucro Presumido", conta: i % 3 === 2 ? null : "resilcon", codigo: i % 3 === 2 ? null : 500 + i, mensal: i % 3 === 2 ? null : 9000 - i * 1100, atrasado: i === 1 ? 1200 : 0, contas_omie: i % 3 === 2 ? (i === 2 ? null : "resilcon") : "resilcon", valor_3m: i === 5 ? 2400 : 0, ultimo_titulo: i % 3 === 2 && i !== 2 ? "2026-10-10" : null, titulos_atrasados: i === 1 ? [{ documento: "23054", parcela: "001/001", vencimento: "2026-11-10", valor: 1200, status: "ATRASADO", conta: "resilcon" }] : [] })) }; }
   if (p.acao === "buscar") return emp.filter((e) => e.toLowerCase().includes(String(p.q).toLowerCase())).map((e, i) => ({ conta: "resilcon", codigo: 600 + i, nome: e, cnpj_cpf: "11222333000181", grupo: nomes[i], mensal: 3200 }));
   if (p.acao === "cliente") return { cliente: { conta: p.conta, codigo: p.codigo, nome: "Drogaria Central", razao_social: "DROGARIA CENTRAL LTDA", cnpj_cpf: "11222333000181", cidade: "São Paulo", uf: "SP", grupo: "Grupo Aurora Farma", atividade: "RAMO FARMA", regime: "Simples Nacional" },
     resumo: { recebido_12m: 38400, a_vencer: 3200, atrasado: 0 },
