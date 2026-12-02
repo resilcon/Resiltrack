@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.83 (Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.82 (Íris TV com aba Ao vivo e alerta de visita de cliente; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -10328,12 +10328,11 @@ const irisMarcados=(m,nome)=>[...m.querySelectorAll(`input[name="${nome}"]:check
 async function irisView(v,silencioso){
  if(IRIS.timer){ clearTimeout(IRIS.timer); IRIS.timer=null; }
  if(!silencioso||!v.querySelector("#irisBox")){
-  v.innerHTML=crmHead("Íris TV","Gestão das TVs do escritório: o que cada tela mostra, os comunicados e a situação das fontes de dados.",`<button class="view-btn iris-al-btn" id="irisAlerta">Alerta urgente</button> <button class="view-btn" id="irisVisita">Visita de cliente</button> <button class="view-btn ce-pri" id="irisNovo">Novo comunicado</button>`)+`<div id="irisAlBanner"></div>`+
+  v.innerHTML=crmHead("Íris TV","Gestão das TVs do escritório: o que cada tela mostra, os comunicados e a situação das fontes de dados.",`<button class="view-btn iris-al-btn" id="irisAlerta">Alerta urgente</button> <button class="view-btn ce-pri" id="irisNovo">Novo comunicado</button>`)+`<div id="irisAlBanner"></div>`+
    `<div class="sim-abas"><div class="seg">${[["telas","TVs"],["aovivo","Ao vivo"],["conteudos","Comunicados"],["fontes","Fontes de dados"]].map(([k,t])=>`<button type="button" data-irab="${k}" class="${IRIS.aba===k?"on":""}">${t}</button>`).join("")}</div></div><div id="irisBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
   v.querySelectorAll("[data-irab]").forEach(b=>b.onclick=()=>{ IRIS.aba=b.dataset.irab; irisView(v); });
   v.querySelector("#irisNovo").onclick=()=>irisConteudoForm(v,null);
   v.querySelector("#irisAlerta").onclick=()=>irisAlertaForm(v);
-  v.querySelector("#irisVisita").onclick=()=>irisVisitaForm(v,null);
  }
  const box=v.querySelector("#irisBox");
  try{ IRIS.d=await crmRpc("iris_painel"); }catch(e){ if(document.body.contains(box)) box.innerHTML=irisSemAcesso(e); return; }
@@ -10389,7 +10388,7 @@ function irisTelaForm(v,t){ t=t||{nome:"",local:"",setores:[],mostra_fila:true,c
 // ---------- Comunicados ----------
 function irisConteudos(v,box){
  const C=IRIS.d.conteudos||[];
- box.innerHTML=`<div id="irisVisBox" style="margin-bottom:14px"></div><div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Comunicado</th><th>Situação</th><th>Onde aparece</th><th>Período</th><th></th></tr></thead><tbody>
+ box.innerHTML=`<div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Comunicado</th><th>Situação</th><th>Onde aparece</th><th>Período</th><th></th></tr></thead><tbody>
  ${C.map(c=>{ const [st,cor]=irisVigencia(c); return `<tr><td><b>${esc(c.titulo)}</b><div class="sub">${esc(IRIS_TIPOS[c.tipo]||c.tipo)}${c.texto?" · "+esc(String(c.texto).slice(0,90))+(String(c.texto).length>90?"…":""):""}</div></td>
   <td><span class="pill ${cor}">${st}</span><div class="sub">${c.duracao_seg}s na tela</div></td>
   <td>${(c.setores&&c.setores.length)?c.setores.map(esc).join(", "):"Todas as TVs"}</td>
@@ -10398,7 +10397,6 @@ function irisConteudos(v,box){
  </tbody></table></div>
  <p class="sub" style="margin-top:10px">Os comunicados entram sozinhos no rodízio das TVs marcadas e saem na data definida. Elogios e avisos lançados na intranet aparecem nas TVs sem precisar cadastrar aqui.</p>`;
  box.querySelectorAll("[data-ice]").forEach(b=>b.onclick=()=>irisConteudoForm(v,C.find(c=>c.id===b.dataset.ice)));
- irisVisitasCard(v,box.querySelector("#irisVisBox"));
  box.querySelectorAll("[data-icp]").forEach(b=>b.onclick=async()=>{ const c=C.find(x=>x.id===b.dataset.icp); if(!c) return;
   try{ await crmRpc("iris_conteudo_salvar",{p:{...c,destaque:c.destaque||null,setores:c.setores||[],ativo:!c.ativo}}); crmToast(c.ativo?"Comunicado pausado.":"Comunicado de volta ao ar."); irisView(v,true); }catch(e){ crmToast("Não consegui alterar: "+crmErro(e)); } });
 }
@@ -10424,49 +10422,6 @@ function irisConteudoForm(v,c){ const novo=!c; c=c||{tipo:"comunicado",titulo:""
   catch(e){ crmToast("Não consegui salvar: "+crmErro(e)); } };
  const del=m.querySelector("#icDel"); if(del) del.onclick=async()=>{ if(!confirm("Apagar este comunicado? Ele sai das TVs na hora.")) return;
   try{ await crmRpc("iris_conteudo_apagar",{p_id:c.id}); closeModal(); crmToast("Comunicado apagado."); irisView(v,true); }catch(e){ crmToast("Não consegui apagar: "+crmErro(e)); } };
-}
-
-// ---------- Visita de cliente (v3.83): faixa o dia todo + avisos 10 e 5 minutos antes ----------
-const irisDia=s=>{ const d=new Date(s), p=n=>String(n).padStart(2,"0"); return `${p(d.getDate())}/${p(d.getMonth()+1)} às ${p(d.getHours())}:${p(d.getMinutes())}`; };
-async function irisVisitasCard(v,el){ if(!el) return;
- let L=[]; try{ L=await crmRpc("iris_visitas_listar")||[]; }catch(e){ el.innerHTML=`<div class="card"><div class="sub">Não consegui carregar as visitas de clientes: ${esc(crmErro(e))}</div></div>`; return; }
- if(!document.body.contains(el)) return;
- el.innerHTML=`<div class="card" style="padding:0;overflow-x:auto"><div style="display:flex;align-items:center;gap:10px;padding:14px 16px 6px"><b>Visitas de clientes</b><span class="sub">aparecem em todas as TVs: faixa o dia todo, aviso 10 minutos antes e outro 5 minutos antes</span><span style="flex:1"></span><button class="view-btn" id="irisVisNova">Nova visita</button></div>
- <table><thead><tr><th>Cliente</th><th>Quando</th><th>Quem recebe</th><th>Origem</th><th></th></tr></thead><tbody>
- ${L.map(x=>`<tr><td><b>${esc(x.cliente)}</b></td><td style="white-space:nowrap">${irisDia(x.inicio)}</td><td>${esc(x.anfitriao||"")||'<span class="sub">-</span>'}</td>
-  <td>${x.origem==="manual"?'<span class="pill info">Cadastrada aqui</span>':'<span class="pill good">Intranet</span>'}</td>
-  <td class="right" style="white-space:nowrap">${x.origem==="manual"?`<button class="view-btn" data-ivse="${escAttr(x.id)}">Editar</button>`:'<span class="sub">altere na intranet</span>'}</td></tr>`).join("")||`<tr><td colspan="5"><div class="empty">Nenhuma visita marcada. As reuniões presenciais com cliente da intranet entram sozinhas; use "Nova visita" para cadastrar outra.</div></td></tr>`}
- </tbody></table></div>`;
- el.querySelector("#irisVisNova").onclick=()=>irisVisitaForm(v,null);
- el.querySelectorAll("[data-ivse]").forEach(b=>b.onclick=()=>irisVisitaForm(v,L.find(x=>x.id===b.dataset.ivse)));
-}
-function irisVisitaForm(v,x){ const novo=!x, p=n=>String(n).padStart(2,"0");
- const ini=x?new Date(x.inicio):null, dur=x&&x.fim?Math.round((new Date(x.fim)-ini)/60000):60;
- const hoje=new Date(), dataV=ini?`${ini.getFullYear()}-${p(ini.getMonth()+1)}-${p(ini.getDate())}`:`${hoje.getFullYear()}-${p(hoje.getMonth()+1)}-${p(hoje.getDate())}`;
- const horaV=ini?`${p(ini.getHours())}:${p(ini.getMinutes())}`:"";
- crmModal("Íris TV · Visita de cliente",novo?"Nova visita de cliente":x.cliente,"",`<div class="crm-form">
-  <label class="crm-f crm-w2"><span>Nome do cliente (aparece na TV)</span><input id="ivCli" maxlength="80" placeholder="Ex.: Centro Vida (Adilson e Lilian)" value="${escAttr(x?x.cliente:"")}"></label>
-  <label class="crm-f"><span>Data</span><input id="ivData" type="date" value="${dataV}"></label>
-  <label class="crm-f"><span>Horário da chegada</span><input id="ivHora" type="time" value="${horaV}"></label>
-  <label class="crm-f"><span>Duração</span><select id="ivDur">${[[30,"30 minutos"],[60,"1 hora"],[90,"1 hora e meia"],[120,"2 horas"],[180,"3 horas"]].map(([m,n])=>`<option value="${m}" ${dur===m?"selected":""}>${n}</option>`).join("")}</select></label>
-  <label class="crm-f"><span>Quem recebe (opcional)</span><input id="ivAnf" maxlength="80" value="${escAttr(x?x.anfitriao||"":"")}"></label>
-  <div class="crm-f crm-w2"><span>O que vai aparecer nas TVs</span><div class="sub" style="line-height:1.55">
-   No dia: faixa fixa "Visita hoje · Às <b id="ivPrevH">--:--</b> · <b id="ivPrevC">cliente</b>", com "Mantenha o ambiente organizado" e "Libere a vaga em frente ao escritório".<br>
-   10 minutos antes: tela cheia "Cliente em 10 minutos", pedindo para organizar o ambiente e tirar o carro da vaga, com cronômetro e campainha.<br>
-   5 minutos antes: tela cheia "Cliente chegando", com cronômetro até a chegada.</div></div>
- </div><div class="crm-pe" style="margin-top:14px">${novo?"":`<button class="txt-btn crm-perigo" id="ivDel" style="margin-right:auto">Cancelar visita</button>`}<button class="txt-btn" data-close2>Fechar</button>${crmPri('id="ivOk">Salvar visita</button>')}</div>`);
- const m=modal, prev=()=>{ m.querySelector("#ivPrevH").textContent=m.querySelector("#ivHora").value||"--:--"; m.querySelector("#ivPrevC").textContent=m.querySelector("#ivCli").value.trim()||"cliente"; };
- ["#ivHora","#ivCli"].forEach(s=>m.querySelector(s).oninput=prev); prev();
- m.querySelector("[data-close2]").onclick=closeModal;
- m.querySelector("#ivOk").onclick=async()=>{ const cliente=crmVal(m,"#ivCli"), data=crmVal(m,"#ivData"), hora=crmVal(m,"#ivHora");
-  if(!cliente){ crmToast("Informe o nome do cliente."); return; } if(!data||!hora){ crmToast("Informe a data e o horário."); return; }
-  const i=new Date(`${data}T${hora}:00`); if(isNaN(i)){ crmToast("Data ou horário inválido."); return; }
-  if(i.getTime()<Date.now()-60000&&!confirm("Esse horário já passou. Salvar mesmo assim?")) return;
-  const f=new Date(i.getTime()+(+crmVal(m,"#ivDur")||60)*60000);
-  try{ await crmRpc("iris_visita_salvar",{p:{id:x?x.id:"",cliente,anfitriao:crmVal(m,"#ivAnf"),inicio:i.toISOString(),fim:f.toISOString()}}); closeModal(); crmToast("Visita salva. Ela aparece nas TVs no dia marcado."); IRIS.aba="conteudos"; irisView(v); }
-  catch(e){ crmToast("Não consegui salvar: "+crmErro(e)); } };
- const del=m.querySelector("#ivDel"); if(del) del.onclick=async()=>{ if(!confirm("Cancelar esta visita? A faixa e os avisos saem das TVs.")) return;
-  try{ await crmRpc("iris_visita_apagar",{p_id:x.id}); closeModal(); crmToast("Visita cancelada."); irisView(v,true); }catch(e){ crmToast("Não consegui cancelar: "+crmErro(e)); } };
 }
 
 // ---------- Alerta urgente (tela cheia + som em todas as TVs) ----------
