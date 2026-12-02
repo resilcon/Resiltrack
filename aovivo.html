@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Íris ao vivo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Urbanist:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:"DM Sans",system-ui,sans-serif;background:#F4F7F8;color:#05303D;padding:20px}
+h1{font-family:"Urbanist",system-ui,sans-serif;font-weight:800;font-size:24px;display:flex;align-items:center;gap:10px}
+h1 i{width:10px;height:10px;border-radius:50%;background:#D4513F;animation:pisca 1.4s infinite}
+@keyframes pisca{50%{opacity:.25}}
+.topo{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.topo .sp{flex:1}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chips button{font:600 14px "DM Sans",system-ui,sans-serif;border:1px solid #CFDCE0;background:#fff;color:#05303D;border-radius:999px;padding:7px 16px;cursor:pointer}
+.chips button.on{background:#05303D;color:#fff;border-color:#05303D}
+.nota{font-size:13px;color:#5B6B70}
+.grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:18px}
+.grade.uma{grid-template-columns:1fr}
+.card{background:#fff;border:1px solid #DCE6E9;border-radius:18px;overflow:hidden;box-shadow:0 6px 24px rgba(5,48,61,.06)}
+.card.oculto{display:none}
+.cab{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #E6EEF0;flex-wrap:wrap}
+.cab b{font-family:"Urbanist",system-ui,sans-serif;font-weight:800;font-size:18px}
+.pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#E4EEF0;color:#5B6B70;white-space:nowrap}
+.pill.no{background:#DDF3EC;color:#0E7C66}.pill.fora{background:#FBE3DE;color:#B5412F}
+.pill.al{background:#FDE9C0;color:#8A5A00}
+.cab .sp{flex:1}
+.cab .agora{font-size:13px;color:#5B6B70;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+.cab a{font-size:13px;font-weight:600;color:#05303D}
+.tela{position:relative;aspect-ratio:16/9;background:#05303D;overflow:hidden;cursor:zoom-in}
+.grade.uma .tela{cursor:zoom-out}
+.tela iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none}
+.vazio{padding:40px;text-align:center;color:#5B6B70}
+</style>
+</head>
+<body>
+<div class="topo">
+  <h1><i></i>Íris ao vivo</h1>
+  <div class="chips" id="chips"></div>
+  <div class="sp"></div>
+  <div class="nota">Mostra o mesmo que cada TV está passando agora. Clique numa tela para ampliar.</div>
+</div>
+<div class="grade" id="grade"><div class="vazio">Carregando as TVs…</div></div>
+<script>
+(function(){
+"use strict";
+var PADRAO=[{codigo:"cs7k",nome:"CS"},{codigo:"fc4m",nome:"Fiscontábil"},{codigo:"sd9p",nome:"Societário, Regulatório e DP"},{codigo:"ba2x",nome:"BAA2"}];
+var sb=window.__RT_SB||(function(){try{return parent.__RT_SB;}catch(e){return null;}})();
+var grade=document.getElementById("grade"),chips=document.getElementById("chips");
+var TELAS=[],foco=null,cards={};
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function hhmm(iso){var d=new Date(iso);if(isNaN(d))return "";var h=new Date();
+  var t=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
+  return d.toDateString()===h.toDateString()?t:("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+" "+t;}
+
+function carregaLista(){
+  var q=(location.search.match(/[?&]telas=([^&]+)/)||[])[1];
+  if(q)return Promise.resolve(decodeURIComponent(q).split(",").map(function(c){return {codigo:c.trim().toLowerCase(),nome:c.trim()};}));
+  if(sb&&sb.rpc)return sb.rpc("iris_painel").then(function(r){
+    if(r.error||!r.data||!r.data.telas)return PADRAO;
+    var l=r.data.telas.filter(function(t){return t.ativa;}).map(function(t){return {codigo:t.codigo,nome:t.nome};});
+    return l.length?l:PADRAO;}).catch(function(){return PADRAO;});
+  return Promise.resolve(PADRAO);
+}
+
+function monta(){
+  grade.innerHTML="";chips.innerHTML="";
+  var todas=document.createElement("button");todas.textContent="Todas";todas.dataset.c="";chips.appendChild(todas);
+  TELAS.forEach(function(t){
+    var b=document.createElement("button");b.textContent=t.nome;b.dataset.c=t.codigo;chips.appendChild(b);
+    var c=document.createElement("div");c.className="card";c.dataset.c=t.codigo;
+    c.innerHTML='<div class="cab"><b>'+esc(t.nome)+'</b><span class="pill" data-st>Conectando</span><span class="pill al" data-al hidden></span>'+
+      '<span class="sp"></span><span class="agora" data-ag></span><a href="tv.html?tv='+encodeURIComponent(t.codigo)+'&espelho=1" target="_blank" rel="noopener">Abrir</a></div>'+
+      '<div class="tela"><iframe title="TV '+esc(t.nome)+'" src="tv.html?tv='+encodeURIComponent(t.codigo)+'&espelho=1" loading="eager"></iframe></div>';
+    c.querySelector(".tela").addEventListener("click",function(){escolhe(foco===t.codigo?"":t.codigo);});
+    grade.appendChild(c);cards[t.codigo]=c;
+  });
+  chips.addEventListener("click",function(e){var b=e.target.closest("button");if(b)escolhe(b.dataset.c);});
+  escolhe("");
+}
+function escolhe(c){
+  foco=c||null;
+  grade.classList.toggle("uma",!!foco);
+  Object.keys(cards).forEach(function(k){cards[k].classList.toggle("oculto",!!foco&&k!==foco);});
+  [].forEach.call(chips.children,function(b){b.classList.toggle("on",(b.dataset.c||"")===(c||""));});
+  ajusta();
+}
+function ajusta(){
+  [].forEach.call(grade.querySelectorAll(".tela"),function(el){
+    var f=el.querySelector("iframe");if(!f)return;var s=el.clientWidth/1920;f.style.transform="scale("+s+")";});
+}
+addEventListener("resize",ajusta);
+if(window.ResizeObserver)new ResizeObserver(ajusta).observe(grade);
+
+addEventListener("message",function(e){
+  var d=e.data;if(!d||d.iris!=="espelho")return;
+  var c=cards[d.codigo];if(!c)return;
+  var st=c.querySelector("[data-st]");
+  st.className="pill "+(d.no_ar?"no":"fora");
+  st.textContent=d.no_ar?"No ar":"Fora do ar"+(d.ultimo_sinal?" desde "+hhmm(d.ultimo_sinal):"");
+  c.querySelector("[data-ag]").textContent=d.no_ar&&d.tela_atual?"Passando: "+d.tela_atual+(d.versao?" · player "+d.versao:""):(d.versao?"player "+d.versao:"");
+  var al=c.querySelector("[data-al]");al.hidden=!d.alerta;al.textContent=d.alerta?"Alerta na tela":"";
+  if(d.nome){var b=c.querySelector(".cab b");if(b.textContent!==d.nome)b.textContent=d.nome;}
+});
+
+carregaLista().then(function(l){TELAS=l;monta();});
+})();
+</script>
+</body>
+</html>

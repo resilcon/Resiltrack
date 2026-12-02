@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.81 (Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.82 (Íris TV com aba Ao vivo e alerta de visita de cliente; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -10329,7 +10329,7 @@ async function irisView(v,silencioso){
  if(IRIS.timer){ clearTimeout(IRIS.timer); IRIS.timer=null; }
  if(!silencioso||!v.querySelector("#irisBox")){
   v.innerHTML=crmHead("Íris TV","Gestão das TVs do escritório: o que cada tela mostra, os comunicados e a situação das fontes de dados.",`<button class="view-btn iris-al-btn" id="irisAlerta">Alerta urgente</button> <button class="view-btn ce-pri" id="irisNovo">Novo comunicado</button>`)+`<div id="irisAlBanner"></div>`+
-   `<div class="sim-abas"><div class="seg">${[["telas","TVs"],["conteudos","Comunicados"],["fontes","Fontes de dados"]].map(([k,t])=>`<button type="button" data-irab="${k}" class="${IRIS.aba===k?"on":""}">${t}</button>`).join("")}</div></div><div id="irisBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+   `<div class="sim-abas"><div class="seg">${[["telas","TVs"],["aovivo","Ao vivo"],["conteudos","Comunicados"],["fontes","Fontes de dados"]].map(([k,t])=>`<button type="button" data-irab="${k}" class="${IRIS.aba===k?"on":""}">${t}</button>`).join("")}</div></div><div id="irisBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
   v.querySelectorAll("[data-irab]").forEach(b=>b.onclick=()=>{ IRIS.aba=b.dataset.irab; irisView(v); });
   v.querySelector("#irisNovo").onclick=()=>irisConteudoForm(v,null);
   v.querySelector("#irisAlerta").onclick=()=>irisAlertaForm(v);
@@ -10338,8 +10338,16 @@ async function irisView(v,silencioso){
  try{ IRIS.d=await crmRpc("iris_painel"); }catch(e){ if(document.body.contains(box)) box.innerHTML=irisSemAcesso(e); return; }
  await irisAlertasCarregar(); irisAlertaBanner(v);
  if(MODE!=="iris"||!document.body.contains(box)) return;
- if(IRIS.aba==="conteudos") irisConteudos(v,box); else if(IRIS.aba==="fontes") irisFontes(box); else irisTelas(v,box);
- if(IRIS.aba!=="conteudos") IRIS.timer=setTimeout(()=>{ if(MODE==="iris") irisView(v,true); },30000);
+ if(IRIS.aba==="aovivo") irisAoVivo(box); else if(IRIS.aba==="conteudos") irisConteudos(v,box); else if(IRIS.aba==="fontes") irisFontes(box); else irisTelas(v,box);
+ if(IRIS.aba!=="conteudos"&&IRIS.aba!=="aovivo") IRIS.timer=setTimeout(()=>{ if(MODE==="iris") irisView(v,true); },30000);
+}
+
+// ---------- Ao vivo: espelho do que cada TV está passando (aovivo.html, v3.82) ----------
+function irisAoVivo(box){
+ try{ window.__RT_SB=sb; }catch(e){}
+ if(box.querySelector("#irisAoVivo")) return;
+ box.innerHTML=`<div class="card" style="padding:0;overflow:hidden"><iframe id="irisAoVivo" src="aovivo.html" title="Íris ao vivo" style="display:block;width:100%;height:calc(100vh - 230px);min-height:640px;border:0;background:#F4F7F8"></iframe></div>
+ <p class="sub" style="margin-top:10px">Cada quadro mostra o mesmo que a TV está passando agora, com a situação e o conteúdo da vez. Clique numa tela para ampliar.</p>`;
 }
 
 // ---------- TVs ----------

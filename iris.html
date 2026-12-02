@@ -28,6 +28,32 @@ h1,h2,h3,.u{font-family:"Urbanist",system-ui,sans-serif;letter-spacing:-.01em}
 #stage.op{grid-template-columns:452px 1fr}
 #stage>.top,#stage>.mid,#stage>.bot{grid-column:-2/-1;min-width:0}
 
+
+/* faixa de visita de cliente */
+.vis{position:absolute;left:0;right:0;bottom:0;height:84px;display:none;align-items:center;gap:26px;padding:0 40px 0 30px;background:#F2B544;color:#05303D;z-index:40;box-shadow:0 -6px 24px rgba(5,48,61,.18)}
+#stage.faixa #alerta{z-index:60}
+#stage.op .vis{left:452px}
+#stage.faixa .vis{display:flex}
+#stage.faixa>.mid{padding-bottom:46px}
+#stage.faixa.cheia>.mid{padding-bottom:100px}
+.vis .vtag{flex:none;background:#05303D;color:#F2B544;font-family:"Urbanist",system-ui,sans-serif;font-weight:800;font-size:22px;letter-spacing:.12em;text-transform:uppercase;padding:10px 22px;border-radius:999px}
+.vis .vtxt{flex:1;min-width:0;font-family:"Urbanist",system-ui,sans-serif;font-weight:800;font-size:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vis .vtxt small{font-family:"DM Sans",system-ui,sans-serif;font-weight:600;font-size:26px;opacity:.8;margin-left:14px}
+.vis .vreg{flex:none;font-size:21px;font-weight:700;text-align:right;line-height:1.2}
+.al-cont{margin-top:34px;display:none}
+.al-cont.on{display:block}
+.al-cont span{display:block;font-size:30px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#D4513F}
+.al-cont b{display:block;font-family:"Urbanist",system-ui,sans-serif;font-weight:900;font-size:170px;line-height:1;color:#05303D;font-variant-numeric:tabular-nums}
+.al-card.visita{box-shadow:0 0 0 14px rgba(242,181,68,.75)}
+.al-card.visita .al-tag{background:#05303D}
+.al-card.visita h1{margin-top:30px}.al-card.visita{padding-top:60px;padding-bottom:56px}
+
+/* modo espelho (Resiltrack) */
+#espSel{display:none;position:absolute;left:24px;top:24px;z-index:80;font-family:"Urbanist",system-ui,sans-serif;font-weight:800;font-size:30px;padding:10px 26px;border-radius:999px;color:#fff;background:#0E7C66;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+#espSel.fora{background:#B5412F}
+body.espelho #espSel{display:block}
+body.espelho.embutido #espSel{display:none}
+body.espelho,body.espelho *{cursor:default}
 /* topo */
 .top{display:flex;align-items:center;gap:28px;padding:0 56px;background:var(--grad);color:#fff;position:relative;overflow:hidden}
 .top::after{content:"";position:absolute;right:300px;top:-190px;width:380px;height:380px;border-radius:50%;border:46px solid rgba(255,255,255,.08)}
@@ -216,7 +242,9 @@ body.t-escuro .s-esc{background:#0A3C4B}
     </div>
   </div>
   <div class="bot"><div class="prog" id="prog"></div><div id="rede">Sem conexão, mostrando os últimos dados</div></div>
-  <div id="alerta"><div class="al-card"><div class="al-tag"><i></i>Aviso urgente</div><h1 id="alT"></h1><p id="alP"></p><div class="al-barra"><i id="alB"></i></div></div></div>
+  <div class="vis" id="vis"><div class="vtag">Visita hoje</div><div class="vtxt" id="visT"></div><div class="vreg">Mantenha o ambiente organizado<br>Libere a vaga em frente ao escritório</div></div>
+  <div id="alerta"><div class="al-card" id="alCard"><div class="al-tag" id="alTag"><i></i>Aviso urgente</div><h1 id="alT"></h1><div class="al-cont" id="alC"><span id="alCl">Chega em</span><b id="alCt">05:00</b></div><p id="alP"></p><div class="al-barra"><i id="alB"></i></div></div></div>
+  <div id="espSel"></div>
   <div id="aviso"><div class="logo"></div><h2 id="avisoT"></h2><p id="avisoP"></p></div>
 </div>
 
@@ -1391,7 +1419,7 @@ function montarEscritorio(canvas){
 var CFG={
   url:"https://aumfhrqrnudmprvmvesb.supabase.co",
   chave:"sb_publishable_bDvvjpuVzD54iAlAHXMhmw_asJ0XMKF",
-  versao:"1.5",
+  versao:"1.7",
   buscaMs:20000,          // a cada 20 s pergunta ao banco
   filaVelhaSeg:180,       // fila sem atualizacao ha 3 min: esconde
   ligVelhaSeg:180,        // ligacoes sem atualizacao ha 3 min: esconde
@@ -1408,10 +1436,11 @@ var codigo=(function(){
   c=decodeURIComponent(c||"").trim().toLowerCase().replace(/[^a-z0-9_-]/g,"");
   if(!c){try{c=localStorage.getItem("iris_tv")||"";}catch(e){}}
   return c;})();
+var ESPELHO=/(?:^|[?&])espelho(?:=1)?(?:&|$)/.test(location.search);
 var temaUrl=(location.search.match(/(?:^|[?&])tema=([a-z]+)/)||[])[1];
 function aplicaTema(n){document.body.className=document.body.className.replace(/\bt-\w+/g,"").trim();if(n&&n!=="claro")document.body.classList.add("t-"+n);}
 if(temaUrl)aplicaTema(temaUrl);
-function lembraCodigo(){try{localStorage.setItem("iris_tv",codigo);}catch(e){}}
+function lembraCodigo(){if(ESPELHO)return;try{localStorage.setItem("iris_tv",codigo);}catch(e){}}
 var stage=document.getElementById("stage"),main=document.getElementById("main"),prog=document.getElementById("prog");
 var FEED=null,offset=0,falhas=0,ultimoOk=0;
 var oficina=null,escRecebido=null,escPayload=null;
@@ -1451,11 +1480,11 @@ function escala(){
 addEventListener("resize",escala);escala();setTimeout(escala,500);
 
 /* tela cheia com qualquer tecla do controle ou clique, e TV sem descanso de tela */
-function telaCheia(){var e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;
+function telaCheia(){if(ESPELHO)return;var e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;
   if(f&&!(document.fullscreenElement||document.webkitFullscreenElement)){try{var r=f.call(e);if(r&&r.catch)r.catch(function(){});}catch(x){}}}
 addEventListener("keydown",telaCheia);addEventListener("click",telaCheia);
 var trava=null;
-function manterAcesa(){if(!navigator.wakeLock||document.visibilityState!=="visible")return;
+function manterAcesa(){if(ESPELHO||!navigator.wakeLock||document.visibilityState!=="visible")return;
   navigator.wakeLock.request("screen").then(function(l){trava=l;}).catch(function(){});}
 document.addEventListener("visibilitychange",manterAcesa);manterAcesa();
 
@@ -1569,10 +1598,7 @@ function barras(){
   prog.innerHTML="";lista.forEach(function(_,k){var i=document.createElement("i");i.className=k<cur?"done":"";prog.appendChild(i);});
   var on=prog.children[cur];if(on){prog.style.setProperty("--dur",lista[cur].dur/1000+"s");void on.offsetWidth;on.className="on";}}
 
-function proximo(){
-  clearTimeout(timer);
-  if(cur+1>=lista.length||!lista.length){lista=montaLista();cur=0;}else cur++;
-  var it=lista[cur];
+function exibe(it){
   var antigo=slideEl;slideEl=null;
   if(it.tipo==="escritorio"){$("esc").classList.add("on");stage.classList.add("cheia");}
   else{
@@ -1580,9 +1606,45 @@ function proximo(){
     var w=document.createElement("div");w.innerHTML=htmlSlide(it);slideEl=w.firstChild;main.appendChild(slideEl);
     void slideEl.offsetWidth;slideEl.classList.add("on");}
   if(antigo){antigo.classList.remove("on");setTimeout(function(){if(antigo.parentNode)antigo.parentNode.removeChild(antigo);},900);}
+  mostrado=it.nome;
   barras();
+}
+var mostrado=null;
+function proximo(){
+  clearTimeout(timer);
+  if(cur+1>=lista.length||!lista.length){lista=montaLista();cur=0;}else cur++;
+  var it=lista[cur];
+  exibe(it);
+  sinal(it.nome);
   timer=setTimeout(proximo,it.dur);
 }
+/* avisa o banco a cada troca de tela, para o espelho do Resiltrack acompanhar */
+function sinal(nome){
+  if(ESPELHO||!codigo)return;
+  fetch(CFG.url+"/rest/v1/rpc/iris_sinal",{method:"POST",cache:"no-store",headers:{"apikey":CFG.chave,"Content-Type":"application/json"},
+    body:JSON.stringify({p_codigo:codigo,p_tela_atual:nome,p_versao:CFG.versao})}).catch(function(){});
+}
+/* modo espelho: mostra o mesmo que a TV esta mostrando agora */
+var ESTADO=null;
+function segue(){
+  return fetch(CFG.url+"/rest/v1/rpc/iris_espelho",{method:"POST",cache:"no-store",headers:{"apikey":CFG.chave,"Content-Type":"application/json"},
+    body:JSON.stringify({p_codigo:codigo})})
+  .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
+  .then(function(d){
+    ESTADO=d;
+    var l=montaLista();if(!l.length)return;
+    lista=l;var i=-1;
+    for(var k=0;k<l.length;k++)if(l[k].nome===d.tela_atual){i=k;break;}
+    if(i<0)i=0;
+    if(l[i].nome!==mostrado||cur!==i){cur=i;exibe(l[i]);}
+    var b=$("espSel");
+    b.className=d.no_ar?"no":"fora";
+    b.textContent=d.no_ar?"Ao vivo":"TV fora do ar"+(d.ultimo_sinal?" desde "+quando(d.ultimo_sinal):"");
+    try{parent.postMessage({iris:"espelho",codigo:codigo,nome:FEED&&FEED.tela&&FEED.tela.nome,tela_atual:d.tela_atual,no_ar:d.no_ar,ultimo_sinal:d.ultimo_sinal,versao:d.versao_player,alerta:alAtual?alAtual.titulo:null},"*");}catch(e){}
+  }).catch(function(){});
+}
+function quando(iso){var d=new Date(iso),h=new Date(agora());
+  return d.toDateString()===h.toDateString()?hhmm(d):("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+" "+hhmm(d);}
 
 /* ---------- busca no banco ---------- */
 function aviso(t,p){$("avisoT").textContent=t;$("avisoP").textContent=p;$("aviso").classList.add("on");}
@@ -1591,7 +1653,7 @@ function busca(){
   var ctl=new AbortController();var to=setTimeout(function(){ctl.abort();},15000);
   return fetch(CFG.url+"/rest/v1/rpc/iris_feed",{method:"POST",signal:ctl.signal,cache:"no-store",
     headers:{"apikey":CFG.chave,"Content-Type":"application/json"},
-    body:JSON.stringify({p_codigo:codigo,p_tela_atual:atual,p_versao:CFG.versao})})
+    body:JSON.stringify({p_codigo:codigo,p_tela_atual:atual,p_versao:ESPELHO?"espelho":CFG.versao})})
   .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
   .then(function(d){
     clearTimeout(to);
@@ -1602,13 +1664,32 @@ function busca(){
     if(!temaUrl)aplicaTema(d.tela&&d.tela.tema);
     lembraCodigo();FEED=d;falhas=0;ultimoOk=Date.now();$("rede").classList.remove("on");
     $("tvname").textContent=d.tela&&d.tela.nome||"Íris";
-    atualizaEscritorio();desenhaLateral();
+    atualizaEscritorio();desenhaLateral();faixaVisita();
     return true;})
   .catch(function(e){clearTimeout(to);falhas++;console.warn("iris_feed",e);
     if(Date.now()-ultimoOk>120000&&FEED)$("rede").classList.add("on");
     if(!FEED&&falhas>=2)aviso("Conectando…","Não consegui falar com o servidor. Vou tentar de novo sozinha.");
     return false;});
 }
+
+
+/* ---------- faixa de visita de cliente ---------- */
+function faixaVisita(){
+  var vs=(FEED&&FEED.visitas||[]).filter(function(v){var f=v.fim?new Date(v.fim).getTime():new Date(v.inicio).getTime()+3600000;return f>agora();});
+  vs.sort(function(a,b){return new Date(a.inicio)-new Date(b.inicio);});
+  var st=$("stage");
+  if(!vs.length){st.classList.remove("faixa");return;}
+  var v=vs[0],ini=new Date(v.inicio).getTime();
+  var falta=Math.round((ini-agora())/1000);
+  var quando=falta<=0?"Agora":falta<=900?"Chega em "+("0"+Math.floor(falta/60)).slice(-2)+":"+("0"+falta%60).slice(-2):"Às "+hhmm(new Date(ini));
+  $("visT").innerHTML="";
+  $("visT").appendChild(document.createTextNode(quando+" · "+(v.cliente||v.titulo||"Cliente")));
+  var extra=[];if(v.anfitriao)extra.push("com "+v.anfitriao);if(vs.length>1)extra.push("+"+(vs.length-1)+(vs.length>2?" visitas":" visita")+" hoje");
+  if(extra.length){var s=document.createElement("small");s.textContent=extra.join(" · ");$("visT").appendChild(s);}
+  st.classList.add("faixa");
+}
+setInterval(faixaVisita,1000);
+
 function buscaProd(){
   fetch(CFG.url+"/rest/v1/rpc/argos_prod_dia",{method:"POST",cache:"no-store",
     headers:{"apikey":CFG.chave,"Content-Type":"application/json"},body:"{}"})
@@ -1630,6 +1711,7 @@ setInterval(function(){var d=new Date();if(d.getHours()===3&&d.getDate()!==diaIn
 
 /* ---------- alerta urgente ---------- */
 function irisTocarSom(chave,url){
+ if(ESPELHO)return;
  if(url){ try{ const a=new Audio(url); a.volume=1; const p=a.play(); if(p&&p.catch) p.catch(function(e){console.warn("som",e);}); }catch(e){} return; }
  const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; let ctx; try{ ctx=new AC(); if(ctx.resume) ctx.resume(); }catch(e){ return; }
  const tom=(f,ini,dur,tipo,vol)=>{ const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+ini; o.type=tipo||"sine"; o.frequency.value=f;
@@ -1651,12 +1733,19 @@ function mostraAlerta(a){
   if(!alAtual||alAtual.id!==a.id){
     $("alT").textContent=a.titulo||"";$("alT").className=(a.titulo||"").length>40?"longo":(a.titulo||"").length>18?"medio":"";
     $("alP").textContent=a.texto||"";$("alP").style.display=a.texto?"":"none";
+    var vis=a.tipo==="visita";$("alCard").classList.toggle("visita",vis);
+    $("alTag").lastChild.textContent=vis?"Visita de cliente":"Aviso urgente";
+    $("alC").classList.toggle("on",!!a.contagem_ate);
     box.classList.add("on");
     if(!a.silencioso&&!alTocados[a.id]){alTocados[a.id]=1;irisTocarSom(a.som,a.som_url);}
   }
   alAtual=a;
   var ini=new Date(a.inicia_em).getTime(),fim=new Date(a.expira_em).getTime(),f=Math.max(0,Math.min(1,(fim-agora())/Math.max(1,fim-ini)));
   $("alB").style.transform="scaleX("+f+")";
+  if(a.contagem_ate){var r=Math.round((new Date(a.contagem_ate).getTime()-agora())/1000);
+    if(r>0){$("alCl").textContent="Chega em";$("alCt").textContent=("0"+Math.floor(r/60)).slice(-2)+":"+("0"+r%60).slice(-2);}
+    else{$("alCl").textContent="Horário da visita";$("alCt").textContent="Chegou a hora";$("alCt").style.fontSize="120px";}
+    if(r>0)$("alCt").style.fontSize="";}
 }
 function buscaAlerta(){
   if(!codigo)return;
@@ -1670,7 +1759,8 @@ setInterval(function(){ if(alAtual){ if(new Date(alAtual.expira_em).getTime()<ag
 
 /* ---------- partida ---------- */
 if(!codigo){aviso("Falta o código da TV","Digite o endereço com o código da TV depois do ponto de interrogação. Exemplo: resiltrack.resilcon.com.br/tv?cs");return;}
-busca().then(function(ok){proximo();});
+if(ESPELHO){document.body.classList.add("espelho");if(window.top!==window.self)document.body.classList.add("embutido");busca().then(function(){segue();});setInterval(segue,3000);}
+else busca().then(function(ok){proximo();});
 buscaAlerta();
 setInterval(busca,CFG.buscaMs);
 })();
