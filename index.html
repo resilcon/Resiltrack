@@ -4409,7 +4409,7 @@ function crmView(v){
  const sec=MODE.slice(4);
  v.innerHTML=`<div class="card"><div class="empty">Carregando…</div></div>`;
  const pronto=((sec==="indic"||sec==="contratos")&&!podeVendas())?Promise.resolve():crmBase(); crmResumoTarefas();
- pronto.then(()=>{ if(MODE!=="crm_"+sec) return; ({funil:crmVFunil,tarefas:crmVTarefas,relatorios:crmVRelatorios,contatos:crmVContatos,contratos:crmVContratos,indic:crmVIndic,importar:crmVImportar,formularios:crmVFormularios,precos:crmVPrecos,sucesso:(x=>crmVSucesso(x)),central:(x=>crmVCentral(x)),simulacoes:crmVSimulacoes,personas:crmVPersonas,modelos:crmVModelos,config:crmVConfig})[sec](v);
+ pronto.then(()=>{ if(MODE!=="crm_"+sec) return; ({funil:crmVFunil,tarefas:crmVTarefas,relatorios:crmVRelatorios,contatos:crmVContatos,contratos:crmVContratos,indic:crmVIndic,importar:crmVImportar,formularios:crmVFormularios,precos:crmVPrecos,sucesso:(x=>crmVSucesso(x)),onboarding:(x=>crmVOnboarding(x)),central:(x=>crmVCentral(x)),simulacoes:crmVSimulacoes,personas:crmVPersonas,modelos:crmVModelos,config:crmVConfig})[sec](v);
    const nav=document.createElement("div"); nav.className="crm-nav-mob"; nav.innerHTML=CRM_SECOES.filter(([m])=>crmSecaoPode(m)).map(([m,t])=>`<button data-ir-mob="${m}" class="${MODE===m?"on":""}">${crmSecLabel(m,t)}</button>`).join("");
    nav.querySelectorAll("[data-ir-mob]").forEach(b=>b.onclick=()=>setMode(b.dataset.irMob)); v.prepend(nav); })
   .catch(e=>{ if(MODE==="crm_"+sec) v.innerHTML=crmCaixaErro(e); });
@@ -12269,6 +12269,142 @@ async function viewRito(v){
 // vencem nos próximos dias e o cliente ainda não abriu, para ligar a tempo (ideia da aula), e quem confirmou cada comunicado.
 // Limite: o G-Click não informa se o cliente baixou a guia pelo e-mail ou pelo Visão do Cliente; só a Central é medida.
 CRM_SECOES.splice(2,0,["crm_central","Central do Cliente","cen"]);
+
+// ================= ONBOARDING (Hermes CRM · trilha de implantação) =================
+(function(){ const i=CRM_SECOES.findIndex(s=>s[0]==="crm_sucesso"); CRM_SECOES.splice(i<0?CRM_SECOES.length:i+1,0,["crm_onboarding","Onboarding","suc"]); })();
+let ONB={modelo:null};
+function onbCSS(){ if(document.getElementById("onb-css")) return; const s=document.createElement("style"); s.id="onb-css"; s.textContent=`
+ .onb-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:12px}
+ .onb-card{background:#fff;border:1px solid var(--line,#e6edf0);border-radius:14px;padding:14px 16px;cursor:pointer;transition:border-color .1s,box-shadow .1s}
+ .onb-card:hover{border-color:#cfe0e6;box-shadow:0 4px 14px rgba(11,42,58,.08)}
+ .onb-card b{display:block;font-size:14px;color:#0c3a46}
+ .onb-card .pb{height:8px;border-radius:999px;background:#eef2f4;overflow:hidden;margin:10px 0 6px}
+ .onb-card .pb i{display:block;height:100%;background:#1f9d6b}
+ .onb-card .sub{font-size:12px;color:#6b7780}
+ .onb-scroll{overflow-x:auto;border:1px solid var(--line,#e6edf0);border-radius:14px;background:#fff;margin-top:12px}
+ .onb-tl{min-width:1040px}
+ .onb-r{display:grid}
+ .onb-acol{position:sticky;left:0;z-index:3;background:#fff;border-right:1px solid var(--line,#e6edf0)}
+ .onb-ph{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#8793a0;font-weight:700;padding:10px 0 6px;border-bottom:1px solid var(--line,#e6edf0)}
+ .onb-ph .pl{padding-left:10px;border-left:1px solid var(--line,#e6edf0)}
+ .onb-day{padding:8px 0;text-align:center;font-size:11px;color:#6b7780;border-bottom:1px solid var(--line,#e6edf0)}
+ .onb-day .pill{display:inline-block;min-width:34px;padding:3px 8px;border-radius:999px}
+ .onb-day.mk .pill{background:#0b2a3a;color:#fff;font-weight:700}
+ .onb-day.hot .pill{background:#f4b740;color:#3a2a00;font-weight:700}
+ .onb-area{display:flex;align-items:center;gap:8px;padding:10px;font-size:12.5px;font-weight:700;color:#0c3a46;border-right:1px solid var(--line,#e6edf0)}
+ .onb-area .dot{width:10px;height:10px;border-radius:3px;flex:none}
+ .onb-wbg{height:100%}
+ .onb-wbg.hot{background:rgba(244,183,64,.12);box-shadow:inset 2px 0 0 rgba(244,183,64,.6),inset -2px 0 0 rgba(244,183,64,.6)}
+ .onb-t{align-self:center;margin:5px 4px;min-width:0;overflow:hidden;word-break:break-word;border-radius:8px;padding:7px 9px;font-size:11.5px;line-height:1.25;cursor:pointer;background:#fff;border:1px solid var(--line,#e6edf0);border-left:4px solid var(--c,#006789);box-shadow:0 1px 3px rgba(11,42,58,.05);position:relative}
+ .onb-t:hover{box-shadow:0 4px 12px rgba(11,42,58,.12)}
+ .onb-t b{display:block;font-size:12px;color:#0c3a46}
+ .onb-t small{color:#6b7780;font-size:10.5px}
+ .onb-t .st{position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%}
+ .onb-feito{background:#1f9d6b}.onb-fazendo{background:#d98a1a}.onb-atrasado{background:#d6336c}.onb-pendente{background:#9aa7b0}
+ .onb-leg{display:flex;gap:14px;flex-wrap:wrap;margin:12px 2px;font-size:12px;color:#6b7780}
+ .onb-leg i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle}
+`; document.head.appendChild(s); }
+
+const ONB_STLB={pendente:"Pendente",fazendo:"Em andamento",feito:"Feito",atrasado:"Atrasado"};
+
+async function crmVOnboarding(v){
+  onbCSS();
+  v.innerHTML=crmHead("Onboarding","Trilha de implantação do cliente novo: 60 dias em 9 semanas, com acompanhamento por cliente.",crmPri('id="onbNovo">Iniciar onboarding</button>'))+`<div id="onbBox"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+  const bn=v.querySelector("#onbNovo"); if(bn) bn.onclick=()=>onbIniciar();
+  try{
+    if(!ONB.modelo) ONB.modelo=await crmRpc("crm_onboarding",{acao:"modelo"});
+    const cls=await crmRpc("crm_onboarding",{acao:"clientes"});
+    if(MODE!=="crm_onboarding") return;
+    onbLista(v,cls);
+  }catch(e){ const b=v.querySelector("#onbBox"); if(b) b.innerHTML=crmCaixaErro(e); }
+}
+
+function onbLista(v,cls){
+  const box=v.querySelector("#onbBox"); if(!box) return;
+  if(!cls||!cls.length){ box.innerHTML=`<div class="card"><div class="empty">Nenhum cliente em onboarding ainda. Clique em <b>Iniciar onboarding</b> para começar a trilha de um cliente novo.</div></div>`; return; }
+  box.innerHTML=`<div class="onb-cards">`+cls.map(c=>{ const tot=+c.total||0, fe=+c.feitas||0, at=+c.atrasadas||0, pc=tot?Math.round(fe/tot*100):0;
+    return `<div class="onb-card" data-onb="${escAttr(c.id)}"><b>${esc(c.empresa||"Cliente")}</b>
+      <div class="pb"><i style="width:${pc}%"></i></div>
+      <div class="sub">${pc}% · ${fe}/${tot} feitas${at?` · <span style="color:#d6336c">${at} atrasada(s)</span>`:""}</div>
+      <div class="sub" style="margin-top:4px">início ${crmData(c.inicio)}</div></div>`; }).join("")+`</div>`;
+  box.querySelectorAll("[data-onb]").forEach(el=>el.onclick=()=>onbAbrir(v,el.dataset.onb));
+}
+
+async function onbIniciar(){
+  let clientes=[]; try{ clientes=await crmRpc("crm_dados",{p_secao:"clientes"})||[]; }catch(_){}
+  const opts=clientes.map(c=>`<option value="${escAttr(c.id||c.empresa_id)}">${esc(c.nome||c.razao||c.apelido||"Cliente")}</option>`).join("");
+  const hoje=new Date().toISOString().slice(0,10);
+  const m=crmModal("Onboarding","Iniciar onboarding de um cliente","",`
+    <div class="crm-form">
+      <label class="crm-f crm-w2"><span>Cliente</span><input class="inp" id="onbEmp" list="onbEmpL" placeholder="Busque o cliente"><datalist id="onbEmpL">${opts}</datalist></label>
+      <label class="crm-f"><span>Início</span><input class="inp" id="onbIni" type="date" value="${hoje}"></label>
+      <label class="crm-f"><span>Contato (nome)</span><input class="inp" id="onbCn" placeholder="responsável no cliente"></label>
+      <label class="crm-f"><span>E-mail do contato</span><input class="inp" id="onbCe" placeholder="email@cliente.com"></label>
+      <label class="crm-f"><span>WhatsApp do contato</span><input class="inp" id="onbCw" placeholder="5511..."></label>
+    </div>
+    <div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="txt-btn" data-close>Cancelar</button>${crmPri('id="onbOk">Iniciar</button>')}</div>`);
+  const sel=()=>{ const val=m.querySelector("#onbEmp").value.trim(); const o=[...m.querySelectorAll("#onbEmpL option")].find(x=>x.textContent===val||x.value===val); return o?o.value:val; };
+  m.querySelector("#onbOk").onclick=async ev=>{ const b=ev.currentTarget; const empresa_id=sel(); if(!empresa_id){ crmToast("Escolha o cliente."); return; }
+    b.disabled=true; b.textContent="Iniciando…";
+    try{ await crmRpc("crm_onboarding",{acao:"iniciar",p:{empresa_id,inicio:m.querySelector("#onbIni").value,contato_nome:m.querySelector("#onbCn").value.trim(),contato_email:m.querySelector("#onbCe").value.trim(),contato_whatsapp:m.querySelector("#onbCw").value.trim()}});
+      closeModal(); crmToast("Onboarding iniciado"); crmVOnboarding(document.getElementById("view"));
+    }catch(e){ crmToast(crmErro(e)); b.disabled=false; b.textContent="Iniciar"; } };
+}
+
+async function onbAbrir(v,id){
+  const box=v.querySelector("#onbBox"); if(box) box.innerHTML=`<div class="card"><div class="empty">Carregando…</div></div>`;
+  let d; try{ d=await crmRpc("crm_onboarding",{acao:"cliente",p:{id}}); }catch(e){ if(box) box.innerHTML=crmCaixaErro(e); return; }
+  if(MODE!=="crm_onboarding"||!box) return;
+  const M=ONB.modelo||{}, cfg=M.config||{}, SEM=+cfg.semanas||9, HOT=+cfg.hot||6, fases=cfg.fases||[], marcos=cfg.marcos||{};
+  const areas=M.areas||[], tarefas=M.tarefas||[], prog={}; (d.progresso||[]).forEach(p=>prog[p.tarefa_id]=p);
+  const cli=d.cliente||{};
+  const AW=180, DW=96, TPL=`${AW}px repeat(${SEM}, ${DW}px)`, col=w=>w+2;
+  let h=`<div style="display:flex;align-items:center;gap:10px;margin:4px 0 2px"><button class="txt-btn" id="onbVoltar">← Voltar</button><b style="font-size:16px;color:#0c3a46">${esc(cli.empresa||"Cliente")}</b><span class="sub">início ${crmData(cli.inicio)}</span></div>`;
+  h+=`<div class="onb-scroll"><div class="onb-tl">`;
+  h+=`<div class="onb-r" style="grid-template-columns:${TPL}"><div class="onb-ph onb-acol"></div>`+fases.map(f=>`<div class="onb-ph" style="grid-column:${col(f.de)}/${col(f.ate)+1}"><span class="pl">${esc(f.nome)}</span></div>`).join("")+`</div>`;
+  h+=`<div class="onb-r" style="grid-template-columns:${TPL}"><div class="onb-acol"></div>`;
+  for(let w=0;w<SEM;w++){ const mk=marcos[String(w)],hot=w===HOT; h+=`<div class="onb-day ${hot?'hot':mk?'mk':''}"><span class="pill">S${w+1}</span></div>`; }
+  h+=`</div>`;
+  box.innerHTML=h+`</div></div><div class="onb-leg"><span><i class="onb-feito"></i>Feito</span><span><i class="onb-fazendo"></i>Em andamento</span><span><i class="onb-atrasado"></i>Atrasado</span><span><i class="onb-pendente"></i>Pendente</span></div>`;
+  const tl=box.querySelector(".onb-tl");
+  areas.forEach(area=>{
+    const ts=tarefas.filter(t=>t.area_id===area.id);
+    const ls=[]; ts.slice().sort((a,b)=>a.semana-b.semana).forEach(t=>{ let L=0; while(ls[L]!=null && ls[L]>t.semana){L++;} ls[L]=t.semana+t.span; t._lane=L; });
+    const L=Math.max(1,ls.length);
+    const row=document.createElement("div"); row.className="onb-r"; row.style.gridTemplateColumns=TPL; row.style.gridTemplateRows=`repeat(${L},auto)`;
+    let r=`<div class="onb-area onb-acol" style="grid-row:1 / span ${L}"><span class="dot" style="background:${esc(area.cor||'#006789')}"></span>${esc(area.nome)}</div>`;
+    for(let w=0;w<SEM;w++){ r+=`<div class="onb-wbg ${w===HOT?'hot':''}" style="grid-column:${col(w)};grid-row:1 / span ${L}"></div>`; }
+    row.innerHTML=r;
+    ts.forEach(t=>{ const p=prog[t.id]||{status:"pendente"}; const el=document.createElement("div"); el.className="onb-t";
+      el.style.gridColumn=`${col(t.semana)}/${col(t.semana)+t.span}`; el.style.gridRow=String((t._lane||0)+1); el.style.setProperty("--c",area.cor||"#006789");
+      el.innerHTML=`<span class="st onb-${p.status||'pendente'}"></span><b>${esc(t.titulo)}</b><small>${esc((t.responsavel||"").split(" ")[0])}</small>`;
+      el.onclick=()=>onbMarcar(v,id,t,p,area);
+      row.appendChild(el);
+    });
+    tl.appendChild(row);
+  });
+  const bv=box.querySelector("#onbVoltar"); if(bv) bv.onclick=()=>crmVOnboarding(v);
+}
+
+function onbMarcar(v,cliente_id,t,p,area){
+  const stOpts=["pendente","fazendo","feito","atrasado"].map(s=>`<option value="${s}" ${s===(p.status||'pendente')?'selected':''}>${ONB_STLB[s]}</option>`).join("");
+  const envio=t.envia&&(t.canais||[]).length?`<div class="sub" style="margin-top:8px">Esta etapa envia material ao cliente por ${(t.canais||[]).join(" e ")}. O disparo (fila de aprovação) entra na próxima fase.</div>`:"";
+  const m=crmModal(esc(area.nome),esc(t.titulo),"",`
+    <div class="sub" style="margin:-4px 0 12px">S${t.semana+1} · ${esc(t.descricao||"")}</div>
+    <div class="crm-form">
+      <label class="crm-f"><span>Status</span><select class="inp" id="omSt">${stOpts}</select></label>
+      <label class="crm-f"><span>Prazo</span><input class="inp" id="omPz" type="date" value="${p.prazo?String(p.prazo).slice(0,10):""}"></label>
+      <label class="crm-f crm-w2"><span>Responsável</span><input class="inp" id="omRe" value="${escAttr(p.responsavel||t.responsavel||"")}"></label>
+      <label class="crm-f crm-w2"><span>Observação</span><textarea class="inp" id="omOb" rows="2">${esc(p.obs||"")}</textarea></label>
+    </div>${envio}
+    <div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="txt-btn" data-close>Cancelar</button>${crmPri('id="omOk">Salvar</button>')}</div>`);
+  m.querySelector("#omOk").onclick=async ev=>{ const b=ev.currentTarget; if(!p.id){ crmToast("Progresso não encontrado. Recarregue a página."); return; }
+    b.disabled=true; b.textContent="Salvando…";
+    try{ await crmRpc("crm_onboarding",{acao:"marcar",p:{id:p.id,status:m.querySelector("#omSt").value,prazo:m.querySelector("#omPz").value,responsavel:m.querySelector("#omRe").value.trim(),obs:m.querySelector("#omOb").value.trim()}});
+      closeModal(); crmToast("Atualizado"); onbAbrir(v,cliente_id);
+    }catch(e){ crmToast(crmErro(e)); b.disabled=false; b.textContent="Salvar"; } };
+}
+
 const _crmSecaoPode1=crmSecaoPode; crmSecaoPode=function(m){ return m==="crm_central"?podeCRM():_crmSecaoPode1(m); };
 let CEN={aba:"guias",dias:5,f:"usa",q:"",g:null,c:null};
 async function crmVCentral(v){
