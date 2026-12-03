@@ -723,7 +723,7 @@
   .crm-li{position:relative;padding:0 0 16px 4px}
   .crm-dot{position:absolute;left:-24px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--accent-2)}
   .crm-li.t-ganho .crm-dot{border-color:var(--good);background:var(--good)}.crm-li.t-perda .crm-dot{border-color:var(--crit)}
-  .crm-li.t-email .crm-dot{border-color:#7B5BA6}.crm-li.c-oficial .crm-dot{border-color:#1F9D55;background:#1F9D55}.crm-li.c-relacionamento .crm-dot{border-color:#25A36A}.crm-li.c-email .crm-dot{border-color:#7B5BA6}
+  .crm-li.t-email .crm-dot{border-color:#7B5BA6}.crm-li.c-oficial .crm-dot{border-color:#1F9D55;background:#1F9D55}.crm-li.c-relacionamento .crm-dot{border-color:#25A36A}.crm-li.c-email .crm-dot{border-color:#7B5BA6}.crm-li.c-central .crm-dot{border-color:#006789;background:#006789}
   .crm-linha-filtro{margin-top:14px;flex-wrap:wrap;max-width:100%}.crm-li.t-etapa .crm-dot,.crm-li.t-criacao .crm-dot,.crm-li.t-fase .crm-dot{border-color:#EE8A2E}.crm-li.t-indicacao .crm-dot{border-color:#E2557A;background:#E2557A}
   .crm-li-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:13px}.crm-li-h .crm-x{margin-left:auto}
   .crm-li-t{font-size:13.5px;margin-top:3px;white-space:pre-wrap;line-height:1.45;color:var(--ink)}
@@ -992,7 +992,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.84 (histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.85 (Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -4429,11 +4429,12 @@ function crmCamposLer(root,base){ const o={...(base||{})}; root.querySelectorAll
 // Histórico de comunicação (v3.84): itens automáticos do Resiltalk, Digisac, onboarding e Central de E-mails ganham
 // rótulo do canal, filtro por canal e não podem ser apagados (vêm de comercial.historico_cliente).
 const CRM_CANAL_ROT={whatsapp_oficial:"WhatsApp oficial",whatsapp_relacionamento:"WhatsApp de relacionamento",whatsapp_digisac:"WhatsApp automático (Digisac)",email:"E-mail seguro",whatsapp:"WhatsApp"};
-const CRM_LINHA_FILTROS=[["todos","Tudo"],["oficial","WhatsApp oficial"],["relacionamento","Relacionamento"],["email","E-mail"],["registros","Registros da equipe"]];
+const CRM_LINHA_FILTROS=[["todos","Tudo"],["oficial","WhatsApp oficial"],["relacionamento","Relacionamento"],["central","Central do Cliente"],["email","E-mail"],["registros","Registros da equipe"]];
 let CRM_LINHA_FILTRO="todos";
 function crmCanalLinha(x){ const d=x.dados||{};
  if(x.tipo==="email") return {grupo:"email",rotulo:d.origem==="onboarding"?"Onboarding por e-mail":(CRM_ATIV.email||"E-mail")};
  if(!d.automatico) return {grupo:"registros",rotulo:CRM_ATIV[x.tipo]||x.tipo};
+ if(d.canal==="central") return {grupo:"central",rotulo:"Central do Cliente"};
  if(d.origem==="onboarding") return {grupo:d.canal==="email"?"email":"oficial",rotulo:d.canal==="email"?"Onboarding por e-mail":"Onboarding no WhatsApp"};
  if(d.canal==="email") return {grupo:"email",rotulo:"E-mail seguro (Renato)"};
  if(d.canal==="whatsapp_relacionamento"||d.canal==="whatsapp_digisac") return {grupo:"relacionamento",rotulo:CRM_CANAL_ROT[d.canal]};
