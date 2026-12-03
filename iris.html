@@ -217,6 +217,25 @@ body.t-escuro .s-esc{background:#0A3C4B}
 #aviso .logo{height:90px}
 #aviso h2{font-size:72px;font-weight:800}
 #aviso p{font-size:34px;opacity:.9;max-width:28em}
+
+/* cliente novo (comemoracao em tela cheia) */
+#cnovo{position:absolute;inset:0;z-index:70;display:none;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(130% 130% at 50% 0%,#0b6e86 0%,#064152 55%,#05303D 100%)}
+#cnovo.on{display:flex;animation:entra .45s ease-out}
+#cnovo .cn-conf{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}
+#cnovo .conf{position:absolute;top:-40px;width:14px;height:20px;border-radius:3px;opacity:.95;animation:cnfall linear forwards}
+@keyframes cnfall{0%{transform:translateY(-60px) rotate(0);opacity:1}100%{transform:translateY(1260px) rotate(760deg);opacity:.9}}
+#cnovo .cn-card{position:relative;z-index:2;text-align:center;color:#fff;padding:40px 60px;max-width:94%}
+#cnovo .cn-tag{display:inline-flex;align-items:center;gap:16px;font-family:"Urbanist",system-ui,sans-serif;font-weight:800;font-size:30px;letter-spacing:.2em;text-transform:uppercase;color:#FFD36A}
+#cnovo .cn-tag svg{width:42px;height:42px;fill:#FFD36A}
+#cnovo .cn-hi{font-size:34px;font-weight:600;color:rgba(255,255,255,.85);margin:30px 0 4px}
+#cnovo h1{font-family:"Urbanist",system-ui,sans-serif;font-weight:900;font-size:132px;line-height:1.02;margin:4px 0 8px;text-wrap:balance;overflow-wrap:anywhere;text-shadow:0 6px 34px rgba(0,0,0,.28)}
+#cnovo h1.medio{font-size:98px}#cnovo h1.longo{font-size:74px}
+#cnovo .cn-sub{font-size:32px;color:rgba(255,255,255,.82);margin-top:10px;white-space:pre-line}
+#cnovo .cn-plano{display:inline-flex;align-items:baseline;gap:16px;margin-top:36px;padding:16px 44px;border-radius:999px;font-family:"Urbanist",system-ui,sans-serif;font-weight:900;font-size:48px;letter-spacing:.04em;box-shadow:0 12px 44px rgba(0,0,0,.32)}
+#cnovo .cn-plano small{font-size:24px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;opacity:.82}
+.pl-silver{background:linear-gradient(145deg,#eef2f6,#a9b4c1);color:#2a3744}
+.pl-gold{background:linear-gradient(145deg,#ffe28c,#d49a1f);color:#4a2f00}
+.pl-black{background:linear-gradient(145deg,#2b2f3a,#0d1016);color:#FFD36A;box-shadow:0 12px 44px rgba(0,0,0,.5),inset 0 0 0 2px rgba(255,211,106,.5)}
 </style>
 </head>
 <body>
@@ -246,6 +265,13 @@ body.t-escuro .s-esc{background:#0A3C4B}
   <div id="alerta"><div class="al-card" id="alCard"><div class="al-tag" id="alTag"><i></i>Aviso urgente</div><h1 id="alT"></h1><div class="al-cont" id="alC"><span id="alCl">Chega em</span><b id="alCt">05:00</b></div><p id="alP"></p><div class="al-barra"><i id="alB"></i></div></div></div>
   <div id="espSel"></div>
   <div id="aviso"><div class="logo"></div><h2 id="avisoT"></h2><p id="avisoP"></p></div>
+  <div id="cnovo"><div class="cn-conf" id="cnConf"></div><div class="cn-card">
+    <div class="cn-tag"><svg viewBox="0 0 24 24"><path d="M3 10.5 18 4v16l-15-6.5V19H1v-8.5z"/></svg>Cliente novo</div>
+    <div class="cn-hi">Mais um cliente confiou na Resilcon</div>
+    <h1 id="cnEmp"></h1>
+    <div class="cn-plano" id="cnPlano"></div>
+    <div class="cn-sub" id="cnSub"></div>
+  </div></div>
 </div>
 
 <script>
@@ -1419,7 +1445,7 @@ function montarEscritorio(canvas){
 var CFG={
   url:"https://aumfhrqrnudmprvmvesb.supabase.co",
   chave:"sb_publishable_bDvvjpuVzD54iAlAHXMhmw_asJ0XMKF",
-  versao:"1.7",
+  versao:"1.8",
   buscaMs:20000,          // a cada 20 s pergunta ao banco
   filaVelhaSeg:180,       // fila sem atualizacao ha 3 min: esconde
   ligVelhaSeg:180,        // ligacoes sem atualizacao ha 3 min: esconde
@@ -1567,6 +1593,7 @@ function montaLista(){
   var out=[];
   if(escPayload)out.push({tipo:"escritorio",id:"escritorio",dur:CFG.escDur,nome:"Escritório virtual"});
   (FEED&&FEED.conteudos||[]).forEach(function(c){
+    if((c.tipo||"")==="cliente_novo")return; // vira comemoracao em tela cheia, nao entra no rodizio
     var d=Math.min(60,Math.max(6,+c.duracao_seg||12))*1000;
     out.push({tipo:c.tipo||"comunicado",id:c.id,dur:d,c:c,nome:(c.titulo||c.tipo||"").slice(0,80)});});
   if(!out.length)out.push({tipo:"vazio",id:"vazio",dur:30000,nome:"Sem conteúdo"});
@@ -1664,7 +1691,7 @@ function busca(){
     if(!temaUrl)aplicaTema(d.tela&&d.tela.tema);
     lembraCodigo();FEED=d;falhas=0;ultimoOk=Date.now();$("rede").classList.remove("on");
     $("tvname").textContent=d.tela&&d.tela.nome||"Íris";
-    atualizaEscritorio();desenhaLateral();faixaVisita();
+    atualizaEscritorio();desenhaLateral();faixaVisita();celebraScan();
     return true;})
   .catch(function(e){clearTimeout(to);falhas++;console.warn("iris_feed",e);
     if(Date.now()-ultimoOk>120000&&FEED)$("rede").classList.add("on");
@@ -1672,6 +1699,44 @@ function busca(){
     return false;});
 }
 
+
+/* ---------- comemoracao de cliente novo ---------- */
+function cnLembra(){try{var o=JSON.parse(localStorage.getItem("irisCnovo")||"{}"),t=agora(),out={};for(var k in o){if(o[k]>t-7200000)out[k]=o[k];}return out;}catch(e){return {};}}
+var cnFeitos=cnLembra(),cnFila=[],cnAtivo=false;
+function cnSalva(){try{localStorage.setItem("irisCnovo",JSON.stringify(cnFeitos));}catch(e){}}
+function plClasse(p){var s=String(p||"").toLowerCase();if(s.indexOf("black")>=0||s.indexOf("preto")>=0)return"pl-black";if(s.indexOf("gold")>=0||s.indexOf("ouro")>=0)return"pl-gold";if(s.indexOf("silver")>=0||s.indexOf("prata")>=0)return"pl-silver";return"";}
+function celebraScan(){
+  if(ESPELHO)return;
+  var t=agora();
+  (FEED&&FEED.conteudos||[]).forEach(function(c){
+    if((c.tipo||"")!=="cliente_novo"||!c.id||cnFeitos[c.id])return;
+    var ini=c.inicia_em?new Date(c.inicia_em).getTime():t;
+    if(t-ini>30*60000)return;            // so festa fresca; evita reprise de recarga
+    cnFeitos[c.id]=t;cnSalva();cnFila.push(c);
+  });
+  if(cnFila.length&&!cnAtivo)cnProximo();
+}
+function cnProximo(){
+  if(!cnFila.length){cnAtivo=false;return;}
+  cnAtivo=true;showCnovo(cnFila.shift());
+  setTimeout(function(){$("cnovo").classList.remove("on");setTimeout(cnProximo,700);},13000);
+}
+function showCnovo(c){
+  var d=c.destaque||{},emp=c.titulo||"Novo cliente";
+  var h=$("cnEmp");h.textContent=emp;h.className=emp.length>26?"longo":emp.length>14?"medio":"";
+  var pl=d.plano||"",plb=$("cnPlano");
+  if(pl){plb.style.display="";plb.className="cn-plano "+plClasse(pl);plb.innerHTML="<small>Plano</small>"+esc(String(pl).toUpperCase());}
+  else plb.style.display="none";
+  var sub=[];if(d.responsavel)sub.push("Contato: "+d.responsavel);if(d.tributacao)sub.push(d.tributacao);
+  var sb=$("cnSub");sb.textContent=sub.join("   ·   ");sb.style.display=sub.length?"":"none";
+  var holder=$("cnConf");holder.innerHTML="";var cores=["#F2B84B","#E86F58","#2a9d8f","#F6F0E4","#7fd3e8","#ffffff"];
+  for(var i=0;i<54;i++){var s=document.createElement("i");s.className="conf";
+    s.style.left=(Math.random()*100)+"%";s.style.background=cores[i%cores.length];
+    s.style.animationDuration=(2.6+Math.random()*2.3)+"s";s.style.animationDelay=(Math.random()*0.9)+"s";
+    s.style.width=(8+Math.random()*10)+"px";s.style.height=(12+Math.random()*14)+"px";holder.appendChild(s);}
+  $("cnovo").classList.add("on");
+  irisTocarSom("buzina");
+}
 
 /* ---------- faixa de visita de cliente ---------- */
 function faixaVisita(){
@@ -1720,7 +1785,10 @@ function irisTocarSom(chave,url){
   padrao:[[784,0,1.1],[1175,0.32,1.3],[784,1.5,1.1],[1175,1.82,1.6]],
   bipe:[0,1.2,2.4].reduce((a,o)=>a.concat([[880,o,0.2,"square",0.25],[880,o+0.3,0.2,"square",0.25],[1100,o+0.6,0.4,"square",0.25]]),[]),
   alarme:Array.from({length:8},(_,i)=>[i%2?720:960,i*0.3,0.28,"sawtooth",0.22]),
-  campainha:[[659,0,1.0],[523,0.55,1.5],[659,2.0,1.0],[523,2.55,1.6]]
+  campainha:[[659,0,1.0],[523,0.55,1.5],[659,2.0,1.0],[523,2.55,1.6]],
+  buzina:[[220,0,0.55,"sawtooth",0.38],[277,0,0.55,"sawtooth",0.3],[330,0,0.55,"sawtooth",0.2],
+          [220,0.72,0.95,"sawtooth",0.38],[277,0.72,0.95,"sawtooth",0.3],[330,0.72,0.95,"sawtooth",0.2],
+          [440,1.78,0.45,"square",0.2],[554,1.84,0.6,"square",0.17],[660,1.9,0.7,"square",0.14]]
  };
  (P[chave]||P.padrao).forEach(x=>tom(x[0],x[1],x[2],x[3],x[4]));
  setTimeout(()=>{ try{ctx.close();}catch(e){} },5500);
