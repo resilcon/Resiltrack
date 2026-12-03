@@ -991,7 +991,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.82 (Íris TV com aba Ao vivo e alerta de visita de cliente; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.79 (simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -3574,7 +3574,7 @@ function openEmpresa(empId){
     </div>`);
   modal.querySelectorAll("[data-eval2]").forEach(b=>b.onclick=()=>openAvaliacao(+b.dataset.eval2));
   modal.querySelectorAll("[data-col2]").forEach(b=>b.onclick=()=>{ closeModal(); openColaborador(b.dataset.col2); });
-  modal.querySelectorAll("[data-openfin]").forEach(b=>b.onclick=()=>{ closeModal(); MODE="financeiro"; try{localStorage.setItem("resiltrack_mode","financeiro");}catch(e){} if(typeof midasSub==="function") midasSub("cobranca",true); render(); openFinCliente(b.dataset.openfin); });
+  modal.querySelectorAll("[data-openfin]").forEach(b=>b.onclick=()=>{ closeModal(); MODE="financeiro"; try{localStorage.setItem("resiltrack_mode","financeiro");}catch(e){} render(); openFinCliente(b.dataset.openfin); });
   const cp=modal.querySelector("[data-cpdf]"); if(cp) cp.onclick=()=>baixarClientePDF(empId,cp);
   // ---- Hermes CRM: coluna, CS e tags ----
   let csEscolha=csM;
@@ -10329,7 +10329,7 @@ async function irisView(v,silencioso){
  if(IRIS.timer){ clearTimeout(IRIS.timer); IRIS.timer=null; }
  if(!silencioso||!v.querySelector("#irisBox")){
   v.innerHTML=crmHead("Íris TV","Gestão das TVs do escritório: o que cada tela mostra, os comunicados e a situação das fontes de dados.",`<button class="view-btn iris-al-btn" id="irisAlerta">Alerta urgente</button> <button class="view-btn ce-pri" id="irisNovo">Novo comunicado</button>`)+`<div id="irisAlBanner"></div>`+
-   `<div class="sim-abas"><div class="seg">${[["telas","TVs"],["aovivo","Ao vivo"],["conteudos","Comunicados"],["fontes","Fontes de dados"]].map(([k,t])=>`<button type="button" data-irab="${k}" class="${IRIS.aba===k?"on":""}">${t}</button>`).join("")}</div></div><div id="irisBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+   `<div class="sim-abas"><div class="seg">${[["telas","TVs"],["conteudos","Comunicados"],["fontes","Fontes de dados"]].map(([k,t])=>`<button type="button" data-irab="${k}" class="${IRIS.aba===k?"on":""}">${t}</button>`).join("")}</div></div><div id="irisBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
   v.querySelectorAll("[data-irab]").forEach(b=>b.onclick=()=>{ IRIS.aba=b.dataset.irab; irisView(v); });
   v.querySelector("#irisNovo").onclick=()=>irisConteudoForm(v,null);
   v.querySelector("#irisAlerta").onclick=()=>irisAlertaForm(v);
@@ -10338,16 +10338,8 @@ async function irisView(v,silencioso){
  try{ IRIS.d=await crmRpc("iris_painel"); }catch(e){ if(document.body.contains(box)) box.innerHTML=irisSemAcesso(e); return; }
  await irisAlertasCarregar(); irisAlertaBanner(v);
  if(MODE!=="iris"||!document.body.contains(box)) return;
- if(IRIS.aba==="aovivo") irisAoVivo(box); else if(IRIS.aba==="conteudos") irisConteudos(v,box); else if(IRIS.aba==="fontes") irisFontes(box); else irisTelas(v,box);
- if(IRIS.aba!=="conteudos"&&IRIS.aba!=="aovivo") IRIS.timer=setTimeout(()=>{ if(MODE==="iris") irisView(v,true); },30000);
-}
-
-// ---------- Ao vivo: espelho do que cada TV está passando (aovivo.html, v3.82) ----------
-function irisAoVivo(box){
- try{ window.__RT_SB=sb; }catch(e){}
- if(box.querySelector("#irisAoVivo")) return;
- box.innerHTML=`<div class="card" style="padding:0;overflow:hidden"><iframe id="irisAoVivo" src="aovivo.html" title="Íris ao vivo" style="display:block;width:100%;height:calc(100vh - 230px);min-height:640px;border:0;background:#F4F7F8"></iframe></div>
- <p class="sub" style="margin-top:10px">Cada quadro mostra o mesmo que a TV está passando agora, com a situação e o conteúdo da vez. Clique numa tela para ampliar.</p>`;
+ if(IRIS.aba==="conteudos") irisConteudos(v,box); else if(IRIS.aba==="fontes") irisFontes(box); else irisTelas(v,box);
+ if(IRIS.aba!=="conteudos") IRIS.timer=setTimeout(()=>{ if(MODE==="iris") irisView(v,true); },30000);
 }
 
 // ---------- TVs ----------
@@ -12310,7 +12302,7 @@ const ONB_STLB={pendente:"Pendente",fazendo:"Em andamento",feito:"Feito",atrasad
 async function crmVOnboarding(v){
   onbCSS();
   v.innerHTML=crmHead("Onboarding","Trilha de implantação do cliente novo: 60 dias em 9 semanas, com acompanhamento por cliente.",crmPri('id="onbNovo">Iniciar onboarding</button>'))+`<div id="onbBox"><div class="card"><div class="empty">Carregando…</div></div></div>`;
-  const bn=v.querySelector("#onbNovo"); if(bn) bn.onclick=()=>onbIniciar();
+  const bn=v.querySelector("#onbNovo"); if(bn) bn.onclick=()=>{ try{ onbIniciar(); }catch(e){ crmToast(crmErro(e)); } };
   try{
     if(!ONB.modelo) ONB.modelo=await crmRpc("crm_onboarding",{acao:"modelo"});
     const cls=await crmRpc("crm_onboarding",{acao:"clientes"});
@@ -12331,19 +12323,22 @@ function onbLista(v,cls){
 }
 
 async function onbIniciar(){
-  let clientes=[]; try{ clientes=await crmRpc("crm_dados",{p_secao:"clientes"})||[]; }catch(_){}
-  const opts=clientes.map(c=>`<option value="${escAttr(c.id||c.empresa_id)}">${esc(c.nome||c.razao||c.apelido||"Cliente")}</option>`).join("");
   const hoje=new Date().toISOString().slice(0,10);
   const m=crmModal("Onboarding","Iniciar onboarding de um cliente","",`
     <div class="crm-form">
-      <label class="crm-f crm-w2"><span>Cliente</span><input class="inp" id="onbEmp" list="onbEmpL" placeholder="Busque o cliente"><datalist id="onbEmpL">${opts}</datalist></label>
+      <label class="crm-f crm-w2"><span>Cliente</span><input class="inp" id="onbEmp" list="onbEmpL" placeholder="Carregando empresas…"><datalist id="onbEmpL"></datalist></label>
       <label class="crm-f"><span>Início</span><input class="inp" id="onbIni" type="date" value="${hoje}"></label>
       <label class="crm-f"><span>Contato (nome)</span><input class="inp" id="onbCn" placeholder="responsável no cliente"></label>
       <label class="crm-f"><span>E-mail do contato</span><input class="inp" id="onbCe" placeholder="email@cliente.com"></label>
       <label class="crm-f"><span>WhatsApp do contato</span><input class="inp" id="onbCw" placeholder="5511..."></label>
     </div>
     <div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="txt-btn" data-close>Cancelar</button>${crmPri('id="onbOk">Iniciar</button>')}</div>`);
-  const sel=()=>{ const val=m.querySelector("#onbEmp").value.trim(); const o=[...m.querySelectorAll("#onbEmpL option")].find(x=>x.textContent===val||x.value===val); return o?o.value:val; };
+  const EMPMAP={};
+  (async()=>{ let lista=[]; try{ const r=await crmRpc("crm_dados",{p_secao:"empresas"}); lista=Array.isArray(r)?r:(r&&Array.isArray(r.empresas)?r.empresas:[]); }catch(e){ crmToast(crmErro(e)); }
+    const dl=m.querySelector("#onbEmpL"), inp=m.querySelector("#onbEmp"); if(!dl||!inp) return;
+    dl.innerHTML=lista.map(c=>{ const id=c.id||c.empresa_id; const nm=c.nome||c.razao||c.apelido||"Cliente"; const cj=c.cnpj?` · ${c.cnpj}`:""; const rot=nm+cj; EMPMAP[rot.toLowerCase()]=id; EMPMAP[nm.toLowerCase()]=id; return `<option value="${escAttr(rot)}"></option>`; }).join("");
+    inp.placeholder=lista.length?"Busque a empresa pelo nome":"Nenhuma empresa encontrada"; })();
+  const sel=()=>{ const val=m.querySelector("#onbEmp").value.trim(); return EMPMAP[val.toLowerCase()]||val; };
   m.querySelector("#onbOk").onclick=async ev=>{ const b=ev.currentTarget; const empresa_id=sel(); if(!empresa_id){ crmToast("Escolha o cliente."); return; }
     b.disabled=true; b.textContent="Iniciando…";
     try{ await crmRpc("crm_onboarding",{acao:"iniciar",p:{empresa_id,inicio:m.querySelector("#onbIni").value,contato_nome:m.querySelector("#onbCn").value.trim(),contato_email:m.querySelector("#onbCe").value.trim(),contato_whatsapp:m.querySelector("#onbCw").value.trim()}});
@@ -12896,33 +12891,6 @@ crmFichaCliente=async function(gid){ await _crmFichaClienteSemSim(gid); const em
  simLigar(modal.querySelector(".sim-painel")); };
 
 
-
-// ================= MIDA$ BANK · PAINEL OMIE, GRUPOS E AUDITORIA (v3.80) =================
-// Painel novo em midas.html (raiz do repositório, ao lado deste index): contas a receber e contratos do Omie (Sater e Resilcon),
-// grupos do G-Click, ficha do cliente e auditoria. Lê pela função public.midas_painel (permissão de financeiro).
-// A tela antiga (inadimplência e decisões de cobrança) continua na segunda aba do Mida$ Bank.
-let MIDAS_SUB="painel"; try{ MIDAS_SUB=localStorage.getItem("midas_sub")||"painel"; }catch(e){}
-function midasSub(s,semRender){ MIDAS_SUB=s; try{localStorage.setItem("midas_sub",s);}catch(e){} if(!semRender) render(); }
-const _viewFinanceiroCobranca=viewFinanceiro;
-viewFinanceiro=function(v){
-  if(v && v.classList && v.classList.contains("midas-cobranca")) return _viewFinanceiroCobranca(v);
-  try{ window.__RT_SB=sb; }catch(e){}
-  const barra=()=>`<div class="midas-barra" style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 10px;flex-wrap:wrap">
-      <div style="display:flex;gap:4px;background:var(--border);padding:3px;border-radius:10px">
-        <button class="btn-line" data-midassub="painel" style="border:0;padding:6px 12px;border-radius:8px;${MIDAS_SUB==="painel"?"background:#fff;font-weight:600":"background:transparent"}">Painel</button>
-        <button class="btn-line" data-midassub="cobranca" style="border:0;padding:6px 12px;border-radius:8px;${MIDAS_SUB==="cobranca"?"background:#fff;font-weight:600":"background:transparent"}">Inadimplência e cobrança</button>
-      </div>
-      ${MIDAS_SUB==="painel"?'<a class="view-btn" href="midas.html" target="_blank" rel="noopener">Abrir em tela cheia</a>':""}</div>`;
-  const ligar=()=>v.querySelectorAll("[data-midassub]").forEach(b=>b.onclick=()=>midasSub(b.dataset.midassub));
-  if(MIDAS_SUB==="painel"){
-    if(v.querySelector("iframe.midas-frame") && v.querySelector(".midas-barra")) return;
-    v.innerHTML=barra()+`<iframe class="midas-frame" src="midas.html" title="Mida$ Bank" style="width:100%;height:calc(100vh - 140px);min-height:600px;border:0;border-radius:16px;background:#E9EEF0;display:block"></iframe>`;
-    ligar(); return;
-  }
-  let box=v.querySelector(".midas-cobranca");
-  if(!box || !v.querySelector(".midas-barra")){ v.innerHTML=barra()+`<div class="midas-cobranca"></div>`; box=v.querySelector(".midas-cobranca"); ligar(); }
-  _viewFinanceiroCobranca(box);
-};
 (async function init(){
   if(!window.supabase){ document.getElementById("loginErr").textContent="Falha ao carregar Supabase."; return; }
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
