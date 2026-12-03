@@ -12306,14 +12306,35 @@ function onbCSS(){ if(document.getElementById("onb-css")) return; const s=docume
  .onb-dnum{padding:5px 0;text-align:center;font-size:10.5px;color:#8793a0;border-bottom:1px solid var(--line,#e6edf0);box-shadow:inset -1px 0 0 rgba(230,237,240,.6)}
  .onb-dnum.ws{color:#0c3a46;font-weight:700;box-shadow:inset 1px 0 0 var(--line,#e6edf0)}
  .onb-dnum.hot{background:rgba(244,183,64,.12)}
+ .onb-ma{background:#fff;border:1px solid var(--line,#e6edf0);border-radius:14px;margin:10px 0;overflow:hidden}
+ .onb-ma-h{display:flex;align-items:center;gap:9px;padding:12px 14px;background:#f7fafb;border-bottom:1px solid var(--line,#e6edf0);flex-wrap:wrap}
+ .onb-ma-h b{font-size:14px;color:#0c3a46}
+ .onb-ma-ico{font-size:16px}
+ .onb-ma-dot{width:11px;height:11px;border-radius:4px;flex:none}
+ .onb-ma-empty{padding:12px 16px;color:#9aa7b0;font-size:12.5px}
+ .onb-mt{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid #f0f3f5;flex-wrap:wrap}
+ .onb-mt:first-of-type{border-top:none}
+ .onb-mt-s{flex:none;min-width:48px;text-align:center;font-size:11px;font-weight:700;color:#0c3a46;background:#eef2f4;border-radius:999px;padding:3px 8px}
+ .onb-mt-tt b{font-size:13px;color:#0c3a46}
+ .onb-mt-tt small{color:#6b7780}
+ .onb-mt-env{display:inline-block;margin-left:8px;font-size:10.5px;font-weight:700;color:#0a7790;background:#e7f1f5;border-radius:999px;padding:2px 8px}
+ .onb-mini{font-size:12px;padding:5px 10px}
+ .onb-add{color:#0a7790;font-weight:700}
+ .onb-check{display:flex !important;flex-direction:row !important;align-items:center;gap:9px}
+ .onb-check input{width:17px;height:17px}
+ .onb-lbl{font-size:12px;color:#6b7780;display:block;margin-bottom:5px}
+ .onb-cks{display:flex;gap:16px}
+ .onb-ck{display:flex;align-items:center;gap:7px;font-size:13px;color:#0c3a46}
+ .onb-ck input{width:16px;height:16px}
 `; document.head.appendChild(s); }
 
 const ONB_STLB={pendente:"Pendente",fazendo:"Em andamento",feito:"Feito",atrasado:"Atrasado"};
 
 async function crmVOnboarding(v){
   onbCSS();
-  v.innerHTML=crmHead("Onboarding","Trilha de implantação do cliente novo: 60 dias em 9 semanas, com acompanhamento por cliente.",crmPri('id="onbNovo">Iniciar onboarding</button>'))+`<div id="onbBox"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+  v.innerHTML=crmHead("Onboarding","Trilha de implantação do cliente novo: 60 dias em 9 semanas, com acompanhamento por cliente.",`<button class="txt-btn" id="onbEditar">Editar modelo</button>${crmPri('id="onbNovo">Iniciar onboarding</button>')}`)+`<div id="onbBox"><div class="card"><div class="empty">Carregando…</div></div></div>`;
   const bn=v.querySelector("#onbNovo"); if(bn) bn.onclick=()=>{ try{ onbIniciar(); }catch(e){ crmToast(crmErro(e)); } };
+  const be=v.querySelector("#onbEditar"); if(be) be.onclick=()=>onbModelo(v);
   try{
     if(!ONB.modelo) ONB.modelo=await crmRpc("crm_onboarding",{acao:"modelo"});
     const cls=await crmRpc("crm_onboarding",{acao:"clientes"});
@@ -12435,6 +12456,87 @@ function onbMarcar(v,cliente_id,t,p,area){
     try{ await crmRpc("crm_onboarding",{acao:"marcar",p:{id:p.id,status:m.querySelector("#omSt").value,prazo:m.querySelector("#omPz").value,responsavel:m.querySelector("#omRe").value.trim(),obs:m.querySelector("#omOb").value.trim()}});
       closeModal(); crmToast("Atualizado"); onbAbrir(v,cliente_id);
     }catch(e){ crmToast(crmErro(e)); b.disabled=false; b.textContent="Salvar"; } };
+}
+
+async function onbRecarregar(){ try{ ONB.modelo=await crmRpc("crm_onboarding",{acao:"modelo"}); }catch(_){} }
+function onbModelo(v){
+  const box=v.querySelector("#onbBox"); if(!box) return;
+  const M=ONB.modelo||{}, areas=(M.areas||[]).slice().sort((a,b)=>(+a.ordem||0)-(+b.ordem||0)), tarefas=M.tarefas||[];
+  let h=`<div style="display:flex;align-items:center;gap:10px;margin:4px 0 12px;flex-wrap:wrap"><button class="txt-btn" id="onbMVoltar">← Voltar</button><b style="font-size:16px;color:#0c3a46">Modelo da trilha</b><span class="sub">áreas e etapas que valem para todo cliente novo</span><span style="flex:1"></span>${crmPri('id="onbNovaArea">+ Nova área</button>')}</div>`;
+  if(!areas.length){ h+=`<div class="card"><div class="empty">Nenhuma área ainda. Clique em <b>+ Nova área</b> para montar a trilha.</div></div>`; }
+  areas.forEach(a=>{
+    const ts=tarefas.filter(t=>t.area_id===a.id).slice().sort((x,y)=>(+x.semana-+y.semana)||((+x.ordem||0)-(+y.ordem||0)));
+    h+=`<div class="onb-ma"><div class="onb-ma-h"><span class="onb-ma-ico">${esc(a.ico||'📁')}</span><span class="onb-ma-dot" style="background:${escAttr(a.cor||'#006789')}"></span><b>${esc(a.nome)}</b><span class="sub">${ts.length} tarefa(s)</span><span style="flex:1"></span>
+      <button class="txt-btn onb-mini" data-ea="${escAttr(a.id)}">Editar área</button>
+      <button class="txt-btn onb-mini onb-add" data-nt="${escAttr(a.id)}">+ Tarefa</button>
+      <button class="txt-btn onb-mini crm-perigo" data-xa="${escAttr(a.id)}">Excluir</button></div>`;
+    if(!ts.length){ h+=`<div class="onb-ma-empty">Sem tarefas nesta área.</div>`; }
+    ts.forEach(t=>{ const canais=(t.canais||[]).join(" e "), s0=(+t.semana||0)+1, sf=s0+(+t.span||1)-1;
+      h+=`<div class="onb-mt"><span class="onb-mt-s">S${s0}${sf>s0?`–${sf}`:""}</span>
+        <span class="onb-mt-tt"><b>${esc(t.titulo)}</b>${t.responsavel?`<small> · ${esc(t.responsavel)}</small>`:""}${t.envia?`<span class="onb-mt-env">envia ${esc(canais||'cliente')}</span>`:""}</span>
+        <span style="flex:1"></span>
+        <button class="txt-btn onb-mini" data-et2="${escAttr(t.id)}">Editar</button>
+        <button class="txt-btn onb-mini crm-perigo" data-xt="${escAttr(t.id)}">Excluir</button></div>`;
+    });
+    h+=`</div>`;
+  });
+  box.innerHTML=h;
+  box.querySelector("#onbMVoltar").onclick=()=>crmVOnboarding(v);
+  box.querySelector("#onbNovaArea").onclick=()=>onbAreaForm(v,null);
+  box.querySelectorAll("[data-ea]").forEach(b=>b.onclick=()=>onbAreaForm(v, areas.find(a=>a.id===b.dataset.ea)));
+  box.querySelectorAll("[data-xa]").forEach(b=>b.onclick=()=>onbExcluir(v,'area', b.dataset.xa, areas.find(a=>a.id===b.dataset.xa)));
+  box.querySelectorAll("[data-nt]").forEach(b=>b.onclick=()=>onbTarefaForm(v, b.dataset.nt, null));
+  box.querySelectorAll("[data-et2]").forEach(b=>b.onclick=()=>{ const t=tarefas.find(x=>x.id===b.dataset.et2); onbTarefaForm(v, t&&t.area_id, t); });
+  box.querySelectorAll("[data-xt]").forEach(b=>b.onclick=()=>onbExcluir(v,'tarefa', b.dataset.xt, tarefas.find(x=>x.id===b.dataset.xt)));
+}
+function onbAreaForm(v,area){
+  const m=crmModal("Modelo", area?"Editar área":"Nova área","",`
+    <div class="crm-form">
+      <label class="crm-f crm-w2"><span>Nome</span><input class="inp" id="aNome" value="${escAttr(area?area.nome:"")}" placeholder="Ex.: Fiscal"></label>
+      <label class="crm-f"><span>Cor</span><input class="inp" id="aCor" type="color" value="${escAttr(area&&/^#[0-9a-fA-F]{6}$/.test(area.cor||"")?area.cor:"#006789")}"></label>
+      <label class="crm-f"><span>Ícone</span><input class="inp" id="aIco" value="${escAttr(area?area.ico:"📁")}" maxlength="4" placeholder="emoji"></label>
+    </div>
+    <div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="txt-btn" data-close>Cancelar</button>${crmPri('id="aOk">Salvar</button>')}</div>`);
+  m.querySelector("#aOk").onclick=async ev=>{ const b=ev.currentTarget; const nome=m.querySelector("#aNome").value.trim(); if(!nome){ crmToast("Dê um nome à área."); return; }
+    b.disabled=true;b.textContent="Salvando…";
+    try{ await crmRpc("crm_onboarding",{acao:"salvar_area",p:{id:area?area.id:"",nome,cor:m.querySelector("#aCor").value,ico:m.querySelector("#aIco").value.trim()||"📁"}});
+      closeModal(); await onbRecarregar(); onbModelo(v); crmToast("Área salva"); }
+    catch(e){ crmToast(crmErro(e)); b.disabled=false;b.textContent="Salvar"; } };
+}
+function onbTarefaForm(v,area_id,t){
+  const M=ONB.modelo||{}, SEM=+(M.config&&M.config.semanas)||9, areas=M.areas||[], canais=(t&&t.canais)||[];
+  const aopts=areas.map(a=>`<option value="${escAttr(a.id)}" ${a.id===(t?t.area_id:area_id)?'selected':''}>${esc(a.nome)}</option>`).join("");
+  const m=crmModal("Modelo", t?"Editar tarefa":"Nova tarefa","",`
+    <div class="crm-form">
+      <label class="crm-f crm-w2"><span>Título</span><input class="inp" id="tTit" value="${escAttr(t?t.titulo:"")}" placeholder="Ex.: Primeiras guias"></label>
+      <label class="crm-f"><span>Área</span><select class="inp" id="tArea">${aopts}</select></label>
+      <label class="crm-f"><span>Responsável</span><input class="inp" id="tResp" value="${escAttr(t?t.responsavel:"")}" placeholder="Ex.: Fiscal"></label>
+      <label class="crm-f"><span>Semana (1 a ${SEM})</span><input class="inp" id="tSem" type="number" min="1" max="${SEM}" value="${(t?(+t.semana||0):0)+1}"></label>
+      <label class="crm-f"><span>Duração (semanas)</span><input class="inp" id="tSpan" type="number" min="1" max="${SEM}" value="${t?(+t.span||1):1}"></label>
+      <label class="crm-f crm-w2"><span>Descrição</span><textarea class="inp" id="tDesc" rows="2" placeholder="O que acontece nesta etapa">${esc(t?t.descricao:"")}</textarea></label>
+      <label class="crm-f crm-w2 onb-check"><input type="checkbox" id="tEnv" ${t&&t.envia?'checked':''}><span>Esta etapa envia material ao cliente</span></label>
+      <div class="crm-f crm-w2"><span class="onb-lbl">Canais de envio</span><div class="onb-cks"><label class="onb-ck"><input type="checkbox" id="tCanE" ${canais.includes('email')?'checked':''}> E-mail</label><label class="onb-ck"><input type="checkbox" id="tCanW" ${canais.includes('whatsapp')?'checked':''}> WhatsApp</label></div></div>
+      <label class="crm-f crm-w2"><span>Material (nome do arquivo ou slug)</span><input class="inp" id="tMat" value="${escAttr(t?t.material:"")}" placeholder="ex.: como-ler-guia"></label>
+      <label class="crm-f crm-w2"><span>Mensagem ao cliente (use {{nome}})</span><textarea class="inp" id="tMsg" rows="2">${esc(t?t.mensagem:"")}</textarea></label>
+    </div>
+    <div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="txt-btn" data-close>Cancelar</button>${crmPri('id="tOk">Salvar</button>')}</div>`);
+  m.querySelector("#tOk").onclick=async ev=>{ const b=ev.currentTarget; const titulo=m.querySelector("#tTit").value.trim(); if(!titulo){ crmToast("Dê um título à tarefa."); return; }
+    const sem=Math.max(1,Math.min(SEM,+m.querySelector("#tSem").value||1))-1, span=Math.max(1,+m.querySelector("#tSpan").value||1);
+    const cn=[]; if(m.querySelector("#tCanE").checked) cn.push("email"); if(m.querySelector("#tCanW").checked) cn.push("whatsapp");
+    b.disabled=true;b.textContent="Salvando…";
+    try{ await crmRpc("crm_onboarding",{acao:"salvar_tarefa",p:{id:t?t.id:"",area_id:m.querySelector("#tArea").value,titulo,descricao:m.querySelector("#tDesc").value.trim(),semana:sem,span,responsavel:m.querySelector("#tResp").value.trim(),envia:m.querySelector("#tEnv").checked,canais:cn,mensagem:m.querySelector("#tMsg").value.trim(),material:m.querySelector("#tMat").value.trim()}});
+      closeModal(); await onbRecarregar(); onbModelo(v); crmToast("Tarefa salva"); }
+    catch(e){ crmToast(crmErro(e)); b.disabled=false;b.textContent="Salvar"; } };
+}
+function onbExcluir(v,tipo,id,obj){
+  const nome=obj?(obj.nome||obj.titulo||""):"", extra=tipo==='area'?" As tarefas dessa área também saem do modelo.":"";
+  const m=crmModal("Modelo","Excluir "+(tipo==='area'?"área":"tarefa"),"",`
+    <p class="sub" style="margin:2px 0 14px">Tem certeza que quer excluir <b>${esc(nome)}</b>?${extra} Vale para os próximos onboardings.</p>
+    <div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end"><button class="txt-btn" data-close>Cancelar</button><button class="txt-btn crm-perigo" id="xOk">Excluir</button></div>`);
+  m.querySelector("#xOk").onclick=async ev=>{ const b=ev.currentTarget; b.disabled=true;b.textContent="Excluindo…";
+    try{ await crmRpc("crm_onboarding",{acao:tipo==='area'?"excluir_area":"excluir_tarefa",p:{id}});
+      closeModal(); await onbRecarregar(); onbModelo(v); crmToast("Excluído"); }
+    catch(e){ crmToast(crmErro(e)); b.disabled=false;b.textContent="Excluir"; } };
 }
 
 const _crmSecaoPode1=crmSecaoPode; crmSecaoPode=function(m){ return m==="crm_central"?podeCRM():_crmSecaoPode1(m); };
