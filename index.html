@@ -12295,6 +12295,17 @@ function onbCSS(){ if(document.getElementById("onb-css")) return; const s=docume
  .onb-feito{background:#1f9d6b}.onb-fazendo{background:#d98a1a}.onb-atrasado{background:#d6336c}.onb-pendente{background:#9aa7b0}
  .onb-leg{display:flex;gap:14px;flex-wrap:wrap;margin:12px 2px;font-size:12px;color:#6b7780}
  .onb-leg i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:5px;vertical-align:middle}
+ .onb-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 2px 0}
+ .onb-zb{width:30px;height:30px;border:1px solid var(--line,#e6edf0);background:#fff;border-radius:8px;cursor:pointer;font-size:17px;font-weight:700;color:#0c3a46;line-height:1;display:flex;align-items:center;justify-content:center}
+ .onb-zb:hover{border-color:#cfe0e6;background:#f6fafb}
+ .onb-zlabel{font-size:12px;font-weight:700;color:#0c3a46;min-width:72px;text-align:center}
+ .onb-hint{font-size:11.5px;color:#9aa7b0}
+ .onb-scroll.grab{cursor:grab}
+ .onb-scroll.grabbing{cursor:grabbing;user-select:none}
+ .onb-wbg{box-shadow:inset -1px 0 0 var(--line,#e6edf0)}
+ .onb-dnum{padding:5px 0;text-align:center;font-size:10.5px;color:#8793a0;border-bottom:1px solid var(--line,#e6edf0);box-shadow:inset -1px 0 0 rgba(230,237,240,.6)}
+ .onb-dnum.ws{color:#0c3a46;font-weight:700;box-shadow:inset 1px 0 0 var(--line,#e6edf0)}
+ .onb-dnum.hot{background:rgba(244,183,64,.12)}
 `; document.head.appendChild(s); }
 
 const ONB_STLB={pendente:"Pendente",fazendo:"Em andamento",feito:"Feito",atrasado:"Atrasado"};
@@ -12350,28 +12361,45 @@ async function onbAbrir(v,id){
   const box=v.querySelector("#onbBox"); if(box) box.innerHTML=`<div class="card"><div class="empty">Carregando…</div></div>`;
   let d; try{ d=await crmRpc("crm_onboarding",{acao:"cliente",p:{id}}); }catch(e){ if(box) box.innerHTML=crmCaixaErro(e); return; }
   if(MODE!=="crm_onboarding"||!box) return;
+  ONB.cur={id,d}; if(ONB.zoom==null) ONB.zoom=14;
+  onbPaint(v);
+}
+function onbZoom(v,dir,sc){ let z=ONB.zoom||14; z=Math.max(11,Math.min(58, z*(dir>0?1.35:1/1.35)));
+  let ratio=.5; if(sc&&sc.scrollWidth){ ratio=(sc.scrollLeft+sc.clientWidth/2)/sc.scrollWidth; }
+  ONB.zoom=z; onbPaint(v);
+  const ns=document.getElementById("onbScroll"); if(ns){ ns.scrollLeft=Math.max(0, ratio*ns.scrollWidth - ns.clientWidth/2); } }
+function onbPaint(v){
+  const box=v.querySelector("#onbBox"); if(!box||!ONB.cur||MODE!=="crm_onboarding") return;
+  const {id,d}=ONB.cur;
   const M=ONB.modelo||{}, cfg=M.config||{}, SEM=+cfg.semanas||9, HOT=+cfg.hot||6, fases=cfg.fases||[], marcos=cfg.marcos||{};
   const areas=M.areas||[], tarefas=M.tarefas||[], prog={}; (d.progresso||[]).forEach(p=>prog[p.tarefa_id]=p);
   const cli=d.cliente||{};
-  const AW=180, DW=96, TPL=`${AW}px repeat(${SEM}, ${DW}px)`, col=w=>w+2;
-  let h=`<div style="display:flex;align-items:center;gap:10px;margin:4px 0 2px"><button class="txt-btn" id="onbVoltar">← Voltar</button><b style="font-size:16px;color:#0c3a46">${esc(cli.empresa||"Cliente")}</b><span class="sub">início ${crmData(cli.inicio)}</span></div>`;
-  h+=`<div class="onb-scroll"><div class="onb-tl">`;
-  h+=`<div class="onb-r" style="grid-template-columns:${TPL}"><div class="onb-ph onb-acol"></div>`+fases.map(f=>`<div class="onb-ph" style="grid-column:${col(f.de)}/${col(f.ate)+1}"><span class="pl">${esc(f.nome)}</span></div>`).join("")+`</div>`;
-  h+=`<div class="onb-r" style="grid-template-columns:${TPL}"><div class="onb-acol"></div>`;
-  for(let w=0;w<SEM;w++){ const mk=marcos[String(w)],hot=w===HOT; h+=`<div class="onb-day ${hot?'hot':mk?'mk':''}"><span class="pill">S${w+1}</span></div>`; }
+  const DIAS=SEM*7, px=Math.round(ONB.zoom||14), dias=px>=22;
+  const AW=180, TPL=`${AW}px repeat(${DIAS}, ${px}px)`, col=x=>x+2, W=AW+DIAS*px;
+  const ini=cli.inicio?new Date(String(cli.inicio).slice(0,10)+"T00:00:00"):null;
+  const dDia=n=>{ if(!ini) return n+1; const t=new Date(ini); t.setDate(t.getDate()+n); return t.getDate(); };
+  let h=`<div style="display:flex;align-items:center;gap:10px;margin:4px 0 2px;flex-wrap:wrap"><button class="txt-btn" id="onbVoltar">← Voltar</button><b style="font-size:16px;color:#0c3a46">${esc(cli.empresa||"Cliente")}</b><span class="sub">início ${crmData(cli.inicio)}</span></div>`;
+  h+=`<div class="onb-toolbar"><button class="onb-zb" id="onbZout" title="Afastar">−</button><span class="onb-zlabel" id="onbZlbl">${dias?"Dias":"Semanas"}</span><button class="onb-zb" id="onbZin" title="Aproximar">+</button><button class="txt-btn" id="onbFit">Ajustar</button><span class="onb-hint">arraste para mover · Ctrl + scroll aproxima</span></div>`;
+  h+=`<div class="onb-scroll grab" id="onbScroll"><div class="onb-tl ${dias?"dias":""}" style="min-width:${W}px">`;
+  h+=`<div class="onb-r" style="grid-template-columns:${TPL}"><div class="onb-ph onb-acol" style="grid-column:1"></div>`+fases.map(f=>`<div class="onb-ph" style="grid-column:${col(f.de*7)}/${col(f.ate*7+7)}"><span class="pl">${esc(f.nome)}</span></div>`).join("")+`</div>`;
+  h+=`<div class="onb-r" style="grid-template-columns:${TPL}"><div class="onb-acol" style="grid-column:1"></div>`;
+  for(let w=0;w<SEM;w++){ const mk=marcos[String(w)],hot=w===HOT; h+=`<div class="onb-day ${hot?'hot':mk?'mk':''}" style="grid-column:${col(w*7)}/${col(w*7+7)}"><span class="pill">S${w+1}</span></div>`; }
   h+=`</div>`;
+  if(dias){ h+=`<div class="onb-r" style="grid-template-columns:${TPL}"><div class="onb-acol" style="grid-column:1"></div>`;
+    for(let n=0;n<DIAS;n++){ const ws=n%7===0,hot=Math.floor(n/7)===HOT; h+=`<div class="onb-dnum ${ws?"ws":""} ${hot?"hot":""}" style="grid-column:${col(n)}">${dDia(n)}</div>`; }
+    h+=`</div>`; }
   box.innerHTML=h+`</div></div><div class="onb-leg"><span><i class="onb-feito"></i>Feito</span><span><i class="onb-fazendo"></i>Em andamento</span><span><i class="onb-atrasado"></i>Atrasado</span><span><i class="onb-pendente"></i>Pendente</span></div>`;
   const tl=box.querySelector(".onb-tl");
   areas.forEach(area=>{
     const ts=tarefas.filter(t=>t.area_id===area.id);
-    const ls=[]; ts.slice().sort((a,b)=>a.semana-b.semana).forEach(t=>{ let L=0; while(ls[L]!=null && ls[L]>t.semana){L++;} ls[L]=t.semana+t.span; t._lane=L; });
+    const ls=[]; ts.slice().sort((a,b)=>a.semana-b.semana).forEach(t=>{ const s=t.semana*7,e=t.semana*7+(t.span||1)*7; let L=0; while(ls[L]!=null && ls[L]>s){L++;} ls[L]=e; t._lane=L; });
     const L=Math.max(1,ls.length);
     const row=document.createElement("div"); row.className="onb-r"; row.style.gridTemplateColumns=TPL; row.style.gridTemplateRows=`repeat(${L},auto)`;
-    let r=`<div class="onb-area onb-acol" style="grid-row:1 / span ${L}"><span class="dot" style="background:${esc(area.cor||'#006789')}"></span>${esc(area.nome)}</div>`;
-    for(let w=0;w<SEM;w++){ r+=`<div class="onb-wbg ${w===HOT?'hot':''}" style="grid-column:${col(w)};grid-row:1 / span ${L}"></div>`; }
+    let r=`<div class="onb-area onb-acol" style="grid-column:1;grid-row:1 / span ${L}"><span class="dot" style="background:${esc(area.cor||'#006789')}"></span>${esc(area.nome)}</div>`;
+    for(let w=0;w<SEM;w++){ r+=`<div class="onb-wbg ${w===HOT?'hot':''}" style="grid-column:${col(w*7)}/${col(w*7+7)};grid-row:1 / span ${L}"></div>`; }
     row.innerHTML=r;
-    ts.forEach(t=>{ const p=prog[t.id]||{status:"pendente"}; const el=document.createElement("div"); el.className="onb-t";
-      el.style.gridColumn=`${col(t.semana)}/${col(t.semana)+t.span}`; el.style.gridRow=String((t._lane||0)+1); el.style.setProperty("--c",area.cor||"#006789");
+    ts.forEach(t=>{ const p=prog[t.id]||{status:"pendente"}; const sp=(t.span||1)*7; const el=document.createElement("div"); el.className="onb-t";
+      el.style.gridColumn=`${col(t.semana*7)}/${col(t.semana*7+sp)}`; el.style.gridRow=String((t._lane||0)+1); el.style.setProperty("--c",area.cor||"#006789");
       el.innerHTML=`<span class="st onb-${p.status||'pendente'}"></span><b>${esc(t.titulo)}</b><small>${esc((t.responsavel||"").split(" ")[0])}</small>`;
       el.onclick=()=>onbMarcar(v,id,t,p,area);
       row.appendChild(el);
@@ -12379,6 +12407,15 @@ async function onbAbrir(v,id){
     tl.appendChild(row);
   });
   const bv=box.querySelector("#onbVoltar"); if(bv) bv.onclick=()=>crmVOnboarding(v);
+  const zi=box.querySelector("#onbZin"),zo=box.querySelector("#onbZout"),fit=box.querySelector("#onbFit"),sc=box.querySelector("#onbScroll");
+  if(zi) zi.onclick=()=>onbZoom(v,1,sc); if(zo) zo.onclick=()=>onbZoom(v,-1,sc);
+  if(fit) fit.onclick=()=>{ const cw=(box.clientWidth||W)-AW-6; ONB.zoom=Math.max(11,Math.min(58, cw/DIAS)); onbPaint(v); };
+  if(sc){ let dn=false,sx=0,sl=0;
+    sc.addEventListener("pointerdown",e=>{ if(e.target.closest(".onb-t"))return; dn=true;sx=e.clientX;sl=sc.scrollLeft;sc.classList.add("grabbing"); try{sc.setPointerCapture(e.pointerId);}catch(_){} });
+    sc.addEventListener("pointermove",e=>{ if(!dn)return; sc.scrollLeft=sl-(e.clientX-sx); });
+    const up=()=>{ dn=false; sc.classList.remove("grabbing"); }; sc.addEventListener("pointerup",up); sc.addEventListener("pointercancel",up);
+    sc.addEventListener("wheel",e=>{ if(e.ctrlKey||e.metaKey){ e.preventDefault(); onbZoom(v,e.deltaY<0?1:-1,sc); } else if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){ sc.scrollLeft+=e.deltaY; e.preventDefault(); } },{passive:false});
+  }
 }
 
 function onbMarcar(v,cliente_id,t,p,area){
