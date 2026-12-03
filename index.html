@@ -12326,15 +12326,31 @@ function onbCSS(){ if(document.getElementById("onb-css")) return; const s=docume
  .onb-cks{display:flex;gap:16px}
  .onb-ck{display:flex;align-items:center;gap:7px;font-size:13px;color:#0c3a46}
  .onb-ck input{width:16px;height:16px}
+ .onb-env{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid #f0f3f5;flex-wrap:wrap}
+ .onb-env:first-of-type{border-top:none}
+ .onb-env.falhou{background:#fdeceb}
+ .onb-env-tt b{font-size:13px;color:#0c3a46;display:block}
+ .onb-env-tt small{color:#6b7780;font-size:11.5px;display:block}
+ .onb-env-err{color:#d6336c !important}
+ .onb-cch{flex:none;font-size:10.5px;font-weight:700;border-radius:999px;padding:3px 9px}
+ .onb-cch-email{background:#e7f1f5;color:#0a7790}
+ .onb-cch-whatsapp{background:#e4f6ea;color:#1f9d57}
+ .onb-aprov{color:#fff !important;background:#1f9d6b;border-color:#1f9d6b}
+ .onb-aprov:hover{background:#198a5d}
+ .onb-rec{margin:16px 2px;font-size:12.5px;color:#6b7780}
+ .onb-rec>b{display:block;color:#0c3a46;margin-bottom:6px}
+ .onb-rec-i{padding:4px 0}
 `; document.head.appendChild(s); }
 
 const ONB_STLB={pendente:"Pendente",fazendo:"Em andamento",feito:"Feito",atrasado:"Atrasado"};
+function onbDMY(s){ if(!s) return ""; const p=String(s).slice(0,10).split("-"); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:crmData(s); }
 
 async function crmVOnboarding(v){
   onbCSS();
-  v.innerHTML=crmHead("Onboarding","Trilha de implantação do cliente novo: 60 dias em 9 semanas, com acompanhamento por cliente.",`<button class="txt-btn" id="onbEditar">Editar modelo</button>${crmPri('id="onbNovo">Iniciar onboarding</button>')}`)+`<div id="onbBox"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+  v.innerHTML=crmHead("Onboarding","Trilha de implantação do cliente novo: 60 dias em 9 semanas, com acompanhamento por cliente.",`<button class="txt-btn" id="onbFilaBtn">Fila de envios</button><button class="txt-btn" id="onbEditar">Editar modelo</button>${crmPri('id="onbNovo">Iniciar onboarding</button>')}`)+`<div id="onbBox"><div class="card"><div class="empty">Carregando…</div></div></div>`;
   const bn=v.querySelector("#onbNovo"); if(bn) bn.onclick=()=>{ try{ onbIniciar(); }catch(e){ crmToast(crmErro(e)); } };
   const be=v.querySelector("#onbEditar"); if(be) be.onclick=()=>onbModelo(v);
+  const bf=v.querySelector("#onbFilaBtn"); if(bf) bf.onclick=()=>onbFila(v);
   try{
     if(!ONB.modelo) ONB.modelo=await crmRpc("crm_onboarding",{acao:"modelo"});
     const cls=await crmRpc("crm_onboarding",{acao:"clientes"});
@@ -12350,7 +12366,7 @@ function onbLista(v,cls){
     return `<div class="onb-card" data-onb="${escAttr(c.id)}"><b>${esc(c.empresa||"Cliente")}</b>
       <div class="pb"><i style="width:${pc}%"></i></div>
       <div class="sub">${pc}% · ${fe}/${tot} feitas${at?` · <span style="color:#d6336c">${at} atrasada(s)</span>`:""}</div>
-      <div class="sub" style="margin-top:4px">início ${crmData(c.inicio)}</div></div>`; }).join("")+`</div>`;
+      <div class="sub" style="margin-top:4px">início ${onbDMY(c.inicio)}</div></div>`; }).join("")+`</div>`;
   box.querySelectorAll("[data-onb]").forEach(el=>el.onclick=()=>onbAbrir(v,el.dataset.onb));
 }
 
@@ -12399,7 +12415,7 @@ function onbPaint(v){
   const AW=180, TPL=`${AW}px repeat(${DIAS}, ${px}px)`, col=x=>x+2, W=AW+DIAS*px;
   const ini=cli.inicio?new Date(String(cli.inicio).slice(0,10)+"T00:00:00"):null;
   const dDia=n=>{ if(!ini) return n+1; const t=new Date(ini); t.setDate(t.getDate()+n); return t.getDate(); };
-  let h=`<div style="display:flex;align-items:center;gap:10px;margin:4px 0 2px;flex-wrap:wrap"><button class="txt-btn" id="onbVoltar">← Voltar</button><b style="font-size:16px;color:#0c3a46">${esc(cli.empresa||"Cliente")}</b><span class="sub">início ${crmData(cli.inicio)}</span></div>`;
+  let h=`<div style="display:flex;align-items:center;gap:10px;margin:4px 0 2px;flex-wrap:wrap"><button class="txt-btn" id="onbVoltar">← Voltar</button><b style="font-size:16px;color:#0c3a46">${esc(cli.empresa||"Cliente")}</b><span class="sub">início ${onbDMY(cli.inicio)}</span></div>`;
   h+=`<div class="onb-toolbar"><button class="onb-zb" id="onbZout" title="Afastar">−</button><span class="onb-zlabel" id="onbZlbl">${dias?"Dias":"Semanas"}</span><button class="onb-zb" id="onbZin" title="Aproximar">+</button><button class="txt-btn" id="onbFit">Ajustar</button><span class="onb-hint">arraste para mover · Ctrl + scroll aproxima</span></div>`;
   h+=`<div class="onb-scroll grab" id="onbScroll"><div class="onb-tl ${dias?"dias":""}" style="min-width:${W}px">`;
   h+=`<div class="onb-r" style="grid-template-columns:${TPL}"><div class="onb-ph onb-acol" style="grid-column:1"></div>`+fases.map(f=>`<div class="onb-ph" style="grid-column:${col(f.de*7)}/${col(f.ate*7+7)}"><span class="pl">${esc(f.nome)}</span></div>`).join("")+`</div>`;
@@ -12538,6 +12554,62 @@ function onbExcluir(v,tipo,id,obj){
       closeModal(); await onbRecarregar(); onbModelo(v); crmToast("Excluído"); }
     catch(e){ crmToast(crmErro(e)); b.disabled=false;b.textContent="Excluir"; } };
 }
+
+async function onbFila(v){
+  const box=v.querySelector("#onbBox"); if(!box) return;
+  box.innerHTML=`<div class="card"><div class="empty">Carregando a fila…</div></div>`;
+  let d; try{ d=await crmRpc("crm_onboarding",{acao:"envios",p:{gerar:true,dias:10}}); }catch(e){ box.innerHTML=crmCaixaErro(e); return; }
+  if(MODE!=="crm_onboarding") return;
+  const fila=d.fila||[], recentes=d.recentes||[], grupos={};
+  fila.forEach(x=>{ (grupos[x.empresa]=grupos[x.empresa]||[]).push(x); });
+  let h=`<div style="display:flex;align-items:center;gap:10px;margin:4px 0 12px;flex-wrap:wrap"><button class="txt-btn" id="onbFVoltar">← Voltar</button><b style="font-size:16px;color:#0c3a46">Fila de envios</b><span class="sub">materiais que entram pela agenda e esperam sua aprovação antes de ir ao cliente</span></div>`;
+  if(!fila.length){ h+=`<div class="card"><div class="empty">Nada aguardando aprovação agora. Conforme as etapas dos clientes chegam, os envios aparecem aqui.</div></div>`; }
+  Object.keys(grupos).forEach(emp=>{ const its=grupos[emp];
+    h+=`<div class="onb-ma"><div class="onb-ma-h"><b>${esc(emp)}</b><span class="sub">${its.length} envio(s)</span><span style="flex:1"></span><button class="txt-btn onb-mini onb-add" data-apall="${escAttr(emp)}">Aprovar todos</button></div>`;
+    its.forEach(x=>{ const falhou=x.status==='falhou';
+      h+=`<div class="onb-env ${falhou?'falhou':''}"><span class="onb-cch onb-cch-${esc(x.canal)}">${x.canal==='whatsapp'?'WhatsApp':'E-mail'}</span>
+        <span class="onb-env-tt"><b>${esc(x.tarefa)}</b><small>${esc(x.destino||'')} · agendado ${onbDMY(x.agendado_para)}</small>${falhou&&x.erro?`<small class="onb-env-err">falhou: ${esc(x.erro)}</small>`:""}</span>
+        <span style="flex:1"></span>
+        <button class="txt-btn onb-mini" data-ved="${escAttr(x.id)}">Ver</button>
+        <button class="txt-btn onb-mini crm-perigo" data-xca="${escAttr(x.id)}">Cancelar</button>
+        <button class="txt-btn onb-mini onb-aprov" data-apr="${escAttr(x.id)}">Aprovar e enviar</button></div>`; });
+    h+=`</div>`; });
+  if(recentes.length){ h+=`<div class="onb-rec"><b>Enviados recentes</b>`+recentes.slice(0,12).map(x=>`<div class="onb-rec-i"><span class="onb-cch onb-cch-${esc(x.canal)}">${x.canal==='whatsapp'?'WhatsApp':'E-mail'}</span> ${esc(x.empresa)} · ${esc(x.tarefa)} <span class="sub">· ${esc(x.status)}</span></div>`).join("")+`</div>`; }
+  box.innerHTML=h;
+  box.querySelector("#onbFVoltar").onclick=()=>crmVOnboarding(v);
+  box.querySelectorAll("[data-ved]").forEach(b=>b.onclick=()=>onbEnvModal(v, fila.find(x=>x.id===b.dataset.ved)));
+  box.querySelectorAll("[data-apr]").forEach(b=>b.onclick=()=>onbEnvAprovar(v, b.dataset.apr, b));
+  box.querySelectorAll("[data-xca]").forEach(b=>b.onclick=()=>onbEnvCancelar(v, b.dataset.xca));
+  box.querySelectorAll("[data-apall]").forEach(b=>b.onclick=()=>onbEnvAprovarTodos(v, grupos[b.dataset.apall]||[]));
+}
+function onbEnvModal(v,x){ if(!x) return;
+  const m=crmModal(x.canal==='whatsapp'?'WhatsApp':'E-mail', (x.empresa||'')+' · '+(x.tarefa||''),"",`
+    <div class="crm-form">
+      <label class="crm-f crm-w2"><span>Para</span><input class="inp" id="eDest" value="${escAttr(x.destino||'')}"></label>
+      ${x.canal==='email'?`<label class="crm-f crm-w2"><span>Assunto</span><input class="inp" id="eAss" value="${escAttr(x.assunto||'')}"></label>`:``}
+      <label class="crm-f crm-w2"><span>Mensagem</span><textarea class="inp" id="eTxt" rows="5">${esc(x.texto||'')}</textarea></label>
+      ${x.material?`<div class="crm-f crm-w2 sub">Material: ${esc(x.material)}</div>`:``}
+    </div>
+    <div class="modal-actions" style="display:flex;gap:10px;justify-content:space-between;margin-top:14px;flex-wrap:wrap"><button class="txt-btn" id="eSave">Salvar rascunho</button><span style="display:flex;gap:10px"><button class="txt-btn" data-close>Fechar</button>${crmPri('id="eApr">Aprovar e enviar</button>')}</span></div>`);
+  const coletar=()=>({id:x.id,destino:m.querySelector("#eDest").value.trim(),assunto:m.querySelector("#eAss")?m.querySelector("#eAss").value.trim():x.assunto,texto:m.querySelector("#eTxt").value.trim()});
+  m.querySelector("#eSave").onclick=async ev=>{ const b=ev.currentTarget; b.disabled=true;b.textContent="Salvando…";
+    try{ await crmRpc("crm_onboarding",{acao:"envio_salvar",p:coletar()}); closeModal(); crmToast("Rascunho salvo"); onbFila(v); }
+    catch(e){ crmToast(crmErro(e)); b.disabled=false;b.textContent="Salvar rascunho"; } };
+  m.querySelector("#eApr").onclick=async ev=>{ const b=ev.currentTarget; b.disabled=true;b.textContent="Enviando…";
+    try{ await crmRpc("crm_onboarding",{acao:"envio_salvar",p:coletar()}); const r=await crmRpc("crm_onboarding",{acao:"envio_aprovar",p:{id:x.id}});
+      closeModal(); crmToast(r&&r.ok===false?("Falhou: "+(r.erro||"")):"Enviado"); onbFila(v); }
+    catch(e){ crmToast(crmErro(e)); b.disabled=false;b.textContent="Aprovar e enviar"; } };
+}
+async function onbEnvAprovar(v,id,btn){ if(btn){btn.disabled=true;btn.textContent="Enviando…";}
+  try{ const r=await crmRpc("crm_onboarding",{acao:"envio_aprovar",p:{id}}); crmToast(r&&r.ok===false?("Falhou: "+(r.erro||"")):"Enviado"); onbFila(v); }
+  catch(e){ crmToast(crmErro(e)); if(btn){btn.disabled=false;btn.textContent="Aprovar e enviar";} } }
+function onbEnvCancelar(v,id){ const m=crmModal("Fila","Cancelar envio","",`<p class="sub" style="margin:2px 0 14px">Tirar este envio da fila? Ele não vai ao cliente.</p><div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end"><button class="txt-btn" data-close>Voltar</button><button class="txt-btn crm-perigo" id="cOk">Cancelar envio</button></div>`);
+  m.querySelector("#cOk").onclick=async ev=>{ ev.currentTarget.disabled=true; try{ await crmRpc("crm_onboarding",{acao:"envio_cancelar",p:{id}}); closeModal(); crmToast("Cancelado"); onbFila(v); }catch(e){ crmToast(crmErro(e)); } }; }
+function onbEnvAprovarTodos(v,items){ const ids=(items||[]).filter(x=>x.status==='aguardando').map(x=>x.id); if(!ids.length){ crmToast("Nada para aprovar aqui."); return; }
+  const m=crmModal("Fila","Aprovar todos","",`<p class="sub" style="margin:2px 0 14px">Aprovar e enviar <b>${ids.length}</b> envio(s) deste cliente agora?</p><div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end"><button class="txt-btn" data-close>Voltar</button>${crmPri('id="aaOk">Aprovar e enviar</button>')}</div>`);
+  m.querySelector("#aaOk").onclick=async ev=>{ const b=ev.currentTarget; b.disabled=true; let ok=0,fail=0;
+    for(const id of ids){ b.textContent=`Enviando ${ok+fail+1}/${ids.length}…`; try{ const r=await crmRpc("crm_onboarding",{acao:"envio_aprovar",p:{id}}); if(r&&r.ok===false) fail++; else ok++; }catch(_){ fail++; } }
+    closeModal(); crmToast(`Enviados ${ok}${fail?`, ${fail} falhou`:""}`); onbFila(v); }; }
 
 const _crmSecaoPode1=crmSecaoPode; crmSecaoPode=function(m){ return m==="crm_central"?podeCRM():_crmSecaoPode1(m); };
 let CEN={aba:"guias",dias:5,f:"usa",q:"",g:null,c:null};
