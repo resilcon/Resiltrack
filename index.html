@@ -12533,14 +12533,16 @@ function onbTarefaForm(v,area_id,t){
       <label class="crm-f crm-w2 onb-check"><input type="checkbox" id="tEnv" ${t&&t.envia?'checked':''}><span>Esta etapa envia material ao cliente</span></label>
       <div class="crm-f crm-w2"><span class="onb-lbl">Canais de envio</span><div class="onb-cks"><label class="onb-ck"><input type="checkbox" id="tCanE" ${canais.includes('email')?'checked':''}> E-mail</label><label class="onb-ck"><input type="checkbox" id="tCanW" ${canais.includes('whatsapp')?'checked':''}> WhatsApp</label></div></div>
       <label class="crm-f crm-w2"><span>Material (nome do arquivo ou slug)</span><input class="inp" id="tMat" value="${escAttr(t?t.material:"")}" placeholder="ex.: como-ler-guia"></label>
-      <label class="crm-f crm-w2"><span>Mensagem ao cliente (use {{nome}})</span><textarea class="inp" id="tMsg" rows="2">${esc(t?t.mensagem:"")}</textarea></label>
+      <label class="crm-f crm-w2"><span>Template do WhatsApp (ResilTalk)</span><input class="inp" id="tWaT" value="${escAttr(t?t.wa_template:"")}" placeholder="nome do template aprovado, ex.: resilcon_boas_vindas"></label>
+      <div class="crm-f crm-w2 sub" style="margin-top:-4px">A API oficial só manda mensagem proativa com template aprovado na Meta. Deixe em branco se a etapa só vai por e-mail.</div>
+      <label class="crm-f crm-w2"><span>Mensagem do e-mail (use {{nome}})</span><textarea class="inp" id="tMsg" rows="2">${esc(t?t.mensagem:"")}</textarea></label>
     </div>
     <div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="txt-btn" data-close>Cancelar</button>${crmPri('id="tOk">Salvar</button>')}</div>`);
   m.querySelector("#tOk").onclick=async ev=>{ const b=ev.currentTarget; const titulo=m.querySelector("#tTit").value.trim(); if(!titulo){ crmToast("Dê um título à tarefa."); return; }
     const sem=Math.max(1,Math.min(SEM,+m.querySelector("#tSem").value||1))-1, span=Math.max(1,+m.querySelector("#tSpan").value||1);
     const cn=[]; if(m.querySelector("#tCanE").checked) cn.push("email"); if(m.querySelector("#tCanW").checked) cn.push("whatsapp");
     b.disabled=true;b.textContent="Salvando…";
-    try{ await crmRpc("crm_onboarding",{acao:"salvar_tarefa",p:{id:t?t.id:"",area_id:m.querySelector("#tArea").value,titulo,descricao:m.querySelector("#tDesc").value.trim(),semana:sem,span,responsavel:m.querySelector("#tResp").value.trim(),envia:m.querySelector("#tEnv").checked,canais:cn,mensagem:m.querySelector("#tMsg").value.trim(),material:m.querySelector("#tMat").value.trim()}});
+    try{ await crmRpc("crm_onboarding",{acao:"salvar_tarefa",p:{id:t?t.id:"",area_id:m.querySelector("#tArea").value,titulo,descricao:m.querySelector("#tDesc").value.trim(),semana:sem,span,responsavel:m.querySelector("#tResp").value.trim(),envia:m.querySelector("#tEnv").checked,canais:cn,mensagem:m.querySelector("#tMsg").value.trim(),material:m.querySelector("#tMat").value.trim(),wa_template:m.querySelector("#tWaT").value.trim()}});
       closeModal(); await onbRecarregar(); onbModelo(v); crmToast("Tarefa salva"); }
     catch(e){ crmToast(crmErro(e)); b.disabled=false;b.textContent="Salvar"; } };
 }
@@ -12568,7 +12570,7 @@ async function onbFila(v){
     h+=`<div class="onb-ma"><div class="onb-ma-h"><b>${esc(emp)}</b><span class="sub">${its.length} envio(s)</span><span style="flex:1"></span><button class="txt-btn onb-mini onb-add" data-apall="${escAttr(emp)}">Aprovar todos</button></div>`;
     its.forEach(x=>{ const falhou=x.status==='falhou';
       h+=`<div class="onb-env ${falhou?'falhou':''}"><span class="onb-cch onb-cch-${esc(x.canal)}">${x.canal==='whatsapp'?'WhatsApp':'E-mail'}</span>
-        <span class="onb-env-tt"><b>${esc(x.tarefa)}</b><small>${esc(x.destino||'')} · agendado ${onbDMY(x.agendado_para)}</small>${falhou&&x.erro?`<small class="onb-env-err">falhou: ${esc(x.erro)}</small>`:""}</span>
+        <span class="onb-env-tt"><b>${esc(x.tarefa)}</b><small>${esc(x.destino||'')} · agendado ${onbDMY(x.agendado_para)}</small>${x.canal==='whatsapp'?(x.wa_template?`<small>template ${esc(x.wa_template)}</small>`:`<small class="onb-env-err">sem template aprovado, defina no editor</small>`):""}${falhou&&x.erro?`<small class="onb-env-err">falhou: ${esc(x.erro)}</small>`:""}</span>
         <span style="flex:1"></span>
         <button class="txt-btn onb-mini" data-ved="${escAttr(x.id)}">Ver</button>
         <button class="txt-btn onb-mini crm-perigo" data-xca="${escAttr(x.id)}">Cancelar</button>
