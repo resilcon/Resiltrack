@@ -1377,7 +1377,7 @@ function renderSide(){
     if(mp){ const ab=srlAberto("crm");
       h+=`<button class="srl-item ${noCRM?'on':''}" data-mode="${mp}" ${noCRM?`data-dobra="crm" aria-expanded="${ab}"`:""}>${_ICO_CRM}Hermes CRM${!noCRM&&CRM_TAR&&CRM_TAR.atrasadas?` <span class="crm-badge" title="Tarefas atrasadas">${CRM_TAR.atrasadas}</span>`:""}${noCRM?`<span class="srl-seta ${ab?'':'fech'}" aria-hidden="true"></span>`:""}</button>`;
       if(noCRM) h+=`<div class="srl-sub srl-dobra ${ab?'':'fech'}" data-dobra-box="crm"><div>`+CRM_SECOES.filter(([m])=>crmSecaoPode(m)&&m!=="crm_precos").map(([m,t])=>`<button data-mode="${m}" class="${MODE===m||(m==="crm_simulacoes"&&MODE==="crm_precos")?'on':''}">${crmSecLabel(m,t)}</button>`).join("")+`</div></div>`; } }
-  if(podeEmails()){ h+=`<div class="srl-title">Central de E-mails e WhatsApp</div>`; CE_SECOES.forEach(([m,t,i])=>{ if(m!=="ce_funil"&&!podeEmails()) return; h+=`<button class="srl-item ${MODE===m?'on':''}" data-mode="${m}">${CE_ICO[i]}${t}</button>`; }); h+=`<button class="srl-item ${MODE==='whatsapp'?'on':''}" data-mode="whatsapp">${_ICO_WA}WhatsApp</button>`; }
+  if(podeEmails()){ h+=`<div class="srl-title">Eros</div>`; CE_SECOES.forEach(([m,t,i])=>{ if(m!=="ce_funil"&&!podeEmails()) return; h+=`<button class="srl-item ${MODE===m?'on':''}" data-mode="${m}">${CE_ICO[i]}${t}</button>`; }); h+=`<button class="srl-item ${MODE==='whatsapp'?'on':''}" data-mode="whatsapp">${_ICO_WA}WhatsApp</button>`; }
   if(isAdmin()){ const no=MODE.startsWith('adm_'), ab=srlAberto("adm");
     h+=`<div class="srl-title">Administração</div><button class="srl-item ${no?'on':''}" data-mode="adm_acessos" ${no?`data-dobra="adm" aria-expanded="${ab}"`:""}>${_ICO_ADM}Admin${no?`<span class="srl-seta ${ab?'':'fech'}" aria-hidden="true"></span>`:""}</button>`;
     if(no) h+=`<div class="srl-sub srl-dobra ${ab?'':'fech'}" data-dobra-box="adm"><div>`+ADM_SECOES.map(([m,t])=>`<button data-mode="${m}" class="${MODE===m?'on':''}">${t}</button>`).join("")+`</div></div>`; }
@@ -4009,7 +4009,8 @@ const CE_ICO={
  users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-4-5.6"/></svg>',
  eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>',
  bolt:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2 4.5 13H11l-1 9 8.5-11H12l1-9z"/></svg>',
- alert:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>'
+ alert:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>',
+ mega:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 11v2a1 1 0 0 0 1 1h2l4 3.5V6.5L6 10H4a1 1 0 0 0-1 1z"/><path d="M11 7 20 4v16l-9-3.5"/></svg>'
 };
 const CE_ASSUNTOS={"bv_1_apresentacao": "Bem-vindo à Resilcon, {{nome}}", "bv_2_como_ajudamos": "{{nome}}, veja como a Resilcon pode ajudar a sua empresa", "mat_1_entrega": "Seu material chegou: {{material_nome}}", "mat_2_relacionado": "{{nome}}, conseguiu ver o material?", "seg_drogaria": "Drogarias: três pontos fiscais que pesam no caixa", "seg_distribuidora": "Distribuidoras: onde costuma estar o imposto pago a mais", "seg_saude": "Profissionais da saúde: o regime certo faz diferença", "seg_geral": "{{nome}}, a sua empresa está no regime tributário certo?", "seg_fechamento": "Quer que a gente olhe os números da sua empresa?", "rt_1_precificacao": "Reforma Tributária: o que muda na sua precificação", "rt_2_caixa": "Reforma Tributária: atenção ao fluxo de caixa", "rt_3_erp": "Reforma Tributária: seu ERP está pronto?", "ev_convite": "Convite: {{evento_nome}}", "ev_programacao": "{{evento_nome}}: veja a programação", "ev_ultimo_aviso": "Últimas vagas para o {{evento_nome}}", "ev_confirmacao": "Inscrição confirmada: {{evento_nome}}", "ev_lembrete": "É amanhã: {{evento_nome}}", "ev_pos_presente": "Obrigado por participar do {{evento_nome}}", "ev_pos_ausente": "Sentimos sua falta no {{evento_nome}}", "ev_pos_conversa": "{{nome}}, vamos continuar a conversa?", "vd_recebemos": "Recebemos seu pedido, {{nome}}", "op_pos_proposta": "{{nome}}, ficou alguma dúvida sobre a proposta?", "op_retomada": "{{nome}}, ainda faz sentido conversarmos?", "re_1_conteudo": "{{nome}}, separamos este conteúdo para você", "re_2_interesses": "Você quer continuar recebendo nossos e-mails?", "cli_1_boas_vindas": "Boas-vindas à Resilcon, {{nome}}", "cli_2_documentos": "Checklist de documentos para começarmos", "cli_3_proximos_passos": "Como vai funcionar o dia a dia com a Resilcon", "rel_orientacao": "{{titulo_comunicado}}", "ps_convite": "{{nome}}, como está sendo a experiência com a Resilcon?", "ps_lembrete": "Ainda dá tempo de responder a pesquisa", "sc_bpo_notas": "{{nome}}, e se a gente cuidasse das suas notas fiscais?", "sc_diagnostico": "Diagnóstico tributário para clientes Resilcon", "aviso_comercial": "Lead para o comercial: {{contato_nome}}", "jc_00_atencao": "{{nome}}, um alerta rápido sobre os impostos da sua empresa", "jc_03_margem": "O erro silencioso que faz empresas de SP perderem margem", "jc_06_margem_real": "{{nome}}, você sabe qual é a margem líquida real da sua empresa?", "jc_09_prova": "Como uma empresa de serviços em SP pode reduzir o imposto pela metade", "jc_12_diagnostico": "{{nome}}, posso fazer uma análise gratuita do seu enquadramento?", "jc_15_objecao": "\"Trocar de contabilidade dá muito trabalho?\"", "jc_18_urgencia": "{{nome}}, cada mês sem ajuste é imposto que não volta", "sc_00_boas_vindas": "Bem-vindo à Resilcon, {{nome}}! Veja seus próximos passos", "sc_03_alinhamento": "Como vamos organizar seus números nas próximas semanas", "sc_06_primeiras_impressoes": "{{nome}}, nosso time já está olhando os números da sua empresa", "sc_30_lealdade": "Seu primeiro mês com a Resilcon: vamos revisar juntos?", "sc_60_reforma": "Reforma Tributária: o que muda para empresas de São Paulo", "sc_90_planejamento": "{{nome}}, já pensou no planejamento tributário do próximo ano?", "sc_120_indicacao": "Conhece outro empresário que precisa destravar o caixa?"};
 const CE_ETAPAS=[["atracao","Atração"],["nutricao","Nutrição"],["conversao","Conversão"],["decisao","Decisão"],["ganha","Ganha"],["perdida","Perdida"]];
@@ -4018,7 +4019,7 @@ const CE_CAT={relacionamento:"Relacionamento",vendas:"Vendas",eventos:"Eventos",
 const CE_ST_REGUA={ativa:["good","Ativa"],pausada:["warn","Pausada"],rascunho:["neutral","Rascunho"],encerrada:["neutral","Encerrada"]};
 const CE_ST_ENVIO={fila:["neutral","Na fila"],enviado:["neutral","Enviado"],entregue:["good","Entregue"],devolvido:["crit","Devolvido"],reclamado:["crit","Spam"],rejeitado:["crit","Rejeitado"],atrasado:["warn","Atrasado"],falhou:["crit","Falhou"],suprimido:["neutral","Bloqueado"]};
 const CE_ST_CONT={ativo:["good","Ativo"],descadastrado:["neutral","Descadastrado"],devolvido:["crit","Devolvido"],reclamou:["crit","Marcou spam"],inativo:["warn","Inativo"]};
-const CE_SECOES=[["ce_geral","Visão geral","mail"],["ce_reguas","Réguas","flow"],["ce_envios","Envios","send"],["ce_contatos","Contatos","users"]];
+const CE_SECOES=[["ce_campanhas","Campanhas","mega"],["ce_geral","Visão geral","mail"],["ce_reguas","Réguas","flow"],["ce_envios","Envios","send"],["ce_contatos","Contatos","users"]];
 const CE_CACHE={};let ceCatFiltro="todas",ceReguaAberta=null,ceBuscaEnv="",ceBuscaCont="",ceTipoCont="todos",ceOpAberta=null,ceOcupado=false;
 
 function podeEmails(){ return isAdmin() || !!(ACCESS && (ACCESS.permissoes||[]).includes("emails")); }
@@ -4037,8 +4038,287 @@ async function ceCarregar(secao,forcar){
 const ceHead=(t,sub)=>`<div class="page-head ce-head"><div><h2>${t}</h2><p>${sub}</p></div><button class="txt-btn" data-ce-atualizar>Atualizar</button></div>`;
 const ceAviso=`<div class="ce-aviso">${CE_ICO.alert}<span><b>Envio em modo de teste.</b> Até a AWS liberar o acesso de produção, os e-mails só chegam a endereços verificados. Deixe as réguas em rascunho até lá.</span></div>`;
 
+const EROS_CAMPANHA=[
+{titulo:"Semana 1 · A margem muda",datas:"04 a 08/12",canais:"E-mail · WhatsApp · Vídeo",fase:"Fase 1 · O tamanho da virada",
+ email:{assunto:"Em 2027, a margem da sua empresa muda",corpo:`Olá, [nome do cliente],
+
+Faltam poucas semanas para a parte mais concreta da Reforma Tributária. A partir de janeiro de 2027, a CBS passa a ser cobrada no lugar do PIS e da Cofins.
+
+Muita gente pensa assim: se o imposto das minhas vendas quase não muda, nada muda pra mim. Não é bem assim.
+
+Mesmo que a tributação da sua venda continue parecida, a sua margem pode mudar por outro caminho: o preço de compra. Seus fornecedores também estão refazendo as contas com o novo imposto, e muitos vão mexer nos preços em 2027.
+
+Por onde a margem muda:
+- Preço de compra: fornecedores e prestadores vão revisar as tabelas para o novo ano.
+- Crédito: quem aproveita crédito do imposto passa a depender de o fornecedor ter recolhido a parte dele.
+- Preço de venda: com a nova lógica, a conta do seu preço precisa ser refeita.
+- Regime: Simples, Presumido e Real têm mudanças próprias na virada.
+
+Do lado da contabilidade, essa virada também é grande. Os sistemas precisam ser reconfigurados, as equipes precisam dominar novas apurações e cada atualização da Receita precisa ser acompanhada de perto. É um trabalho que acontece nos bastidores, mas que faz diferença para a empresa atravessar a mudança em dia.
+
+Nas próximas semanas, vamos te mandar um tema por vez: o que muda na prática e o que você precisa fazer. Fica de olho na sua caixa de entrada.
+
+Qualquer dúvida, estamos aqui.
+
+Equipe Resilcon`},
+ whats:`Olá, [nome]! Começou a contagem para 2027.
+
+A partir de janeiro, a CBS entra no lugar do PIS e da Cofins. Mesmo que o imposto da sua venda mude pouco, a sua margem pode mudar assim mesmo:
+
+- Fornecedores estão refazendo as contas e muitos vão reajustar preços
+- Quem usa crédito passa a depender de o fornecedor recolher a parte dele
+- A conta do seu preço de venda precisa ser refeita
+
+Nas próximas semanas a gente manda um tema por vez, do jeito simples. Qualquer dúvida, é só chamar por aqui.
+
+Equipe Resilcon`,
+ video:`Vertical, 30 a 40 segundos, locução do Elmer.
+
+1. Gancho: Acha que a Reforma Tributária não mexe com a sua empresa em 2027? Olha só.
+2. Desenvolvimento: mostrar na tela, um por vez, os três pontos: o fornecedor reajusta, o crédito depende do fornecedor recolher, e o preço de venda precisa ser refeito.
+3. Fechamento: Nas próximas semanas, a Resilcon explica cada mudança. Acompanha a gente. Fecha com a logo.`},
+{titulo:"Semana 2 · A nota fiscal e os códigos",datas:"11 a 15/12",canais:"E-mail · WhatsApp · Vídeo",fase:"Fase 1 · O tamanho da virada",
+ email:{assunto:"Nota fiscal em 2027: cada código conta",corpo:`Olá, [nome do cliente],
+
+Na semana passada falamos que a sua margem pode mudar em 2027. Hoje o tema é mais operacional, e mexe com o dia a dia de quem emite nota.
+
+Com a Reforma, a nota fiscal passa a carregar informações novas. A forma como cada produto e cada serviço é classificado deixa de ser detalhe e passa a definir quanto imposto incide e quanto crédito a sua empresa, e o seu cliente, conseguem aproveitar.
+
+Na prática, isso quer dizer:
+- Cada item precisa estar classificado certo, porque o código errado gera imposto a mais ou crédito perdido.
+- Os sistemas de emissão precisam estar atualizados para o novo layout.
+- Quem compra de você também olha a sua nota para aproveitar crédito. Nota certa vira argumento de venda.
+
+Erro de classificação sempre custou dinheiro. Em 2027, custa mais, porque a conta do imposto passa a depender ainda mais do que está escrito na nota.
+
+Esse é um dos pontos que a gente acompanha de perto por aqui: manter os cadastros e a emissão em dia para a sua empresa não pagar imposto à toa nem perder crédito.
+
+Na próxima semana: como o seu regime, Simples, Presumido ou Real, entra nessa conta.
+
+Equipe Resilcon`},
+ whats:`Olá, [nome]! Tema de hoje: a sua nota fiscal em 2027.
+
+Com a Reforma, cada código na nota passa a pesar mais:
+
+- Classificação errada gera imposto a mais ou crédito perdido
+- O sistema de emissão precisa estar no novo layout
+- Quem compra de você olha a sua nota pra aproveitar crédito
+
+Ou seja: nota certa deixou de ser detalhe, virou dinheiro. A gente cuida disso de perto por aqui.
+
+Equipe Resilcon`,
+ video:`Vertical, 30 a 40 segundos, locução do Elmer.
+
+1. Gancho: Em 2027, um código errado na sua nota fiscal pode virar imposto a mais.
+2. Desenvolvimento: mostrar na tela os três pontos: classificação certa, sistema atualizado e o crédito de quem compra de você.
+3. Fechamento: A Resilcon mantém a sua emissão em dia pra isso não acontecer. Fecha com a logo.`},
+{titulo:"Semana 3 · O regime mudou de conta",datas:"18 a 22/12",canais:"E-mail · WhatsApp · Vídeo",fase:"Fase 2 · O impacto nas decisões e no caixa",
+ email:{assunto:"Simples, Presumido ou Real: o regime mudou de conta",corpo:`Olá, [nome do cliente],
+
+Toda virada de ano já é hora de revisar o regime tributário. Em 2027 essa conta ganha peso, porque a Reforma muda a lógica de cada regime de um jeito diferente.
+
+Resumo sem complicar:
+- Simples Nacional: a empresa segue no Simples, mas quem compra de você pode passar a olhar com atenção quanto crédito consegue aproveitar na sua nota. Em algumas cadeias, isso vira assunto de negociação.
+- Lucro Presumido: a nova lógica de créditos e débitos muda a conta de quanto sobra, e o ponto de equilíbrio entre os regimes pode se deslocar.
+- Lucro Real: a apuração passa a conviver com as novas regras de crédito, e o controle de cada entrada e saída fica ainda mais importante.
+
+O que isso significa pra você: o regime que era o melhor em 2026 pode não ser o melhor em 2027. Vale refazer a simulação antes de a virada se consolidar, não depois.
+
+É exatamente esse tipo de simulação que a gente faz por aqui, cruzando o seu faturamento, as suas compras e o seu tipo de atividade para achar o cenário que te custa menos imposto dentro da lei.
+
+Se quiser, a gente já deixa a sua simulação de 2027 na fila. É só responder este e-mail.
+
+Na próxima: uma mudança que mexe direto com o seu caixa e com os seus fornecedores.
+
+Equipe Resilcon`},
+ whats:`Olá, [nome]! Hoje o tema é o seu regime tributário em 2027.
+
+A Reforma muda a conta de cada regime de um jeito:
+
+- Simples: quem compra de você pode olhar mais o crédito da sua nota
+- Presumido: a conta de quanto sobra muda
+- Real: o controle de entradas e saídas fica ainda mais importante
+
+O melhor regime de 2026 pode não ser o de 2027. Vale refazer a simulação antes da virada. Quer que a gente deixe a sua na fila? Responde por aqui.
+
+Equipe Resilcon`,
+ video:`Vertical, 30 a 40 segundos, locução do Elmer.
+
+1. Gancho: O regime que paga menos imposto hoje pode não ser o mesmo em 2027.
+2. Desenvolvimento: três cards rápidos na tela, Simples, Presumido e Real, com uma frase cada.
+3. Fechamento: A Resilcon refaz a sua simulação para 2027. Fala com a gente. Fecha com a logo.`},
+{titulo:"Anúncio · A tecnologia da Resilcon",datas:"06/01",canais:"E-mail · WhatsApp",fase:"Âncora de valor · a tecnologia da Resilcon",
+ email:{assunto:"Na virada de 2027, você não vai estar sozinho",corpo:`Olá, [nome do cliente],
+
+Até aqui a gente falou do que muda com a Reforma. Hoje queremos falar de como você atravessa essa virada com segurança.
+
+A Resilcon não é só o escritório que faz a sua contabilidade. Nos últimos meses, montamos uma estrutura de tecnologia para deixar o seu dia a dia mais simples e o nosso acompanhamento mais perto:
+
+- Resiltrack: a nossa plataforma que organiza o seu atendimento e as suas demandas num lugar só.
+- Íris e as centrais de comunicação: avisos, prazos e novidades da Reforma chegando até você sem ruído.
+- Portais do cliente: documentos, guias e informações na palma da mão, quando você precisar.
+
+Por que isso importa agora: 2027 vai exigir mais troca de informação, mais acompanhamento e mais agilidade. Com essa estrutura, você não depende de ligação perdida nem de e-mail que some. A informação certa chega na hora certa.
+
+Enquanto muitos escritórios ainda vão correr atrás da Reforma no susto, aqui a virada já está sendo preparada com método e tecnologia. Esse é o nosso compromisso com você.
+
+Nas próximas semanas, seguimos com os temas práticos da Reforma. Qualquer dúvida, é só chamar.
+
+Equipe Resilcon`},
+ whats:`Olá, [nome]! Um recado rápido, diferente dos outros.
+
+Além da contabilidade, a Resilcon montou uma estrutura de tecnologia para te amparar na virada de 2027:
+
+- Resiltrack, para organizar o seu atendimento num lugar só
+- Centrais de comunicação, para prazos e novidades chegarem sem ruído
+- Portais do cliente, com documentos e guias na mão
+
+2027 pede mais acompanhamento. Aqui você não vai estar sozinho nessa.
+
+Equipe Resilcon`,
+ video:""},
+{titulo:"Semana 4 · Split payment e responsabilidade",datas:"08 a 09/01",canais:"E-mail · WhatsApp · Vídeo",fase:"Fase 2 · O impacto nas decisões e no caixa",
+ email:{assunto:"Em 2027, o imposto pode ser recolhido na hora do pagamento",corpo:`Olá, [nome do cliente],
+
+O tema de hoje mexe direto com o seu caixa.
+
+A Reforma traz o split payment, um mecanismo em que o imposto pode ser separado e recolhido no momento em que o pagamento é feito, e não só lá na frente, na apuração. Na prática, parte do valor da operação já sai destinada ao Fisco na própria liquidação.
+
+O que muda pra você:
+- Caixa: o dinheiro do imposto pode deixar a sua conta mais cedo do que você está acostumado. Planejar o fluxo de caixa de 2027 com essa lógica evita aperto.
+- Fornecedores: aproveitar crédito passa a depender de o fornecedor ter recolhido a parte dele. Comprar de quem está em dia com o Fisco deixa de ser detalhe.
+- Controle: cada operação precisa estar registrada direitinho para você não perder crédito nem pagar imposto duplicado.
+
+Não é para assustar. É para chegar em 2027 com o caixa planejado e os fornecedores certos, em vez de descobrir no susto.
+
+Esse acompanhamento, de perto, operação por operação, é parte do trabalho que a gente faz por aqui.
+
+Na próxima semana: o que fazer quando um fornecedor te manda um reajuste de preço.
+
+Equipe Resilcon`},
+ whats:`Olá, [nome]! Tema de hoje: o seu caixa em 2027.
+
+A Reforma traz o split payment: o imposto pode ser separado e recolhido já na hora do pagamento, não só lá na apuração.
+
+O que isso muda:
+
+- O dinheiro do imposto pode sair da sua conta mais cedo
+- Aproveitar crédito depende do fornecedor estar em dia
+- Cada operação precisa estar registrada certinho
+
+Planejar o caixa de 2027 com essa lógica evita aperto. A gente acompanha isso de perto por aqui.
+
+Equipe Resilcon`,
+ video:`Vertical, 30 a 40 segundos, locução do Elmer.
+
+1. Gancho: Em 2027, parte do imposto pode sair da sua conta na hora do pagamento.
+2. Desenvolvimento: três pontos na tela: caixa mais cedo, crédito depende do fornecedor, controle por operação.
+3. Fechamento: A Resilcon te ajuda a planejar o caixa da virada. Fala com a gente. Fecha com a logo.`},
+{titulo:"Semana 5 · O repasse do fornecedor",datas:"12 a 13/01",canais:"E-mail · WhatsApp · Vídeo",fase:"Fase 2 · O impacto nas decisões e no caixa",
+ email:{assunto:"Fornecedor reajustou? Antes de aceitar, faça essa conta",corpo:`Olá, [nome do cliente],
+
+Já em janeiro, muitos fornecedores vão mandar tabela nova, com o motivo por causa da Reforma. Alguns reajustes são legítimos. Outros, nem tanto.
+
+Antes de aceitar qualquer aumento, vale fazer uma conta simples:
+- O novo preço veio junto de mais crédito para você? Em alguns casos, o imposto embutido mudou, e isso pode compensar parte do reajuste.
+- O fornecedor está em dia com o Fisco? Isso define quanto crédito você consegue aproveitar daquela compra.
+- O aumento está na média do setor ou acima? Comparar antes de assinar evita pagar caro por inércia.
+
+A Reforma vai ser usada como justificativa para muita coisa em 2027. Nem todo repasse é verdadeiro. Com a conta certa na mão, você negocia de igual para igual, em vez de aceitar no automático.
+
+Se um fornecedor te mandar um reajuste e você ficar na dúvida, manda para a gente. A gente ajuda a ver se a conta fecha.
+
+Na próxima semana, a virada chega. Vamos fechar essa jornada juntos.
+
+Equipe Resilcon`},
+ whats:`Olá, [nome]! Em janeiro muito fornecedor vai reajustar preço por causa da Reforma. Antes de aceitar, faz essa conta:
+
+- O novo preço veio com mais crédito para você?
+- O fornecedor está em dia com o Fisco?
+- O aumento está na média do setor ou acima?
+
+Nem todo repasse é verdadeiro. Ficou na dúvida com algum reajuste? Manda aqui que a gente te ajuda a ver se a conta fecha.
+
+Equipe Resilcon`,
+ video:`Vertical, 30 a 40 segundos, locução do Elmer.
+
+1. Gancho: Em 2027, muito fornecedor vai aumentar preço e culpar a Reforma. Nem todo aumento é verdadeiro.
+2. Desenvolvimento: três perguntas na tela: veio com mais crédito, o fornecedor está em dia, o aumento está na média.
+3. Fechamento: Na dúvida, fala com a Resilcon antes de aceitar. Fecha com a logo.`},
+{titulo:"Semana 6 · 2027 começou",datas:"14 a 15/01",canais:"E-mail · WhatsApp · Vídeo",fase:"Fase 3 · Do seu lado na virada",
+ email:{assunto:"2027 começou: o que muda na sua empresa e na nossa rotina",corpo:`Olá, [nome do cliente],
+
+A virada chegou. Depois de semanas falando sobre a Reforma, hoje é dia de juntar as pontas.
+
+O que já está valendo em 2027:
+- A CBS no lugar do PIS e da Cofins, com apuração nova.
+- A nota fiscal com informações novas, onde cada código pesa.
+- O crédito dependendo de o fornecedor estar em dia.
+- O caixa convivendo com o recolhimento na hora do pagamento.
+
+Nada disso acontece sozinho. Do lado de dentro, a nossa rotina também virou:
+- Reconfiguramos sistemas para as novas regras.
+- A equipe passou a dominar apurações que antes nem existiam.
+- Acompanhamos cada atualização da Receita para você não ser pego de surpresa.
+
+O resultado você sente sem ver: a sua empresa atravessa a virada em dia, com a informação certa chegando na hora certa, enquanto muita gente ainda está correndo atrás.
+
+Esse é o trabalho que a Resilcon faz por você todo dia. Nos próximos dias, vamos conversar sobre como isso se organiza para 2027.
+
+Obrigado por confiar na gente nessa virada.
+
+Equipe Resilcon`},
+ whats:`Olá, [nome]! 2027 começou, e a Reforma já está valendo.
+
+CBS no lugar do PIS e da Cofins, nota com código que pesa, crédito que depende do fornecedor e caixa convivendo com o recolhimento na hora do pagamento.
+
+Do nosso lado, reconfiguramos sistemas, treinamos a equipe e acompanhamos cada atualização da Receita para você atravessar a virada em dia.
+
+Obrigado por confiar na Resilcon. Seguimos juntos em 2027.
+
+Equipe Resilcon`,
+ video:`Vertical, 30 a 40 segundos, locução do Elmer.
+
+1. Gancho: 2027 começou. A Reforma saiu do papel e já está na sua empresa.
+2. Desenvolvimento: recap rápido dos quatro pontos que já valem e, logo depois, do lado da Resilcon o trabalho dobrou nos bastidores.
+3. Fechamento: Você atravessa a virada em dia porque tem a Resilcon do seu lado. Fecha com a logo.`},
+{titulo:"Semana 7 · E-mail de reajuste",datas:"19 a 21/01 · vigência 01/02",canais:"E-mail · WhatsApp",fase:"O pedido · com o terreno preparado",
+ email:{assunto:"Reajuste dos seus honorários para 2027",corpo:`Olá, [nome do cliente],
+
+Nas últimas semanas, conversamos bastante sobre a virada de 2027. Você acompanhou como a Reforma muda a margem, a nota fiscal, o regime, o caixa e a relação com fornecedores. Nada disso é teoria: já está valendo.
+
+Tudo o que mostramos tem um ponto em comum: dá mais trabalho e exige um acompanhamento mais próximo do que antes. Sistemas reconfigurados, apurações novas, cada atualização da Receita conferida de perto, e uma estrutura de tecnologia para que a informação certa chegue até você na hora certa.
+
+Para manter esse nível de serviço em 2027, vamos aplicar um reajuste nos honorários.
+
+- Valor atual: [valor atual]
+- Novo valor: [novo valor]
+- Vigência: a partir de [data]
+
+O reajuste acompanha o aumento de trabalho e de responsabilidade que a Reforma trouxe, e sustenta a estrutura que mantém a sua empresa em dia na virada. Nosso compromisso continua o mesmo: estar do seu lado, com proximidade e tecnologia, para você focar no seu negócio enquanto a gente cuida da parte complexa.
+
+Se tiver qualquer dúvida sobre o reajuste ou quiser conversar, é só responder este e-mail ou falar com a gente pelos nossos canais. Vamos ter prazer em explicar cada ponto.
+
+Obrigado por confiar na Resilcon. Seguimos juntos em 2027.
+
+Atenciosamente,
+Resilcon`},
+ whats:`Olá, [nome]! Tudo bem?
+
+Acabamos de te enviar por e-mail um comunicado importante sobre o reajuste dos seus honorários para 2027, acompanhando tudo o que conversamos sobre a Reforma nas últimas semanas.
+
+Dá uma olhada na sua caixa de entrada. Se tiver qualquer dúvida, pode falar comigo por aqui que a gente explica com calma.
+
+Equipe Resilcon`,
+ video:""}
+];
+function erosFallbackCopy(txt){try{const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.focus();ta.select();document.execCommand("copy");document.body.removeChild(ta);}catch(e){}}
+function erosCopiar(key,btn){const p=String(key).split(":"),it=EROS_CAMPANHA[+p[0]];if(!it)return;const tipo=p[1];let txt="";if(tipo==="email")txt="Assunto: "+it.email.assunto+"\n\n"+it.email.corpo;else if(tipo==="whats")txt=it.whats;else if(tipo==="video")txt=it.video;const done=()=>{const o=btn.textContent;btn.textContent="Copiado";ceAviso2(tipo==="email"?"E-mail copiado":tipo==="whats"?"WhatsApp copiado":"Roteiro copiado");setTimeout(()=>{if(btn.isConnected)btn.textContent=o;},1800);};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done).catch(()=>{erosFallbackCopy(txt);done();});}else{erosFallbackCopy(txt);done();}}
+function erosBloco(i,tipo,label,sub,corpo){return `<div style="border:1px solid var(--border);border-radius:12px;padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b>${esc(label)}</b>${sub?` <span class="sub">· ${esc(sub)}</span>`:""}</div><button class="view-btn" data-eros-copy="${i}:${tipo}">Copiar</button></div><details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Ver texto</summary><pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0;color:var(--text)">${esc(corpo)}</pre></details></div>`;}
+function ceCampanhas(){let h=`<div class="ce-aviso">${CE_ICO.bolt}<span><b>Campanha de reajuste 2027.</b> Seis semanas preparando o cliente sobre a Reforma e, na sétima, o e-mail de reajuste. Copie o texto de cada etapa e envie pelo canal indicado. Os campos entre colchetes são trocados por cliente antes do envio.</span></div>`;EROS_CAMPANHA.forEach((it,i)=>{h+=`<div class="card ce-pad" style="margin-bottom:14px"><div class="ce-ch"><h3>${esc(it.titulo)}</h3><span class="sub">${esc(it.datas)} · ${esc(it.canais)}</span></div>${it.fase?`<p class="sub" style="margin:2px 0 10px">${esc(it.fase)}</p>`:""}<div style="display:grid;gap:12px">`;h+=erosBloco(i,"email","E-mail","Assunto: "+it.email.assunto,it.email.corpo);h+=erosBloco(i,"whats","WhatsApp","",it.whats);if(it.video)h+=erosBloco(i,"video","Roteiro de vídeo","",it.video);h+=`</div></div>`;});return h;}
 function ceView(v){
  const secao=MODE.slice(3);
+ if(secao==="campanhas"){ v.innerHTML=ceHead("Eros · Campanhas","Materiais prontos para copiar e enviar por e-mail, WhatsApp e vídeo")+ceCampanhas(); return; }
  const titulo={geral:["Central de E-mails","Envios, réguas e base de contatos dos últimos 30 dias"],reguas:["Réguas de automação","Sequências de e-mails que rodam sozinhas a partir de um gatilho"],envios:["Envios","Tudo o que saiu pela Central, com status de entrega"],funil:["Funil comercial","Oportunidades criadas pelas réguas e pelo comercial"],contatos:["Contatos","Base de e-mail da Resilcon"]}[secao]||["Central de E-mails",""];
  v.innerHTML=ceHead(titulo[0],titulo[1])+(["geral","reguas"].includes(secao)?ceAviso:"")+`<div id="ce-box"><div class="card"><div class="empty">Carregando…</div></div></div>`;
  const pinta=(d)=>{const b=document.getElementById("ce-box");if(!b||MODE!=="ce_"+secao) return;b.innerHTML=({geral:ceGeral,reguas:ceReguas,envios:ceEnvios,funil:ceFunil,contatos:ceContatos})[secao](d)};
@@ -4150,6 +4430,7 @@ document.addEventListener("click",async ev=>{
  const sec=MODE.slice(3);
  if(t.dataset.mode&&t.dataset.mode.startsWith("ce_")&&!t.closest("#siderail")){setMode(t.dataset.mode);return}
  if(t.hasAttribute("data-ce-atualizar")){ceView(document.getElementById("view"));return}
+ if(t.dataset.erosCopy){erosCopiar(t.dataset.erosCopy,t);return}
  if(t.dataset.ceCat){ceCatFiltro=t.dataset.ceCat;ceRepinta("reguas");return}
  if(t.dataset.cePassos){ceReguaAberta=ceReguaAberta===t.dataset.cePassos?null:t.dataset.cePassos;ceRepinta("reguas");return}
  if(t.dataset.ceTipo){ceTipoCont=t.dataset.ceTipo;ceRepinta("contatos");return}
