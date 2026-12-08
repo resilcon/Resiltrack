@@ -6561,7 +6561,16 @@ async function ctGerar(opts){
    if(k==="CLIENTE_CEP") i.onblur=()=>{ const d=i.value.replace(/\D/g,""); if(d.length===8&&d!==st.ultCep){ st.ultCep=d; ctConsulta({acao:"cep",cep:d},"cep","Buscando o endereço pelo CEP…",true); } }; }); };
  st.auto={}; st.arqs=[];
  const msg=t=>{ m.querySelector("#gAutoMsg").textContent=t||""; };
- const aplicar=(campos,fonte,fonteFixa,soVazios)=>{ let n=0; Object.entries(campos||{}).forEach(([k,v])=>{ if(k.startsWith("_")||!v) return; if(soVazios&&st.cli[k]&&k!=="CLIENTE_CEP") return; if(st.cli[k]!==v){ st.cli[k]=v; n++; } st.auto[k]=(fonte&&fonte[k])||fonteFixa; }); pintaCli(); prevLento(); return n; };
+ const CT_ALIAS={cpf:"CLIENTE_CPF",rg:"CLIENTE_RG",estado_civil:"CLIENTE_ESTADO_CIVIL",estadocivil:"CLIENTE_ESTADO_CIVIL",complemento:"CLIENTE_COMPLEMENTO",nome:"CLIENTE_NOME",email:"CLIENTE_E-MAIL","e-mail":"CLIENTE_E-MAIL",telefone:"CLIENTE_TELEFONE",cnpj:"CLIENTE_EMPRESA_DOCUMENTO",razao_social:"CLIENTE_EMPRESA_NOME",logradouro:"CLIENTE_LOGRADOURO",numero:"CLIENTE_NUMERO",bairro:"CLIENTE_BAIRRO",cidade:"CLIENTE_CIDADE",uf:"CLIENTE_UF",cep:"CLIENTE_CEP"};
+ const ctNormCampos=c=>{ const o={}; Object.entries(c||{}).forEach(([k,v])=>{ if(v==null||v==="") return; const kk=k.startsWith("_")?k:(CT_ALIAS[String(k).toLowerCase()]||String(k).toUpperCase().replace(/\s+/g,"_")); o[kk]=typeof v==="string"?v.trim():String(v); }); return o; };
+ const ctLerLocal=t=>{ const o={}; const x=String(t||""); let r;
+  if(r=x.match(/\b(\d{3})\.?(\d{3})\.?(\d{3})[-\s]?(\d{2})\b(?!\d)/)){ if(!/cnpj/i.test(x.slice(Math.max(0,r.index-6),r.index))) o.CLIENTE_CPF=`${r[1]}.${r[2]}.${r[3]}-${r[4]}`; }
+  if(r=x.match(/\bRG\b\s*[:\-nº°.]*\s*([0-9][0-9.\-]*\s?[0-9xX]?)/i)) o.CLIENTE_RG=r[1].trim().replace(/[.,;]+$/,"");
+  if(r=x.match(/\b(solteir[oa]|casad[oa]|divorciad[oa]|vi[uú]v[oa]|separad[oa]|uni[aã]o est[aá]vel)\b/i)) o.CLIENTE_ESTADO_CIVIL=r[1].toLowerCase();
+  if(r=x.match(/\b(?:complemento|compl\.?)\s*[:\-]\s*([^,;\n]+)/i)) o.CLIENTE_COMPLEMENTO=r[1].trim();
+  else if(r=x.match(/\b(sala|conjunto|conj\.?|apto?\.?|apartamento|andar|bloco|loja|galp[aã]o)\s*(n[º°o]?\s*)?[\w\-\/]+/i)) o.CLIENTE_COMPLEMENTO=r[0].trim();
+  return o; };
+ const aplicar=(campos,fonte,fonteFixa,soVazios)=>{ campos=ctNormCampos(campos); let n=0; Object.entries(campos||{}).forEach(([k,v])=>{ if(k.startsWith("_")||!v) return; if(soVazios&&st.cli[k]&&k!=="CLIENTE_CEP") return; if(st.cli[k]!==v){ st.cli[k]=v; n++; } st.auto[k]=(fonte&&fonte[k])||fonteFixa; }); pintaCli(); prevLento(); return n; };
  const ctConsulta=async(body,fonte,txt,soVazios)=>{ msg(txt); try{ const {data,error}=await sb.functions.invoke("extrair-documento",{body}); if(error) throw error; if(data&&data.erro) throw new Error(data.erro);
    const n=aplicar(data.campos,null,fonte,soVazios); msg(n?`${n} campo(s) preenchido(s) automaticamente.`:"Nada novo para preencher."); }catch(e){ msg(""); crmToast(await ctErroFn(e)); } };
  const pintaArqs=()=>{ m.querySelector("#gArqs").innerHTML=st.arqs.map((a,i)=>`<span class="ct-arq">${esc(a.nome)}<button type="button" data-rmarq="${i}" aria-label="Remover">×</button></span>`).join("");
@@ -6578,10 +6587,12 @@ async function ctGerar(opts){
   b.disabled=true; b.textContent="Lendo…"; msg("Lendo os dados. Leva alguns segundos.");
   try{ const {data,error}=await sb.functions.invoke("extrair-documento",{body:{arquivos:st.arqs.map(a=>({tipo:a.tipo,base64:a.base64})),texto}}); if(error) throw error; if(data&&data.erro) throw new Error(data.erro);
    const fonte={...(data.fonte||{})}; if(!st.arqs.length) Object.keys(fonte).forEach(k=>{ if(fonte[k]==="documento") fonte[k]="texto"; });
-   const n=aplicar(data.campos,fonte,"documento",false);
-   msg(`${n} campo(s) preenchido(s)${(data.documentos||[]).length?" a partir de: "+data.documentos.join(", "):""}. Confira os campos em verde.`);
+   let n=aplicar(data.campos,fonte,"documento",false);
+   if(texto){ const loc=ctLerLocal(texto), ja=ctNormCampos(data.campos), extra={}; Object.keys(loc).forEach(k=>{ if(!ja[k]) extra[k]=loc[k]; }); if(Object.keys(extra).length) n+=aplicar(extra,null,"texto",false); }
+   const falta=["CLIENTE_ESTADO_CIVIL","CLIENTE_CPF","CLIENTE_RG","CLIENTE_COMPLEMENTO"].filter(k=>!st.cli[k]).map(k=>k.replace("CLIENTE_","").replace("_"," ").toLowerCase());
+   msg(`${n} campo(s) preenchido(s)${(data.documentos||[]).length?" a partir de: "+data.documentos.join(", "):""}. Confira os campos em verde.${falta.length?" Não achei: "+falta.join(", ")+". Digite nos campos abaixo.":""}`);
    (data.avisos||[]).filter(Boolean).forEach(a=>crmToast(a));
-  }catch(e){ msg(""); crmToast(await ctErroFn(e)); } b.disabled=false; b.textContent="Ler e preencher"; };
+  }catch(e){ msg(""); const loc=ctLerLocal(texto); if(Object.keys(loc).length){ const n=aplicar(loc,null,"texto",false); msg(`${n} campo(s) lidos do texto. A leitura de documentos falhou, preencha o restante à mão.`); } else crmToast(await ctErroFn(e)); } b.disabled=false; b.textContent="Ler e preencher"; };
  const ctx=()=>{ const p=st.proposta||{}; return {cesta:p.cesta||[],extras:p.extras||[],inclusos:[...new Set((p.cesta||[]).flatMap(x=>x.inclusos||[]))]}; };
  const pintaProp=()=>{ const p=st.proposta; m.querySelector("#gProp").innerHTML=p&&p.cesta&&p.cesta.length?`<b>Proposta usada:</b> ${p.cesta.map(c=>esc(c.plano)+" "+precoMoeda(c.valor)+"/mês").join(" + ")}${(p.extras||[]).length?` · ${p.extras.length} extra(s)`:""}. Os serviços do plano entram sozinhos no contrato.`
   :`Este negócio ainda não tem proposta salva. Monte no Simulador de planos e clique em "Salvar no negócio" para o contrato puxar o plano e os valores.`; };
@@ -6591,7 +6602,7 @@ async function ctGerar(opts){
   try{ const fi=await crmRpc("crm_dados",{p_secao:"ficha",p_param:{negocio:id}}); const o=(fi.negocios||[]).find(x=>x.id===id)||{}; const c=fi.contato||{}; st.oNeg=o; st.contato=c;
    if(!opts.proposta||opts.negocio&&opts.negocio.id!==id) st.proposta=(o.campos&&o.campos.proposta)||null;
    const cc=c.campos||{}; st.cli={...st.cli,CLIENTE_NOME:c.nome||"",["CLIENTE_E-MAIL"]:c.email||"",CLIENTE_TELEFONE:c.telefone||"",CLIENTE_EMPRESA_NOME:c.empresa_nome||c.empresa||"",CLIENTE_EMPRESA_DOCUMENTO:c.cnpj?(typeof fmtCnpj==="function"?fmtCnpj(c.cnpj):c.cnpj):(st.cli.CLIENTE_EMPRESA_DOCUMENTO||""),
-    CLIENTE_CIDADE:c.cidade||"",CLIENTE_UF:c.uf||"",CLIENTE_CPF:cc.cpf||st.cli.CLIENTE_CPF||"",CLIENTE_LOGRADOURO:cc.logradouro||st.cli.CLIENTE_LOGRADOURO||"",CLIENTE_NUMERO:cc.numero||st.cli.CLIENTE_NUMERO||"",CLIENTE_BAIRRO:cc.bairro||st.cli.CLIENTE_BAIRRO||"",CLIENTE_CEP:cc.cep||st.cli.CLIENTE_CEP||""};
+    CLIENTE_CIDADE:c.cidade||"",CLIENTE_UF:c.uf||"",CLIENTE_CPF:cc.cpf||cc.CLIENTE_CPF||st.cli.CLIENTE_CPF||"",CLIENTE_RG:cc.rg||cc.CLIENTE_RG||st.cli.CLIENTE_RG||"",CLIENTE_ESTADO_CIVIL:cc.estado_civil||cc.estadoCivil||cc.CLIENTE_ESTADO_CIVIL||st.cli.CLIENTE_ESTADO_CIVIL||"",CLIENTE_COMPLEMENTO:cc.complemento||cc.CLIENTE_COMPLEMENTO||st.cli.CLIENTE_COMPLEMENTO||"",CLIENTE_LOGRADOURO:cc.logradouro||st.cli.CLIENTE_LOGRADOURO||"",CLIENTE_NUMERO:cc.numero||st.cli.CLIENTE_NUMERO||"",CLIENTE_BAIRRO:cc.bairro||st.cli.CLIENTE_BAIRRO||"",CLIENTE_CEP:cc.cep||st.cli.CLIENTE_CEP||""};
   }catch(e){ crmToast(crmErro(e)); }
   pintaProp(); pintaCli(); prevLento(); };
  m.querySelector("#gNeg").onchange=e=>carregarNeg(e.target.value);
