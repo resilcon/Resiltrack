@@ -6845,16 +6845,33 @@ h2{font-family:${f.tit};font-size:1.38em;line-height:1.25;margin:0 0 .75em;color
 .ct-livre{line-height:1.6}.ct-livre h1,.ct-livre h2,.ct-livre h3{color:var(--tit)}.ct-livre table{border-collapse:collapse;width:100%}.ct-livre td,.ct-livre th{border:1px solid rgba(127,127,127,.3);padding:6px}
 .ct-aviso{font-size:.78em;background:#fff6d6;color:#6b5200;border-radius:8px;padding:6px 10px;margin:-.3em 0 .8em}
 mark{background:#fff2a8;color:#7a5b00;padding:0 2px;border-radius:3px}
-@media print{.ct-fundo{background:#fff;padding:0}.doc{box-shadow:none;max-width:none}section.ct-b{box-shadow:none;break-inside:avoid-page;border-radius:0;margin:0}.ct-clausulas,.ct-livre,section.ct-texto-livre{break-inside:auto}.ct-clausula{break-inside:avoid}mark{background:none;color:inherit}.ct-aviso{display:none}}
+.ct-h{display:block;font-weight:700;margin:1.15em 0 .35em;color:var(--tit);break-after:avoid;text-align:left}.ct-rot{font-weight:700}
+.pgsp{display:none}table.pg{width:100%;border-collapse:collapse;border:0}table.pg td{padding:0;border:0}
+@media print{.ct-fundo{background:#fff;padding:0}.doc{box-shadow:none;max-width:none}
+section.ct-b{box-shadow:none;border-radius:12px;margin:0 0 10px;break-inside:auto}
+section.ct-capa-contrato,section.ct-cabecalho-contrato,section.ct-partes,section.ct-resumo-contratual,section.ct-pagamento-contrato,section.ct-rodape-contrato,section.ct-assinaturas,section.ct-hero-image,section.ct-split-image-text,section.ct-secao-foto,section.ct-video,section.ct-servicos-inclusos,section.ct-extras-selecionados-contrato,section.ct-extras-nao-selecionados-contrato,section.ct-tabela{break-inside:avoid}
+h1,h2,h3,.ct-h{break-after:avoid}.ct-item,.ct-card,.ct-lista li,.ct-img,.ct-tab tr{break-inside:avoid}
+.ct-livre p,.ct-clausula p,.ct-item p{orphans:3;widows:3}.ct-clausula p,.ct-livre p{margin:0 0 .5em}
+.ct-img{max-height:340px}
+.pgsp{display:block;height:14mm}table.pg>tbody>tr>td{padding:0 14mm}
+mark{background:none;color:inherit}.ct-aviso{display:none}}
 @media(max-width:640px){.ct-lista{columns:1}.ct-split,.ct-g2,.ct-ass-g,.ct-ass-lista{grid-template-columns:1fr}section.ct-b{padding-left:18px!important;padding-right:18px!important}}`; }
 function ctBlocosDe(modelo){ if(modelo.tipo==="texto") return [{id:"txt",type:"texto-livre",visible:true,followsPreset:true,variant:"default",style:{padding:34},content:{html:modelo.html||""}}]; return modelo.blocos||[]; }
+// v3.86: deixa em destaque os títulos do texto jurídico (CLÁUSULA, ANEXO, Item) e os rótulos (Atividade, Prazo...) para o contrato sair com hierarquia
+function ctDestacaTitulos(html){ const ini="(>|<br\\s*/?>)(\\s*)";
+ return String(html)
+  .replace(new RegExp(ini+"((?:\\d+\\.\\s*)?CL[ÁA]USULA\\s+\\d+[^<]{0,120}?)(?:<br\\s*/?>|(?=</|$))","g"),(m,a,sp,t)=>`${a}${sp}<span class="ct-h">${t}</span>`)
+  .replace(new RegExp(ini+"(ANEXO\\s+[IVX]+\\b[^<]{0,80}?)(?:<br\\s*/?>|(?=</|$))","g"),(m,a,sp,t)=>`${a}${sp}<span class="ct-h" style="font-size:1.08em;margin-top:1.6em">${t}</span>`)
+  .replace(new RegExp(ini+"(\\d+\\.\\s+[A-ZÀ-Ý][A-ZÀ-Ý ,\\/&\\-]{5,}:?)(?:<br\\s*/?>|(?=</|$))","g"),(m,a,sp,t)=>`${a}${sp}<span class="ct-h">${t}</span>`)
+  .replace(new RegExp(ini+"(Item\\s+\\d+\\.\\d+)(?:<br\\s*/?>|(?=</|$))","g"),(m,a,sp,t)=>`${a}${sp}<span class="ct-h" style="margin:.9em 0 .2em">${t}</span>`)
+  .replace(new RegExp(ini+"(Atividade|Respons[áa]vel|Prazo|Condi[çc][õo]es|Data Limite):","g"),(m,a,sp,t)=>`${a}${sp}<span class="ct-rot">${t}:</span>`); }
 function ctDocumento(modelo,v,ctx,marcar){ ctx=ctx||{}; const tema=ctTema(modelo), logo=ctLogo(modelo); const f=ctFontes(tema.fontPairId);
  const blocos=ctBlocosDe(modelo).slice(); if(!ctx.canvas&&modelo.tipo!=="texto"&&!blocos.some(b=>b.type==="assinaturas"&&b.visible!==false)){ const ir=blocos.findIndex(b=>b.type==="rodape-contrato"&&b.visible!==false); const ass={id:"ass_auto",type:"assinaturas",visible:true,variant:"default",style:{padding:34},content:{}}; if(ir<0) blocos.push(ass); else blocos.splice(ir,0,ass); }
- const corpo=ctAdaptaEmpresa(blocos.map(b=>ctRenderBloco(b,v,{...ctx,tema,logo},marcar)).join(""),v);
+ const corpo=ctDestacaTitulos(ctAdaptaEmpresa(blocos.map(b=>ctRenderBloco(b,v,{...ctx,tema,logo},marcar)).join(""),v));
  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${ctEsc(ctTroca(modelo.nome,v))}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${f.g}&display=swap"><style>html,body{margin:0;background:${tema.bgSecondary}}${ctCss(tema,logo)}
 .bar{position:sticky;top:0;background:${tema.primary};color:#fff;padding:10px;text-align:center;font:14px Arial,sans-serif;z-index:5}.bar button{margin-left:10px;padding:8px 16px;border:0;border-radius:999px;font-weight:700;cursor:pointer}@media print{.bar{display:none}html,body{background:#fff}}
-@page{margin:25mm 22mm 30mm 22mm}</style></head><body>${ctx.barra?`<div class="bar">Para salvar em PDF, use Imprimir e escolha "Salvar como PDF". <button onclick="print()">Imprimir ou salvar PDF</button></div>`:""}<div class="ct-fundo"><div class="doc">${corpo}</div></div></body></html>`; }
+@page{size:A4;margin:0}</style></head><body>${ctx.barra?`<div class="bar">Para salvar em PDF, use Imprimir e escolha "Salvar como PDF". <button onclick="print()">Imprimir ou salvar PDF</button></div>`:""}<table class="pg"><thead><tr><td><div class="pgsp"></div></td></tr></thead><tbody><tr><td><div class="ct-fundo"><div class="doc">${corpo}</div></div></td></tr></tbody><tfoot><tr><td><div class="pgsp"></div></td></tr></tfoot></table></body></html>`; }
 
 // adapta os textos fixos do modelo à empresa contratada escolhida (v3.37): onde o modelo cita a Resilcon à mão,
 // troca pelo nome, site e e-mail da empresa. Só mexe no texto entre as tags (nunca em links de imagem).
