@@ -12838,10 +12838,10 @@ async function onbIniciar(){
       <label class="crm-f"><span>WhatsApp do contato</span><input class="inp" id="onbCw" placeholder="5511..."></label>
     </div>
     <div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="txt-btn" data-close>Cancelar</button>${crmPri('id="onbOk">Iniciar</button>')}</div>`);
-  const EMPMAP={};
+  const EMPMAP={}, EMPFULL={};
   (async()=>{ let lista=[]; try{ const r=await crmRpc("crm_dados",{p_secao:"empresas"}); lista=Array.isArray(r)?r:(r&&Array.isArray(r.empresas)?r.empresas:[]); }catch(e){ crmToast(crmErro(e)); }
     const dl=m.querySelector("#onbEmpL"), inp=m.querySelector("#onbEmp"); if(!dl||!inp) return;
-    dl.innerHTML=lista.map(c=>{ const id=c.id||c.empresa_id; const nm=c.nome||c.razao||c.apelido||"Cliente"; const cj=c.cnpj?` · ${c.cnpj}`:""; const rot=nm+cj; EMPMAP[rot.toLowerCase()]=id; EMPMAP[nm.toLowerCase()]=id; return `<option value="${escAttr(rot)}"></option>`; }).join("");
+    dl.innerHTML=lista.map(c=>{ const id=c.id||c.empresa_id; const nm=c.nome||c.razao||c.apelido||"Cliente"; const cj=c.cnpj?` · ${c.cnpj}`:""; const rot=nm+cj; EMPFULL[id]=c; EMPMAP[rot.toLowerCase()]=id; EMPMAP[nm.toLowerCase()]=id; return `<option value="${escAttr(rot)}"></option>`; }).join("");
     inp.placeholder=lista.length?"Busque a empresa pelo nome":"Nenhuma empresa encontrada"; })();
   const sel=()=>{ const val=m.querySelector("#onbEmp").value.trim(); return EMPMAP[val.toLowerCase()]||val; };
   const ONBINFO={}; const tocou={};
@@ -12852,7 +12852,16 @@ async function onbIniciar(){
       const lig=cs.filter(c=>c.empresa_id===id||(cnpjSel&&dig(c.cnpj)===cnpjSel));
       lig.sort((a,b)=>((b.email?2:0)+(b.telefone?1:0)+(b.tipo==="cliente"?1:0))-((a.email?2:0)+(a.telefone?1:0)+(a.tipo==="cliente"?1:0))); ach=lig[0]||null; }catch(e){}
     if(!ach){ try{ const ng=await crmRpc("crm_dados",{p_secao:"negocios",p_param:{funil:"vendas"}}); const o=(ng||[]).find(x=>x.empresa_id===id&&x.contato_id); if(o){ const cs=(await crmContatosLista())||[]; ach=cs.find(c=>c.id===o.contato_id)||null; } }catch(e){} }
-    if(!ach){ crmToast("Não achei contato cadastrado para esse cliente. Preencha à mão."); return; }
+    ONBINFO.achou=!!ach;
+    if(!ach){ const e0=EMPFULL[id]||{}; let gc=[]; try{ gc=(e0.gclick_empresa_id?await crmRpc("crm_contatos_gclick",{p_gid:String(e0.gclick_empresa_id)}):[])||[]; }catch(_){}
+      const gem=gc.filter(x=>x.tipo==="email"), gte=gc.filter(x=>x.tipo==="telefone"); if(gem.length){ const k=gem[0]; const tl=gte.find(t=>t.nome&&t.nome===k.nome)||gte.find(t=>/^(55)?\d{2}9\d{8}$/.test(String(t.valor).replace(/\D/g,"")))||gte[0]; const dd=tl?String(tl.valor).replace(/\D/g,""):"";
+        const put3=(q,v)=>{ const el=m.querySelector(q); if(el&&!tocou[q]&&v) el.value=v; }; put3("#onbCn",k.nome||""); put3("#onbCe",k.valor||""); put3("#onbCw",dd?(dd.startsWith("55")?dd:"55"+dd):"");
+        crmToast("Contato preenchido pelo cadastro do G-Click"); return; } }
+    if(!ach){ const e=EMPFULL[id]||{}; let resp=""; try{ const mv=await crmRpc("crm_movimentacoes",{p:{todas:true}}); const x=(mv||[]).find(m=>String(m.gclick_empresa_id)===String(e.gclick_empresa_id)&&m.responsavel_principal); resp=x?x.responsavel_principal:""; }catch(_){}
+      const tels=[e.telefone,...(((e.campos||{}).telefones)||[])].filter(Boolean).map(t=>String(t).replace(/\D/g,"")); const cel=tels.find(t=>/^\d{2}9\d{8}$/.test(t))||tels[0]||"";
+      const put2=(q,v)=>{ const el=m.querySelector(q); if(el&&!tocou[q]&&v) el.value=v; };
+      put2("#onbCn",resp); put2("#onbCw",cel?(cel.startsWith("55")?cel:"55"+cel):"");
+      crmToast(resp||cel?"Esse cliente ainda não tem contato no CRM. Puxei o que o G-Click tem; complete o e-mail e o contato será gravado no cadastro.":"Esse cliente ainda não tem contato no CRM. Preencha o contato: ele será gravado no cadastro."); return; }
     const put=(q,v)=>{ const e=m.querySelector(q); if(e&&!tocou[q]&&v) e.value=v; };
     put("#onbCn",ach.nome||""); put("#onbCe",ach.email||""); put("#onbCw",String(ach.telefone||"").replace(/\D/g,"").replace(/^(?!55)(\d{10,11})$/,"55$1"));
     crmToast("Contato preenchido pelo cadastro do cliente"); };
@@ -12860,7 +12869,9 @@ async function onbIniciar(){
   m.querySelector("#onbOk").onclick=async ev=>{ const b=ev.currentTarget; const empresa_id=sel(); if(!empresa_id){ crmToast("Escolha o cliente."); return; }
     b.disabled=true; b.textContent="Iniciando…";
     try{ await crmRpc("crm_onboarding",{acao:"iniciar",p:{empresa_id,inicio:m.querySelector("#onbIni").value,contato_nome:m.querySelector("#onbCn").value.trim(),contato_email:m.querySelector("#onbCe").value.trim(),contato_whatsapp:m.querySelector("#onbCw").value.trim()}});
-      closeModal(); crmToast("Onboarding iniciado"); crmVOnboarding(document.getElementById("view"));
+      let gravou=""; try{ const e=EMPFULL[empresa_id], em=m.querySelector("#onbCe").value.trim();
+        if(e&&!ONBINFO.achou&&/^\S+@\S+\.\S+$/.test(em)){ await crmRpc("crm_salvar_contato",{p:{nome:m.querySelector("#onbCn").value.trim()||e.nome,email:em,telefone:m.querySelector("#onbCw").value.trim(),empresa:e.nome,cnpj:dig(e.cnpj||""),empresa_id:empresa_id,tipo:"cliente",origem:"manual",responsavel:((CRMB&&CRMB.eu)||{}).email||""}}); delete CRMD.contatos; gravou=" Contato gravado no cadastro do cliente."; } }catch(e2){ gravou=String(e2.message||"").startsWith("email_existente")?" Esse e-mail já pertence a outro contato do CRM, então não gravei de novo.":""; }
+      closeModal(); crmToast("Onboarding iniciado."+gravou); crmVOnboarding(document.getElementById("view"));
     }catch(e){ crmToast(crmErro(e)); b.disabled=false; b.textContent="Iniciar"; } };
 }
 
