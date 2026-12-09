@@ -227,13 +227,14 @@ async function motor(p) {
   if (data && data.ok === false) throw new Error(data.mensagem || data.erro || "Falha no motor de notas");
   return data;
 }
+async function carregarResumoSo() { try { S.nf.resumo = await motor({ acao: "resumo" }); } catch (e) { } }
 function telaNotas() { return `<div id="nfArea"><div class="vazio">Carregando notas…</div></div>`; }
 async function carregarNotas() {
   const nf = S.nf;
   try {
     const [r, l, cf] = await Promise.all([
       motor({ acao: "resumo" }),
-      nf.vista === "empresas" ? motor({ acao: "empresas" }) : motor({ acao: "pedidos", status: nf.filtro, mes: nf.mes }),
+      nf.vista === "empresas" ? motor({ acao: "empresas" }) : nf.vista === "emitir" ? Promise.resolve({ itens: [] }) : motor({ acao: "pedidos", status: nf.filtro, mes: nf.mes }),
       motor({ acao: "certificados" }).catch(() => ({ itens: [] })),
     ]);
     nf.resumo = r; nf.lista = l.itens || []; nf.certs = cf.itens || []; nf.erro = null;
@@ -256,6 +257,8 @@ function desenharNotas() {
           <td>${esc(p.tomador)}<div class="mini">${doc(p.documento)}</div></td><td class="r">${brl(p.valor, true)}</td><td>${nfChip(p.status)}${p.mensagem ? `<div class="mini" style="max-width:220px">${esc(p.mensagem)}</div>` : ""}</td>
           <td>${p.numero_nfse ? esc(p.numero_nfse) : "–"}</td><td><span class="mini">${p.origem === "whatsapp" ? "WhatsApp" : p.origem === "painel" ? "Painel" : "API"}</span></td></tr>`).join("")}
       </tbody></table></div>` : '<div class="vazio">Nenhuma nota com esse filtro.</div>'}`;
+  } else if (nf.vista === "emitir") {
+    lista = '<div id="nfEmitir"></div>';
   } else {
     lista = nf.lista.length ? `<div class="rolar" style="max-height:calc(100vh - 340px);min-height:260px"><table class="tabela"><thead><tr><th>Empresa</th><th>Regime</th><th>Provedor</th><th>Ambiente</th><th class="r">Limite por nota</th><th class="r">Notas no mês</th><th>Procuração</th><th>Situação</th></tr></thead><tbody>
       ${nf.lista.map((x) => { const venc = x.procuracao_valida_ate && x.procuracao_valida_ate < new Date().toISOString().slice(0, 10);
@@ -277,13 +280,14 @@ function desenharNotas() {
       ${kp("Empresas habilitadas", e.ativas || 0, `${e.total || 0} cadastradas`, "")}
     </div>
     <div class="card"><div class="cab" style="flex-wrap:wrap;gap:10px">
-      <div class="seg">${[["notas", "Notas"], ["empresas", "Empresas habilitadas"]].map(([k, n]) => `<button class="${nf.vista === k ? "on" : ""}" data-nfv="${k}">${n}</button>`).join("")}</div>
+      <div class="seg">${[["notas", "Notas"], ["emitir", "Emitir nota"], ["empresas", "Empresas habilitadas"]].map(([k, n]) => `<button class="${nf.vista === k ? "on" : ""}" data-nfv="${k}">${n}</button>`).join("")}</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="ic-btn" id="nfPausa" title="${r.emissao_ativa === false ? "Ligar emissão" : "Pausar emissão"}" style="width:auto;padding:0 12px;font-size:12.5px">${r.emissao_ativa === false ? "Ligar emissão" : "Pausar emissão"}</button>
         <button class="ic-btn" id="nfHab" style="width:auto;padding:0 12px;font-size:12.5px">Habilitar empresa</button>
-        <button class="btn-dest" id="nfNova">Nova nota</button>
+        ${nf.vista === "emitir" ? "" : '<button class="btn-dest" id="nfNova">Nova nota</button>'}
       </div></div>${lista}</div>`;
   ligarNotas();
+  if (nf.vista === "emitir") { const alvo = $("#nfEmitir"); if (alvo) formNota(alvo); }
 }
 function ligarNotas() {
   const nf = S.nf;
@@ -292,7 +296,7 @@ function ligarNotas() {
   const mi = $("#nfMes"); if (mi) mi.onchange = () => { nf.mes = mi.value; carregarNotas(); };
   document.querySelectorAll("[data-nfp]").forEach((r) => r.onclick = () => abrirNota(r.dataset.nfp));
   document.querySelectorAll("[data-nfe]").forEach((r) => r.onclick = () => abrirEmpresaNF(r.dataset.nfe));
-  const np = $("#nfNova"); if (np) np.onclick = novaNota;
+  const np = $("#nfNova"); if (np) np.onclick = () => { nf.vista = "emitir"; nf.lista = []; carregarNotas(); };
   const nh = $("#nfHab"); if (nh) nh.onclick = () => abrirEmpresaNF(null);
   const pz = $("#nfPausa"); if (pz) pz.onclick = async () => {
     const ligar = nf.resumo && nf.resumo.emissao_ativa === false;
@@ -496,12 +500,15 @@ function abrirServico(cnpj, s) {
   };
 }
 
-async function novaNota() {
-  const m = montarModal(`<div><div class="mini">Notas fiscais</div><h2 id="mdT" style="margin:2px 0 0;font-size:22px;font-weight:600">Nova nota fiscal de serviço</h2></div>`, '<div class="vazio">Carregando empresas…</div>', "");
+async function formNota(alvo) {
+  // Formulário de emissão na aba "Emitir nota": prévia, confirmação e envio ao tomador por e-mail e/ou WhatsApp.
+  alvo.innerHTML = '<div class="vazio">Carregando empresas…</div>';
+  const m = { fundo: alvo, corpo: alvo };
+  const recomecar = () => formNota(alvo);
   let emps = [];
   try { emps = ((await motor({ acao: "empresas" })).itens || []).filter((x) => x.ativo); } catch (e) { m.corpo.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; return; }
   if (!emps.length) { m.corpo.innerHTML = '<div class="vazio">Nenhuma empresa habilitada. Habilite uma empresa antes.</div>'; return; }
-  m.corpo.innerHTML = `<div class="duas" style="margin-top:10px"><div class="card"><div class="cab"><h3>Prestador e serviço</h3></div>
+  m.corpo.innerHTML = `<div class="duas"><div class="card"><div class="cab"><h3>Prestador e serviço</h3></div>
       ${seleNF("nEmp", "Empresa", emps.map((x) => [x.cnpj, x.razao_social + (x.ambiente === "producao" ? "" : " (homologação)")]), emps[0].cnpj)}
       <div id="nSvBox"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("nValor", "Valor (R$)", "", "text", 'inputmode="decimal" placeholder="1.500,00"')}${campoNF("nComp", "Competência", new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()), "date")}</div>
@@ -509,8 +516,12 @@ async function novaNota() {
     <div class="card"><div class="cab"><h3>Tomador</h3></div>
       <input type="search" id="nTomB" placeholder="Buscar tomador já usado (nome ou documento)" style="width:100%;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit;margin-bottom:6px">
       <div id="nTomRes" class="mini" style="margin-bottom:10px"></div>
-      ${campoNF("nDoc", "CPF ou CNPJ", "")}${campoNF("nNome", "Nome ou razão social", "")}${campoNF("nEmail", "E-mail (recebe a nota)", "", "email")}
-      <button class="btn-dest" id="nPrep" style="margin-top:6px">Ver prévia</button><div id="nPrev"></div></div></div>`;
+      ${campoNF("nDoc", "CPF ou CNPJ", "")}${campoNF("nNome", "Nome ou razão social", "")}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("nEmail", "E-mail (recebe a nota)", "", "email")}${campoNF("nTel", "WhatsApp (DDD + número)", "", "tel", 'placeholder="11999998888"')}</div>
+      <div class="mini" style="margin:2px 0 4px">Depois de autorizada, enviar a nota por:</div>
+      <label class="mini" style="display:inline-flex;gap:6px;align-items:center;margin-right:16px"><input type="checkbox" id="nEnvMail" checked> E-mail</label>
+      <label class="mini" style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="nEnvTel" checked> WhatsApp</label>
+      <div><button class="btn-dest" id="nPrep" style="margin-top:12px">Ver prévia</button></div><div id="nPrev"></div></div></div>`;
   const cnpjSel = () => valNF(m, "nEmp");
   const carregarSv = async () => {
     const box = m.fundo.querySelector("#nSvBox"); box.innerHTML = '<div class="mini">Carregando serviços…</div>';
@@ -547,7 +558,23 @@ async function novaNota() {
       prev.querySelector("#nConf").onclick = async () => {
         if (r.ambiente === "producao" && !confirm(`Emitir a nota de ${p.valor} para ${p.tomador.nome}? Ela terá validade fiscal.`)) return;
         prev.querySelector("#nConf").disabled = true; prev.querySelector("#nConf").textContent = "Emitindo…";
-        try { const f = await motor({ acao: "confirmar", cnpj, pedido_id: p.pedido_id }); m.fechar(); S.nf.vista = "notas"; S.nf.filtro = ""; carregarNotas(); abrirNota(f.pedido.pedido_id); }
+        try {
+          const f = await motor({ acao: "confirmar", cnpj, pedido_id: p.pedido_id });
+          const st = f.pedido.status, id = f.pedido.pedido_id;
+          let envio = "";
+          const email = valNF(m, "nEnvMail") ? valNF(m, "nEmail") : "", telefone = valNF(m, "nEnvTel") ? valNF(m, "nTel") : "";
+          if (st === "autorizada" && (email || telefone)) {
+            prev.querySelector("#nConf").textContent = "Enviando ao tomador…";
+            try { envio = (await motor({ acao: "enviar_nota", pedido_id: id, email, telefone, guardar: true })).mensagem || ""; } catch (e) { envio = e.message; }
+          } else if (st !== "autorizada" && (email || telefone)) envio = "A nota ainda não foi autorizada. Quando sair, abra a nota e use \"Enviar ao tomador\".";
+          const ok = st === "autorizada";
+          prev.innerHTML = `<div class="card" style="margin-top:12px;background:${ok ? "#E4F1F0" : "#FFF4E5"}"><div class="cab"><h3>${ok ? "Nota autorizada" + (f.pedido.numero_nfse ? " · NFS-e " + esc(f.pedido.numero_nfse) : "") : "Situação: " + esc(st)}</h3></div>
+            ${f.pedido.mensagem ? `<div class="mini">${esc(f.pedido.mensagem)}</div>` : ""}${envio ? `<div class="mini" style="white-space:pre-wrap;margin-top:4px">${esc(envio)}</div>` : ""}
+            <div style="display:flex;gap:8px;margin-top:12px"><button class="btn-dest" id="nVer">Ver a nota</button><button class="ic-btn" id="nOutra" style="width:auto;padding:0 12px">Emitir outra</button></div></div>`;
+          prev.querySelector("#nVer").onclick = () => abrirNota(id);
+          prev.querySelector("#nOutra").onclick = recomecar;
+          carregarResumoSo();
+        }
         catch (e) { alert(e.message); prev.querySelector("#nConf").disabled = false; prev.querySelector("#nConf").textContent = "Emitir nota"; }
       };
       prev.querySelector("#nDesc2").onclick = async () => { try { await motor({ acao: "descartar", cnpj, pedido_id: p.pedido_id }); } catch (e) { } prev.innerHTML = ""; bt.disabled = false; };
