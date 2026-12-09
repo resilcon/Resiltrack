@@ -4984,7 +4984,7 @@ async function crmFichaNegocio(id,preset){
    </div>
    <div class="crm-pe">${o.id&&isAdmin()?`<button class="txt-btn crm-perigo" id="nDel">Excluir negócio</button>`:""}<span style="flex:1"></span>${o.id&&cont?`<button class="txt-btn" id="nVerCont">Abrir contato</button>`:""}${crmPri('id="nSalvar">Salvar</button>')}</div>
   </div>
-  <div class="crm-colline">${o.id?`<div class="crm-acoes-ficha"><button class="txt-btn crm-ia-btn" id="nIA">${CRM_ICO.ia}Copiloto IA</button><button class="txt-btn" id="nProp">Montar proposta</button><button class="txt-btn" id="nContr">Gerar contrato</button>${crmAcoesContatoHTML(cont)}</div><div id="iaBox"></div>`+(o.etapa==="ganha"?crmContratosPainel(ks,{oportunidade_id:o.id,contato_id:o.contato_id}):"")+crmTarefasPainel(tars,{oportunidade_id:o.id,contato_id:o.contato_id,empresa_id:o.empresa_id})+`<h4 class="crm-h4">Linha do tempo</h4>`+crmLinhaHTML(ficha.linha,{contato_id:o.contato_id,oportunidade_id:o.id,empresa_id:o.empresa_id}):`<div class="panel sub">A linha do tempo aparece depois de salvar o negócio.</div>`}</div></div>`);
+  <div class="crm-colline">${o.id?`<div class="crm-acoes-ficha"><button class="txt-btn crm-ia-btn" id="nIA">${CRM_ICO.ia}Copiloto IA</button><button class="txt-btn" id="nProp">Montar proposta</button><button class="txt-btn" id="nContr">Gerar contrato</button>${crmAcoesContatoHTML(cont)}</div><div id="iaBox"></div>`+crmContratosPainel(ks,{oportunidade_id:o.id,contato_id:o.contato_id})+crmTarefasPainel(tars,{oportunidade_id:o.id,contato_id:o.contato_id,empresa_id:o.empresa_id})+`<h4 class="crm-h4">Linha do tempo</h4>`+crmLinhaHTML(ficha.linha,{contato_id:o.contato_id,oportunidade_id:o.id,empresa_id:o.empresa_id}):`<div class="panel sub">A linha do tempo aparece depois de salvar o negócio.</div>`}</div></div>`);
  const pintaItens=()=>{ m.querySelector("#nItens").innerHTML=itens.map(linhaItem).join("")||`<tr><td colspan="6" class="sub">Nenhum serviço adicionado.</td></tr>`;
   const t=totais(); m.querySelector("#nTot").innerHTML=itens.length?`<span>Mensal <b class="num">${brl(t.m)}</b></span><span>Único <b class="num">${brl(t.u)}</b></span><span>Primeiro ano <b class="num">${brl(t.m*12+t.u)}</b></span>`:"";
   m.querySelector("#nValMan").hidden=!!itens.length;
@@ -6625,7 +6625,9 @@ async function ctGerar(opts){
    const {error}=await sb.storage.from("crm-arquivos").upload(path,new Blob([d.html],{type:"text/html"}),{contentType:"text/html"}); if(error) throw error;
    await crmRpc("crm_salvar_contrato",{p:{oportunidade_id:st.negocio,contato_id:st.oNeg&&st.oNeg.contato_id,cliente_nome:st.cli.CLIENTE_EMPRESA_NOME||st.cli.CLIENTE_NOME||null,cnpj:st.cli.CLIENTE_EMPRESA_DOCUMENTO||null,
     titulo:d.mod.nome,servicos:d.v.NOME_PLANO?`${d.v.NOME_PLANO}: ${d.v.SERVICOS_INCLUSOS}`:null,valor_mensal:precoNum(d.v.VALOR_PROPOSTA)||null,status:"rascunho",inicio:st.inicio,fim:st.fim,arquivo_path:path,arquivo_nome:nomeArq,obs:"Gerado no Resiltrack com o modelo "+d.mod.nome}});
-   closeModal(); crmToast("Contrato salvo em Contratos como rascunho. Quando voltar assinado, anexe o PDF e marque como assinado.");
+   let aviso=""; try{ await ctPosSalvar(st,d,nomeArq); }catch(e2){ aviso=" Os dados do cliente não foram todos gravados: "+crmErro(e2); }
+   closeModal(); crmToast("Contrato salvo no negócio e nos Documentos do cliente como rascunho. Quando voltar assinado, anexe o PDF e marque como assinado."+aviso);
+   if(MODE==="crm_funil") crmVFunil(document.getElementById("view"));
   }catch(e){ b.disabled=false; b.textContent="Salvar no Hermes CRM"; crmToast(crmErro(e)); } };
  pintaCli(); pintaProp(); if(st.negocio) carregarNeg(st.negocio); else prevLento();
 }
@@ -10417,7 +10419,7 @@ function crmCardSaude(c,cor){ const h=c.saude||{}, sens=h.sens||[], mv=c.mov||{}
  const stats=h.n180?`<div class="cs-st"><span title="Nota média dos atendimentos (180 dias)"><b>${crmNota(h.nota)||"-"}</b> nota</span><span title="Atendimentos analisados (180 dias)"><b>${h.n180}</b> atend.</span><span title="Satisfeitos"><b style="color:#0ca678">${h.sat||0}</b> satisf.</span>${h.insat?`<span title="Insatisfeitos"><b style="color:#c92a2a">${h.insat}</b> insatisf.</span>`:""}</div>`:"";
  return `<div class="kcard crm-card ccard cs-card ${sens.length?"cs-sens":""}" data-cli3="${escAttr(c.chave)}" style="--c:${cor}">
   <div class="cs-top"><div class="ccard-tit cs-tit">${esc(c.apelido||c.nome||"Cliente")}</div>${sc!=null?`<span class="cs-sc" style="--s:${scCor}" title="Saúde do cliente de 0 a 100">${sc}</span>`:""}</div>
-  <div class="cs-bds">${sens.length?`<span class="ccard-bd cs-bd-s" title="${escAttr(sens.map(s=>s.problema||s.instrucoes||"").filter(x=>x&&x!==".").join(" | ")||"Cliente sensível na intranet")}">SENSÍVEL</span>`:""}${h.risco?`<span class="ccard-bd" style="background:${h.risco==="provavel"?"#c92a2a":"#e8a317"}">RISCO ${h.risco==="provavel"?"PROVÁVEL":"POSSÍVEL"}</span>`:""}${c.novo?`<span class="ccard-bd">NOVO</span>`:""}${mv.tipo==="saida"?`<span class="ccard-bd" style="background:#495057">SAÍDA</span>`:""}</div>
+  <div class="cs-bds">${c.emContratacao?`<span class="ccard-bd" style="background:#e8a317" title="Contrato salvo como rascunho no Hermes CRM. Ainda não foi assinado.">EM CONTRATAÇÃO</span>`:""}${sens.length?`<span class="ccard-bd cs-bd-s" title="${escAttr(sens.map(s=>s.problema||s.instrucoes||"").filter(x=>x&&x!==".").join(" | ")||"Cliente sensível na intranet")}">SENSÍVEL</span>`:""}${h.risco?`<span class="ccard-bd" style="background:${h.risco==="provavel"?"#c92a2a":"#e8a317"}">RISCO ${h.risco==="provavel"?"PROVÁVEL":"POSSÍVEL"}</span>`:""}${c.novo?`<span class="ccard-bd">NOVO</span>`:""}${mv.tipo==="saida"?`<span class="ccard-bd" style="background:#495057">SAÍDA</span>`:""}</div>
   ${c.cnpj?`<div class="cs-sub num">${esc(fmtCnpj(c.cnpj))}</div>`:""}
   ${stats}
   <div class="cs-mot">${esc(crmMotivoSaude(c))}</div>
@@ -13508,6 +13510,58 @@ crmFichaCliente=async function(gid){ await _crmFichaClienteSemSim(gid); const em
  simLigar(modal.querySelector(".sim-painel")); };
 
 
+
+
+// ================= v3.91 · CLIENTE DO CONTRATO APARECE EM TODO O CRM =================
+// Depois de salvar o contrato: grava os dados digitados no contato e na empresa, guarda uma cópia em Documentos e limpa os caches.
+async function ctPosSalvar(st,d,nomeArq){
+ const cl=st.cli||{}, c=st.contato||{}, cc=c.campos||{};
+ const campos={...cc}; const mapa={cpf:"CLIENTE_CPF",rg:"CLIENTE_RG",estado_civil:"CLIENTE_ESTADO_CIVIL",complemento:"CLIENTE_COMPLEMENTO",logradouro:"CLIENTE_LOGRADOURO",numero:"CLIENTE_NUMERO",bairro:"CLIENTE_BAIRRO",cep:"CLIENTE_CEP"};
+ Object.keys(mapa).forEach(k=>{ const v=String(cl[mapa[k]]||"").trim(); if(v) campos[k]=v; });
+ let falha=null;
+ if(c.id){ try{ await crmRpc("crm_salvar_contato",{p:{id:c.id,nome:c.nome||cl.CLIENTE_NOME||"",cargo:c.cargo||"",email:c.email||cl["CLIENTE_E-MAIL"]||"",telefone:c.telefone||cl.CLIENTE_TELEFONE||"",empresa:c.empresa||cl.CLIENTE_EMPRESA_NOME||"",
+   cnpj:dig(c.cnpj||cl.CLIENTE_EMPRESA_DOCUMENTO||""),cidade:c.cidade||cl.CLIENTE_CIDADE||"",uf:c.uf||cl.CLIENTE_UF||"",segmento:c.segmento||"",tipo:c.tipo,origem:c.origem,responsavel:c.responsavel_comercial||"",campos}}); }catch(e){ falha=e; } }
+ try{ const doc=d&&d.html?new Blob([d.html],{type:"text/html"}):null; const cnpj=dig(cl.CLIENTE_EMPRESA_DOCUMENTO||c.cnpj||"");
+  if(doc){ const a={cnpj,oportunidade_id:st.negocio,cliente_nome:cl.CLIENTE_EMPRESA_NOME||cl.CLIENTE_NOME||""}; const chaves=docChaves(a);
+   if(chaves.length){ const path=`${chaves[0].replace(/[^\w.-]+/g,"_")}/${crypto.randomUUID()}_${docNomeSeguro(nomeArq)}`;
+    const up=await sb.storage.from("crm-documentos").upload(path,doc,{contentType:"text/html",upsert:false}); if(up.error) throw up.error;
+    try{ await crmRpc("crm_docs_salvar",{p:{acao:"criar",chave:chaves[0],cnpj:a.cnpj,gclick_empresa_id:"",oportunidade_id:a.oportunidade_id,cliente_nome:a.cliente_nome,categoria:"contrato",titulo:"Contrato (rascunho) "+(st.inicio||""),validade:"",descricao:"Gerado no Resiltrack",arquivo_path:path,arquivo_nome:nomeArq,arquivo_tipo:"text/html",tamanho:doc.size}}); }
+    catch(e){ sb.storage.from("crm-documentos").remove([path]).catch(()=>{}); throw e; } } }
+ }catch(e){ falha=falha||e; }
+ delete CRMD.contatos; delete CRMD.empresas; delete CRMD.contr; delete CRMD.cliExtra; try{ CLI_CACHE[st.negocio]=undefined; delete CLI_CACHE[st.negocio]; }catch(_){}
+ if(falha) throw falha;
+}
+
+// Card do negócio: documentos, proposta montada, propostas e simulações da 4C do mesmo cliente
+const _crmFichaNegocioSemPainel=crmFichaNegocio;
+crmFichaNegocio=async function(id,preset){ await _crmFichaNegocioSemPainel(id,preset); if(!id||!modal) return;
+ try{ const fi=await crmRpc("crm_dados",{p_secao:"ficha",p_param:{negocio:id}}); const o=(fi.negocios||[]).find(x=>x.id===id); if(!o||!modal||modal.querySelector(".neg-extra")) return;
+  const col=modal.querySelector(".crm-colline"); if(!col) return; const c=fi.contato||{}, emp=fi.empresa||{}; const cnpj=emp.cnpj||c.cnpj||"", nome=emp.nome||c.empresa_nome||c.empresa||o.titulo||"";
+  const pr=(o.campos&&(o.campos.proposta||o.campos.proposta_avulsa))||null; const itens=pr&&(pr.itens||pr.items)||[];
+  const html=`<div class="neg-extra">`+docPainelHTML()
+   +`<div class="panel prop-painel neg-prop" style="margin-top:12px"><h4>Proposta do negócio</h4>${pr?`<p class="sub" style="margin:0 0 6px">Proposta montada no Resiltrack${pr.gerada_em?" em "+crmData(pr.gerada_em):""}${itens.length?`, ${itens.length} serviço${itens.length>1?"s":""}`:""}.</p><button class="view-btn ghost" id="nvProp">Abrir no simulador</button>`:`<p class="sub" style="margin:0">Nenhuma proposta montada ainda. Use Montar proposta.</p>`}</div>
+   <div class="panel prop-painel neg-4c" style="margin-top:12px"><h4>Propostas e simulações da 4C</h4><div class="prop-box"><p class="sub" style="margin:0">Carregando…</p></div></div></div>`;
+  const ref=col.querySelector(".crm-ctpainel"); if(ref) ref.insertAdjacentHTML("afterend",html); else col.insertAdjacentHTML("afterbegin",html);
+  docCarregar(modal.querySelector(".neg-extra .doc-painel .doc-box"),{oportunidade_id:id,cnpj,cliente_nome:nome},()=>{});
+  const bp=modal.querySelector("#nvProp"); if(bp) bp.onclick=()=>precoAbrirNegocio({...o,contato_nome:c&&(c.nome||c.email)});
+  await Promise.all([propCarregar().catch(()=>{}),simCarregar().catch(()=>{})]);
+  const box=modal.querySelector(".neg-4c .prop-box"); if(!box) return; const ps=PROPS?propDoCnpj(cnpj):[], ss=SIMS?simDoCliente(cnpj,nome):[];
+  box.innerHTML=(ps.length?ps.map(propLinhaHTML).join(""):"")+(ss.length?ss.map(simLinhaHTML).join(""):"")||`<p class="sub" style="margin:0">Nada da 4C ligado a este cliente.</p>`;
+  propLigar(box,()=>{}); simLigar(box);
+ }catch(e){ /* painéis extras são opcionais */ } };
+
+// Aba Clientes: negócios com contrato em rascunho ou enviado entram como "Em contratação" (antes só entrava com contrato assinado)
+const _crmQuadroClientesSemContratacao=crmQuadroClientes;
+crmQuadroClientes=function(box,cli,v){
+ try{ const X=CRMD.cliExtra&&!CRMD.cliExtra.carregando?CRMD.cliExtra:null;
+  if(X){ if(!X.novosBase) X.novosBase=X.novos||[]; const jaTem=new Set(X.novosBase.map(n=>n.oportunidade_id)); const doGclick=new Set((cli||[]).map(c=>dig(c.cnpj)).filter(Boolean));
+   const porNeg={}; (CRMD.contr||[]).forEach(k=>{ if(!k.oportunidade_id||!["rascunho","enviado"].includes(k.status)||jaTem.has(k.oportunidade_id)) return; (porNeg[k.oportunidade_id]=porNeg[k.oportunidade_id]||[]).push(k); });
+   const extras=Object.keys(porNeg).map(oid=>{ const ks=porNeg[oid], k=ks[0], neg=((CRMD.neg&&CRMD.neg.negocios)||CRMD.neg||[]); const o=(Array.isArray(neg)?neg:[]).find(x=>x.id===oid)||{};
+    if(dig(k.cnpj)&&doGclick.has(dig(k.cnpj))) return null;
+    return {chave:"neg:"+oid,oportunidade_id:oid,titulo:o.titulo||k.cliente_nome,nome:k.cliente_nome||o.titulo||"Cliente",cnpj:k.cnpj||"",contato_nome:o.contato_nome||"",campos:o.campos||{},valor_mensal:k.valor_mensal,contrato_valor:k.valor_mensal,responsavel_email:o.responsavel_email,emContratacao:true}; }).filter(Boolean);
+   X.novos=[...X.novosBase,...extras]; }
+ }catch(e){}
+ return _crmQuadroClientesSemContratacao(box,cli,v); };
 
 // ================= MIDA$ BANK · PAINEL OMIE, GRUPOS E AUDITORIA (v3.80) =================
 // Painel novo em midas.html (raiz do repositório, ao lado deste index): contas a receber e contratos do Omie (Sater e Resilcon),
