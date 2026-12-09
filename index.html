@@ -1008,10 +1008,10 @@ let ATDDEP=[];     // override por atendente: [{atendente_id,departamento}]
 let ATDMAP={};     // atendente_id -> departamento (override)
 let ADMFIL="";     // busca de atendentes no painel admin
 const DEPARTAMENTOS=["Departamento Pessoal","Departamento Fiscal","Departamento Contábil","Departamento Financeiro","Departamento Comercial","Departamento de Sucesso do Cliente","Departamento Tributário","Departamento Societário","Departamento Regulatório","Departamento Jurídico"];
-const MODULOS=[["financeiro","Mida$ Bank (ver)"],["financeiro_editar","Mida$ Bank (decidir cobrança)"],["comercial","Comercial (Hermes CRM)"],["comercial_gestor","Comercial: gestor (vê toda a equipe)"],["emails","Central de E-mails"],["iris","Íris TV (gestão das TVs)"]];
+const MODULOS=[["financeiro","Mida$ Bank (ver)"],["financeiro_editar","Mida$ Bank (decidir cobrança)"],["comercial","Comercial (Hermes CRM)"],["comercial_gestor","Comercial: gestor (vê toda a equipe)"],["emails","Central de E-mails"],["iris","Íris TV (gestão das TVs)"],["notas","Notas fiscais (emissão de NFS-e)"]];
 let TAB="dashboard";
 let MODE="atendimentos"; // atendimentos | gestor
-try{ const _m=localStorage.getItem("resiltrack_mode"); if(_m==="gestor"||_m==="atendimentos"||_m==="escritorio"||_m==="argos"||_m==="whatsapp"||_m==="financeiro"||_m==="crm"||(_m&&(_m.startsWith("ce_")||_m.startsWith("crm_")))) MODE=_m; }catch(e){}
+try{ const _m=localStorage.getItem("resiltrack_mode"); if(_m==="gestor"||_m==="atendimentos"||_m==="escritorio"||_m==="argos"||_m==="notas"||_m==="whatsapp"||_m==="financeiro"||_m==="crm"||(_m&&(_m.startsWith("ce_")||_m.startsWith("crm_")))) MODE=_m; }catch(e){}
 let REVDEP=""; // departamento selecionado na revisão diária (admin)
 let REVMES=null; // mês (YYYY-MM) selecionado no wallboard da revisão diária
 let DSUB="colab"; // colab | health | setores | servico
@@ -1312,6 +1312,8 @@ function render(){ renderSide(); const v=document.getElementById("view"); const 
   if(MODE==="escritorio"){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
   if(MODE==="argos" && podeArgos()){ tabsEl.classList.add("hidden"); argosView(v); return; }
   if(MODE==="argos"){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
+  if(MODE==="notas" && podeNotas()){ tabsEl.classList.add("hidden"); notasView(v); return; }
+  if(MODE==="notas"){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
   if(MODE==="whatsapp" && podeEmails()){ tabsEl.classList.add("hidden"); waView(v); return; }
   if(MODE==="whatsapp"){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
   if(MODE==="iris" && podeModulo("iris")){ tabsEl.classList.add("hidden"); irisView(v); return; }
@@ -1372,6 +1374,7 @@ function renderSide(){
     h+=`<button class="srl-item ${no?'on':''}" data-mode="kr_painel" ${no?`data-dobra="kr" aria-expanded="${ab}"`:""}>${_ICO_KR}Kronos ID${no?`<span class="srl-seta ${ab?'':'fech'}" aria-hidden="true"></span>`:""}</button>`;
     if(no) h+=`<div class="srl-sub srl-dobra ${ab?'':'fech'}" data-dobra-box="kr"><div>`+KR_SECOES.map(([m,t])=>`<button data-mode="${m}" class="${MODE===m?'on':''}">${t}</button>`).join("")+`</div></div>`; }
   if(podeModulo("financeiro")) h+=`<button class="srl-item ${MODE==='financeiro'?'on':''}" data-mode="financeiro">${_ICO_FIN}Mida$ Bank</button>`;
+  if(podeNotas()) h+=`<button class="srl-item ${MODE==='notas'?'on':''}" data-mode="notas">${_ICO_NF}Notas fiscais</button>`;
   if(podeModulo("iris")) h+=`<button class="srl-item ${MODE==='iris'?'on':''}" data-mode="iris">${_ICO_IRIS}Íris TV</button>`;
   { const mp=crmMenuPrincipal(), noCRM=MODE==='crm'||MODE.startsWith('crm_'); crmResumoTarefas();
     if(mp){ const ab=srlAberto("crm");
@@ -11339,9 +11342,10 @@ const ADM_MODS=[
  ["escritorio","Escritório Virtual","Ver o escritório em pixel: presença, salas, recepção, comunicados e troféus"],
  ["escritorio_editar","Escritório Virtual: editar","Editar projetos, ferramentas, colaboradores e lançamentos do escritório"],
  ["argos","Argos","Ver tempo por cliente e produtividade da equipe"],
- ["argos_editar","Argos: editar","Classificar programas e sites e ajustar regras do Argos"]];
-const ADM_CURTO={painel_gestor:"Usar",rh:"Ver",rh_editar:"Gerenciar",kronos:"Usar",comercial:"Usar",comercial_gestor:"Gestor",financeiro:"Ver",financeiro_editar:"Decidir",emails:"E-mails",iris:"Íris TV",escritorio:"Ver",escritorio_editar:"Editar",argos:"Ver",argos_editar:"Editar"};
-const ADM_MOD_GRUPOS=[["Gestão",["painel_gestor"]],["Themis RH",["rh","rh_editar"]],["Kronos ID",["kronos"]],["Hermes CRM",["comercial","comercial_gestor"]],["Mida$ Bank",["financeiro","financeiro_editar"]],["Comunicação",["emails","iris"]],["Escritório Virtual",["escritorio","escritorio_editar"]],["Argos",["argos","argos_editar"]]];
+ ["argos_editar","Argos: editar","Classificar programas e sites e ajustar regras do Argos"],
+ ["notas","Notas fiscais","Emitir e acompanhar notas fiscais de serviço dos clientes, habilitar empresas e guardar certificados. Não dá acesso ao Mida$ Bank"]];
+const ADM_CURTO={painel_gestor:"Usar",rh:"Ver",rh_editar:"Gerenciar",kronos:"Usar",comercial:"Usar",comercial_gestor:"Gestor",financeiro:"Ver",financeiro_editar:"Decidir",emails:"E-mails",iris:"Íris TV",escritorio:"Ver",escritorio_editar:"Editar",argos:"Ver",argos_editar:"Editar",notas:"Usar"};
+const ADM_MOD_GRUPOS=[["Gestão",["painel_gestor"]],["Themis RH",["rh","rh_editar"]],["Kronos ID",["kronos"]],["Hermes CRM",["comercial","comercial_gestor"]],["Mida$ Bank",["financeiro","financeiro_editar"]],["Comunicação",["emails","iris"]],["Escritório Virtual",["escritorio","escritorio_editar"]],["Argos",["argos","argos_editar"]],["Notas fiscais",["notas"]]];
 // mantém a lista usada no modal antigo igual à nova
 MODULOS.splice(0,MODULOS.length,...ADM_MODS.map(([k,t])=>[k,t]));
 const ADM_SECOES=[["adm_acessos","Usuários e acessos"],["adm_deps","Departamentos e atendentes"]];
@@ -13226,6 +13230,20 @@ function argosView(v){
       <div><h2 style="margin:0;font-size:20px">Argos</h2><div style="color:var(--muted);font-size:13px">Tempo por cliente, produtividade e ponto da equipe.</div></div>
       <a class="view-btn" href="argos.html" target="_blank" rel="noopener">Abrir em tela cheia</a></div>
     <iframe class="argos-frame" src="argos.html" title="Argos" style="width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid var(--border);border-radius:12px;background:#eef4f6;display:block"></iframe>`;
+}
+
+// ================= NOTAS FISCAIS · EMISSÃO DE NFS-e (fora do Mida$ Bank) =================
+// Painel em notas.html (raiz do repositório, ao lado deste index). Acesso: admin ou permissão "notas", sem acesso ao financeiro.
+// A página fala com o motor de NFS-e pela função notas-motor, que confere public.notas_pode (comercial.pode_notas).
+const _ICO_NF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h7M9 16h7M9 8h3"/></svg>';
+function podeNotas(){ return isAdmin() || podeModulo("notas"); }
+function notasView(v){
+  try{ window.__RT_SB=sb; }catch(e){}
+  const ja=v.querySelector("iframe.nf-frame"); if(ja) return;
+  v.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 10px;flex-wrap:wrap">
+      <div><h2 style="margin:0;font-size:20px">Notas fiscais</h2><div style="color:var(--muted);font-size:13px">Emissão de notas fiscais de serviço dos clientes.</div></div>
+      <a class="view-btn" href="notas.html" target="_blank" rel="noopener">Abrir em tela cheia</a></div>
+    <iframe class="nf-frame" src="notas.html" title="Notas fiscais" style="width:100%;height:calc(100vh - 150px);min-height:560px;border:0;border-radius:16px;background:#E9EEF0;display:block"></iframe>`;
 }
 
 // ================= WHATSAPP · CENTRAL DE E-MAILS E WHATSAPP (v3.72) =================

@@ -237,7 +237,7 @@ function barras(vals, labels, destaqueUltimo) {
 
 // ---------------- telas ----------------
 function moldura() {
-  const abas = [["geral", "Visão geral"], ["grupos", "Grupos"], ["clientes", "Clientes"], ["auditoria", "Auditoria"], ["rent", "Rentabilidade"], ["notas", "Notas fiscais"]];
+  const abas = [["geral", "Visão geral"], ["grupos", "Grupos"], ["clientes", "Clientes"], ["auditoria", "Auditoria"], ["rent", "Rentabilidade"]];
   return `<div class="app">
     <nav class="trilho" aria-label="Seções">
       <div class="logo" title="Mida$ Bank">M</div>
@@ -246,9 +246,9 @@ function moldura() {
     </nav>
     <main class="tela">
       <div class="topo">
-        <h1>Mida$ Bank<small>${S.aba === "notas" ? "Emissão de notas fiscais de serviço" : "Contas a receber, contratos e grupos"} ${DEMO ? "· dados de exemplo" : ""}</small></h1>
+        <h1>Mida$ Bank<small>Contas a receber, contratos e grupos ${DEMO ? "· dados de exemplo" : ""}</small></h1>
         <div class="pilulas" role="tablist">${abas.map(([k, n]) => `<button role="tab" class="${S.aba === k ? "on" : ""}" data-aba="${k}">${n}</button>`).join("")}</div>
-        <div class="filtros" ${S.aba === "notas" ? 'style="display:none"' : ""}>
+        <div class="filtros">
           <div class="seg" aria-label="Empresa">${[["", "Todas"], ["resilcon", "Resilcon"], ["sater", "Sater"]].map(([k, n]) => `<button class="${S.conta === k ? "on" : ""}" data-conta="${k}">${n}</button>`).join("")}</div>
           <input type="month" id="mes" value="${esc(S.mes)}" aria-label="Mês">
           <button class="btn-dest" id="btSync">${ICO.sync} Sincronizar</button>
@@ -263,7 +263,6 @@ function conteudo() {
   if (S.aba === "grupos") return telaGrupos();
   if (S.aba === "clientes") return telaClientes();
   if (S.aba === "auditoria") return telaAuditoria();
-  if (S.aba === "notas") return telaNotas();
   return telaRent();
 }
 function serie() { return S.dados.serie || []; }
@@ -811,7 +810,6 @@ function ligar() {
     const ir = $("#iaRodar"); if (ir) ir.onclick = () => rodarIA(false);
     const rf = $("#iaRefazer"); if (rf) rf.onclick = () => rodarIA(true);
   }
-  if (S.aba === "notas") carregarNotas();
   if (S.aba === "rent") {
     const rm = $("#rMes"), rn = $("#rMeses"), rs = $("#rParam");
     if (rm) rm.onchange = () => { S.rentMes = rm.value; carregarRent(); };
@@ -832,340 +830,7 @@ async function sincronizar() {
 }
 function alertaTopo(msg) { const c = $("#conteudo"); if (c) c.insertAdjacentHTML("afterbegin", `<div class="aviso">${esc(msg)}</div>`); }
 
-// ---------------- notas fiscais (motor de NFS-e, projeto resilcon-notas, via função notas-motor) ----------------
-const NF_ST = {
-  aguardando_confirmacao: ["Aguardando confirmação", "ci"], na_fila: ["Na fila", "al"], enviando: ["Enviando", "al"], processando: ["Processando", "al"],
-  autorizada: ["Autorizada", "ok"], rejeitada: ["Rejeitada", "ru"], erro: ["Erro", "ru"], cancelamento_solicitado: ["Cancelando", "al"], cancelada: ["Cancelada", "ci"], descartada: ["Descartada", "ci"],
-};
-const nfChip = (s) => { const x = NF_ST[s] || [s, ""]; return `<span class="chip ${x[1]}">${esc(x[0])}</span>`; };
-const REGIMES = [["mei", "MEI"], ["simples", "Simples Nacional"], ["presumido", "Lucro Presumido"], ["real", "Lucro Real"]];
-const PROVEDORES = [["simulador", "Simulador (teste, sem valor fiscal)"], ["notagateway", "Nota Gateway"], ["focus", "Focus NFe"], ["nuvemfiscal", "Nuvem Fiscal"], ["plugnotas", "PlugNotas"], ["nacional", "Emissor Nacional (direto, pela ponte da Resilcon)"]];
-const opcoes = (lista, v) => lista.map(([k, n]) => `<option value="${k}" ${String(v) === k ? "selected" : ""}>${esc(n)}</option>`).join("");
-const mesAtual = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
-if (!S.nf) S.nf = { vista: "notas", filtro: "", mes: mesAtual() };
-
-async function motor(p) {
-  if (DEMO) throw new Error("A aba de notas não tem dados de exemplo. Abra pelo Resiltrack.");
-  const { data, error } = await sb.functions.invoke("notas-motor", { body: p });
-  if (error) {
-    let msg = error.message;
-    try { const j = await error.context.json(); msg = j.mensagem || j.erro || msg; } catch (e) { }
-    throw new Error(msg);
-  }
-  if (data && data.ok === false) throw new Error(data.mensagem || data.erro || "Falha no motor de notas");
-  return data;
-}
-function telaNotas() { return `<div id="nfArea"><div class="vazio">Carregando notas…</div></div>`; }
-async function carregarNotas() {
-  const nf = S.nf;
-  try {
-    const [r, l, cf] = await Promise.all([
-      motor({ acao: "resumo" }),
-      nf.vista === "empresas" ? motor({ acao: "empresas" }) : motor({ acao: "pedidos", status: nf.filtro, mes: nf.mes }),
-      motor({ acao: "certificados" }).catch(() => ({ itens: [] })),
-    ]);
-    nf.resumo = r; nf.lista = l.itens || []; nf.certs = cf.itens || []; nf.erro = null;
-  } catch (e) { nf.erro = e.message; }
-  desenharNotas();
-}
-function desenharNotas() {
-  const el = $("#nfArea"); if (!el) return;
-  const nf = S.nf, r = nf.resumo || {}, m = r.mes || {}, e = r.empresas || {};
-  if (nf.erro && !nf.resumo) { el.innerHTML = `<div class="aviso">Não foi possível falar com o motor de notas: ${esc(nf.erro)}</div>`; return; }
-  const kp = (t, v, s, tipo) => `<div class="card" ${tipo ? `data-nff="${tipo}" role="button" tabindex="0" style="cursor:pointer"` : ""}><div class="mini">${t}</div><div class="num" style="margin:6px 0 2px">${v}</div><div class="mini">${s}</div></div>`;
-  const filtros = [["", "Todas"], ["autorizada", "Autorizadas"], ["andamento", "Em andamento"], ["problema", "Com problema"], ["cancelada", "Canceladas"]];
-  let lista = "";
-  if (nf.vista === "notas") {
-    lista = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
-        <div class="seg">${filtros.map(([k, n]) => `<button class="${nf.filtro === k ? "on" : ""}" data-nff="${k}">${n}</button>`).join("")}</div>
-        <input type="month" id="nfMes" value="${esc(nf.mes)}" aria-label="Mês das notas"></div>
-      ${nf.lista.length ? `<div class="rolar" style="max-height:calc(100vh - 380px);min-height:260px"><table class="tabela"><thead><tr><th>Pedido</th><th>Data</th><th>Empresa</th><th>Tomador</th><th class="r">Valor</th><th>Situação</th><th>NFS-e</th><th>Origem</th></tr></thead><tbody>
-        ${nf.lista.map((p) => `<tr class="clic" data-nfp="${esc(p.id)}"><td>#${esc(p.numero)}</td><td>${dataBR(String(p.criado_em).slice(0, 10))}</td><td>${esc(p.empresa)}<div class="mini">${doc(p.cnpj)}</div></td>
-          <td>${esc(p.tomador)}<div class="mini">${doc(p.documento)}</div></td><td class="r">${brl(p.valor, true)}</td><td>${nfChip(p.status)}${p.mensagem ? `<div class="mini" style="max-width:220px">${esc(p.mensagem)}</div>` : ""}</td>
-          <td>${p.numero_nfse ? esc(p.numero_nfse) : "–"}</td><td><span class="mini">${p.origem === "whatsapp" ? "WhatsApp" : p.origem === "painel" ? "Painel" : "API"}</span></td></tr>`).join("")}
-      </tbody></table></div>` : '<div class="vazio">Nenhuma nota com esse filtro.</div>'}`;
-  } else {
-    lista = nf.lista.length ? `<div class="rolar" style="max-height:calc(100vh - 340px);min-height:260px"><table class="tabela"><thead><tr><th>Empresa</th><th>Regime</th><th>Provedor</th><th>Ambiente</th><th class="r">Limite por nota</th><th class="r">Notas no mês</th><th>Procuração</th><th>Situação</th></tr></thead><tbody>
-      ${nf.lista.map((x) => { const venc = x.procuracao_valida_ate && x.procuracao_valida_ate < new Date().toISOString().slice(0, 10);
-        return `<tr class="clic" data-nfe="${esc(x.cnpj)}"><td>${esc(x.razao_social)}<div class="mini">${doc(x.cnpj)} · ${x.servicos} serviço(s)</div></td><td>${esc((REGIMES.find((g) => g[0] === x.regime) || [0, x.regime])[1])}</td>
-        <td>${esc((PROVEDORES.find((g) => g[0] === x.provedor) || [0, x.provedor])[1].split(" (")[0])}</td><td>${x.ambiente === "producao" ? '<span class="chip ok">Produção</span>' : '<span class="chip ci">Homologação</span>'}</td>
-        <td class="r">${brl(x.limite_valor_nota, true)}</td><td class="r">${x.notas_mes}<div class="mini">${brl(x.valor_mes, true)}</div></td>
-        <td>${x.procuracao_valida_ate ? `<span class="chip ${venc ? "ru" : "ok"}">${venc ? "Vencida" : "Até"} ${dataBR(String(x.procuracao_valida_ate).slice(0, 10))}</span>` : '<span class="chip al">Sem data</span>'}</td>
-        <td>${x.ativo ? '<span class="chip ok">Habilitada</span>' : '<span class="chip ci">Desligada</span>'}</td></tr>`; }).join("")}
-      </tbody></table></div>` : '<div class="vazio">Nenhuma empresa habilitada ainda. Use "Habilitar empresa".</div>';
-  }
-  el.innerHTML = `${nf.erro ? `<div class="aviso">${esc(nf.erro)}</div>` : ""}
-    ${(() => { const v = (nf.certs || []).filter((c) => Number(c.dias_restantes) <= 30); return v.length ? `<div class="aviso">Certificado A1 vencendo ou vencido: ${v.map((c) => `${esc(c.razao_social)} (${Number(c.dias_restantes) < 0 ? "vencido" : "vence em " + c.dias_restantes + " dias"})`).join(", ")}. Troque no cadastro da empresa.</div>` : ""; })()}
-    ${(() => { const p = r.ponte || {}; if (!p.necessaria) return ""; if (p.segundos == null) return '<div class="aviso">A ponte do servidor da Resilcon nunca se conectou. Notas pelo Emissor Nacional não saem sem ela.</div>'; return p.segundos > 180 ? `<div class="aviso">A ponte do servidor (${esc(p.maquina || "")}) está sem dar sinal há ${Math.round(p.segundos / 60)} min. As notas pelo Emissor Nacional ficam na fila até ela voltar. Confira se o servidor está ligado e com internet.</div>` : ""; })()}
-    ${r.emissao_ativa === false ? '<div class="aviso">A emissão está pausada. Pedidos confirmados ficam na fila até ligar de novo.</div>' : ""}
-    <div class="aud-cards">
-      ${kp("Notas emitidas no mês", m.autorizadas || 0, brl(m.valor_autorizado || 0, true), "autorizada")}
-      ${kp("Em andamento", (m.em_andamento || 0) + (m.aguardando || 0), `${m.aguardando || 0} aguardando confirmação`, "andamento")}
-      ${kp("Com problema", m.com_problema || 0, "erro ou rejeição", "problema")}
-      ${kp("Empresas habilitadas", e.ativas || 0, `${e.total || 0} cadastradas`, "")}
-    </div>
-    <div class="card"><div class="cab" style="flex-wrap:wrap;gap:10px">
-      <div class="seg">${[["notas", "Notas"], ["empresas", "Empresas habilitadas"]].map(([k, n]) => `<button class="${nf.vista === k ? "on" : ""}" data-nfv="${k}">${n}</button>`).join("")}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="ic-btn" id="nfPausa" title="${r.emissao_ativa === false ? "Ligar emissão" : "Pausar emissão"}" style="width:auto;padding:0 12px;font-size:12.5px">${r.emissao_ativa === false ? "Ligar emissão" : "Pausar emissão"}</button>
-        <button class="ic-btn" id="nfHab" style="width:auto;padding:0 12px;font-size:12.5px">Habilitar empresa</button>
-        <button class="btn-dest" id="nfNova">Nova nota</button>
-      </div></div>${lista}</div>`;
-  ligarNotas();
-}
-function ligarNotas() {
-  const nf = S.nf;
-  document.querySelectorAll("[data-nfv]").forEach((b) => b.onclick = () => { nf.vista = b.dataset.nfv; nf.lista = []; carregarNotas(); });
-  document.querySelectorAll("[data-nff]").forEach((b) => b.onclick = () => { if (!b.dataset.nff && b.classList.contains("card")) { nf.vista = "empresas"; } else { nf.vista = "notas"; nf.filtro = b.dataset.nff; } nf.lista = []; carregarNotas(); });
-  const mi = $("#nfMes"); if (mi) mi.onchange = () => { nf.mes = mi.value; carregarNotas(); };
-  document.querySelectorAll("[data-nfp]").forEach((r) => r.onclick = () => abrirNota(r.dataset.nfp));
-  document.querySelectorAll("[data-nfe]").forEach((r) => r.onclick = () => abrirEmpresaNF(r.dataset.nfe));
-  const np = $("#nfNova"); if (np) np.onclick = novaNota;
-  const nh = $("#nfHab"); if (nh) nh.onclick = () => abrirEmpresaNF(null);
-  const pz = $("#nfPausa"); if (pz) pz.onclick = async () => {
-    const ligar = nf.resumo && nf.resumo.emissao_ativa === false;
-    if (!ligar && !confirm("Pausar a emissão de notas? Pedidos confirmados ficam na fila até ligar de novo.")) return;
-    try { await motor({ acao: "salvar_config", emissao_ativa: ligar }); } catch (e) { alert(e.message); }
-    carregarNotas();
-  };
-}
-const campoNF = (id, rot, v, tipo, extra) => `<label class="mini" style="display:block;margin:0 0 10px">${rot}<input id="${id}" type="${tipo || "text"}" value="${esc(v == null ? "" : v)}" ${extra || ""} style="width:100%;margin-top:4px;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit"></label>`;
-const seleNF = (id, rot, lista, v) => `<label class="mini" style="display:block;margin:0 0 10px">${rot}<select id="${id}" style="width:100%;margin-top:4px;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit">${opcoes(lista, v)}</select></label>`;
-const valNF = (m, id) => { const x = m.fundo.querySelector("#" + id); return x ? (x.type === "checkbox" ? x.checked : x.value.trim()) : undefined; };
-const numBR = (s) => { s = String(s || "").replace(/[^\d,.-]/g, ""); if (s.includes(",")) s = s.replace(/\./g, "").replace(",", "."); return Number(s); };
-
-async function abrirNota(id) {
-  const m = montarModal('<div class="mini">Carregando nota…</div>', '<div class="vazio">Carregando…</div>', "");
-  let d; try { d = await motor({ acao: "pedido", pedido_id: id }); } catch (e) { m.corpo.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; return; }
-  const p = d.pedido, c = p.calculo || {}, t = d.tomador || {}, s = d.servico || {};
-  const cl = ["erro", "rejeitada"].includes(p.status) ? "ruim" : ["na_fila", "enviando", "processando", "cancelamento_solicitado"].includes(p.status) ? "alerta" : "";
-  m.topo.className = "modal-topo " + cl;
-  m.topo.innerHTML = `<div><div class="mini">${esc(d.empresa && d.empresa.razao_social)} · pedido #${esc(p.numero)}</div><h2 id="mdT" style="margin:2px 0 0;font-size:22px;font-weight:600">${p.numero_nfse ? "NFS-e " + esc(p.numero_nfse) : "Nota fiscal de serviço"}</h2>
-    <div class="modal-resumo"><div><div class="mini">Valor</div><div class="num" style="font-size:24px">${brl(p.valor, true)}</div></div><div><div class="mini">Situação</div><div style="margin-top:6px">${nfChip(p.status)}</div></div>
-    <div><div class="mini">Provedor</div><div style="margin-top:6px">${esc((PROVEDORES.find((g) => g[0] === (p.provedor || (d.empresa && d.empresa.provedor))) || [0, "–"])[1])}</div></div></div></div>` + m.botaoFechar;
-  m.ligarFechar();
-  const lin = (a, b) => `<div style="padding:6px 0;border-bottom:1px solid var(--linha)" class="mini">${a}: <b style="color:var(--t1)">${b}</b></div>`;
-  m.corpo.innerHTML = `${p.mensagem ? `<div class="aviso" style="margin-top:10px">${esc(p.mensagem)}</div>` : ""}
-    <div class="duas" style="margin-top:10px"><div class="card"><div class="cab"><h3>Dados da nota</h3></div>
-      ${lin("Tomador", esc(t.nome) + " · " + doc(t.documento))}${lin("Serviço", esc(s.apelido || "") + (s.codigo_tributacao_nacional ? " · cód. " + esc(s.codigo_tributacao_nacional) : ""))}
-      ${lin("Competência", dataBR(String(p.competencia).slice(0, 10)))}${lin("ISS", brl(c.iss || 0, true) + " (" + ((c.aliquota_iss || 0) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + "%)" + (c.iss_retido ? ", retido" : ""))}
-      ${lin("Valor líquido", brl(c.valor_liquido == null ? p.valor : c.valor_liquido, true))}${lin("Pedido por", esc(p.solicitante || "") + " · " + (p.origem === "whatsapp" ? "WhatsApp" : p.origem === "painel" ? "Painel" : "API"))}
-      ${p.chave_acesso ? lin("Chave", `<span style="word-break:break-all">${esc(p.chave_acesso)}</span>`) : ""}
-      <div class="mini" style="margin-top:10px">Discriminação</div><div style="white-space:pre-wrap;margin-top:4px">${esc(p.descricao)}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-        ${d.pdf_url ? `<a class="btn-dest" href="${esc(d.pdf_url)}" target="_blank" rel="noopener" style="text-decoration:none">Abrir PDF</a>` : ""}
-        ${d.xml_url ? `<a class="ic-btn" href="${esc(d.xml_url)}" target="_blank" rel="noopener" style="width:auto;padding:0 12px;text-decoration:none">XML</a>` : ""}
-        ${p.status === "erro" ? '<button class="btn-dest" id="nfRep">Tentar de novo</button>' : ""}
-        ${p.status === "autorizada" ? '<button class="ic-btn" id="nfCanc" style="width:auto;padding:0 12px;color:var(--ruim)">Cancelar nota</button>' : ""}
-      </div></div>
-    <div class="card"><div class="cab"><h3>Histórico</h3></div>
-      <ul class="tit-lista">${(d.eventos || []).map((ev) => `<li><span>${esc(ev.descricao || ev.tipo)}</span><span>${new Date(ev.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span></li>`).join("") || "<li>Sem eventos</li>"}</ul></div></div>`;
-  const rep = m.corpo.querySelector("#nfRep"); if (rep) rep.onclick = async () => { rep.disabled = true; try { await motor({ acao: "reprocessar", pedido_id: p.id }); m.fechar(); carregarNotas(); } catch (e) { rep.disabled = false; alert(e.message); } };
-  const cn = m.corpo.querySelector("#nfCanc"); if (cn) cn.onclick = async () => {
-    const motivo = prompt("Motivo do cancelamento (mínimo 15 caracteres). Ele vai para a prefeitura junto com o pedido:");
-    if (motivo == null) return;
-    if (motivo.trim().length < 15) { alert("Escreva um motivo com pelo menos 15 caracteres."); return; }
-    cn.disabled = true;
-    try { await motor({ acao: "cancelar", cnpj: p.cnpj, pedido_id: p.id, motivo: motivo.trim() }); m.fechar(); carregarNotas(); } catch (e) { cn.disabled = false; alert(e.message); }
-  };
-}
-
-async function abrirEmpresaNF(cnpj) {
-  const nova = !cnpj;
-  const m = montarModal(`<div><div class="mini">Notas fiscais</div><h2 id="mdT" style="margin:2px 0 0;font-size:22px;font-weight:600">${nova ? "Habilitar empresa" : "Empresa habilitada"}</h2></div>`, '<div class="vazio">Carregando…</div>', "");
-  let e = {}, servicos = [];
-  if (!nova) {
-    try { const l = (S.nf.vista === "empresas" && S.nf.lista) || (await motor({ acao: "empresas" })).itens; e = l.find((x) => x.cnpj === cnpj) || {}; servicos = (await motor({ acao: "servicos", cnpj })).itens || []; }
-    catch (err) { m.corpo.innerHTML = `<div class="aviso">${esc(err.message)}</div>`; return; }
-  } else e = { regime: "simples", provedor: "simulador", ambiente: "homologacao", certificado: "procurador_resilcon", limite_valor_nota: 10000, ativo: false };
-  const busca = nova ? `<div class="card" style="margin:10px 0"><div class="cab"><h3>Buscar cliente</h3></div>
-      <input type="search" id="eBusca" placeholder="Nome ou CNPJ do cliente no Mida$" style="width:100%;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit">
-      <div id="eRes" class="mini" style="margin-top:6px">Digite pelo menos 3 letras. Também dá para preencher os campos direto.</div></div>` : "";
-  const svLista = () => servicos.length ? `<table class="tabela"><thead><tr><th>Serviço</th><th>Código nacional</th><th class="r">ISS</th><th></th></tr></thead><tbody>${servicos.map((s) => `<tr class="clic" data-sv="${esc(s.id)}"><td>${esc(s.apelido)}${s.padrao ? ' <span class="chip ok">padrão</span>' : ""}${s.ativo ? "" : ' <span class="chip ci">inativo</span>'}<div class="mini">${esc(s.descricao_padrao)}</div></td><td>${esc(s.codigo_tributacao_nacional || "–")}</td><td class="r">${((Number(s.aliquota_iss) || 0) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%${s.iss_retido ? "<div class='mini'>retido</div>" : ""}</td><td class="r"><span class="mini">editar</span></td></tr>`).join("")}</tbody></table>` : '<div class="vazio" style="padding:14px">Nenhum serviço cadastrado. Sem serviço a empresa não emite.</div>';
-  m.corpo.innerHTML = `${busca}<div class="duas" style="margin-top:10px"><div class="card"><div class="cab"><h3>Cadastro</h3></div>
-      ${campoNF("eCnpj", "CNPJ", e.cnpj ? doc(e.cnpj) : "", "text", nova ? "" : "disabled")}${campoNF("eRazao", "Razão social", e.razao_social)}${campoNF("eFant", "Nome fantasia", e.nome_fantasia)}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("eIm", "Inscrição municipal", e.inscricao_municipal)}${campoNF("eIbge", "Município (código IBGE)", e.municipio_ibge, "text", 'maxlength="7" placeholder="3550308 = São Paulo"')}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("eUf", "UF", e.uf, "text", 'maxlength="2"')}${seleNF("eReg", "Regime", REGIMES, e.regime)}</div>
-      <div class="cab" style="margin-top:8px"><h3>Dados fiscais da nota</h3></div>
-      ${seleNF("eOp", "Situação no Simples Nacional", [["", "Escolha"], ["3", "ME/EPP optante do Simples"], ["2", "MEI"], ["1", "Não optante (Presumido/Real)"]], e.op_simp_nac != null ? String(e.op_simp_nac) : "")}
-      <div id="eSN" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${seleNF("eApur", "Apuração dos tributos (ME/EPP)", [["1", "Tudo pelo Simples"], ["2", "ISS fora do Simples"], ["3", "Federais e ISS fora do Simples"]], String(e.reg_ap_trib_sn ?? 1))}${campoNF("ePSN", "% aproximado de tributos (Simples)", e.p_tot_trib_sn != null ? String(e.p_tot_trib_sn).replace(".", ",") : "", "text", 'placeholder="ex.: 6,00"')}</div>
-      <div id="eNO" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${campoNF("ePF", "% tributos federais", e.p_tot_trib_fed != null ? String(e.p_tot_trib_fed).replace(".", ",") : "")}${campoNF("ePE", "% estaduais", e.p_tot_trib_est != null ? String(e.p_tot_trib_est).replace(".", ",") : "")}${campoNF("ePM", "% municipais", e.p_tot_trib_mun != null ? String(e.p_tot_trib_mun).replace(".", ",") : "")}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${campoNF("eSerie", "Série da DPS (exclusiva do motor)", e.serie_dps || "70", "text", 'maxlength="5"')}${campoNF("eFone", "Telefone na nota", e.fone)}${campoNF("eMail", "E-mail na nota", e.email_nota)}</div>
-      <div class="mini">A série não pode ser usada em outro emissor (o emissor do site do governo usa a 900). Próximo número da DPS: ${esc(e.proximo_dps || 1)}.</div></div>
-    <div class="card"><div class="cab"><h3>Emissão</h3></div>
-      ${seleNF("eProv", "Provedor", PROVEDORES, e.provedor)}${seleNF("eAmb", "Ambiente", [["homologacao", "Homologação (teste)"], ["producao", "Produção"]], e.ambiente)}
-      ${seleNF("eCert", "Certificado", [["procurador_resilcon", "e-CNPJ da Resilcon (procuração)"], ["proprio", "Certificado A1 da empresa"]], e.certificado)}
-      ${campoNF("eProc", "Procuração eletrônica válida até", e.procuracao_valida_ate ? String(e.procuracao_valida_ate).slice(0, 10) : "", "date")}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("eLim", "Limite por nota (R$)", e.limite_valor_nota != null ? Number(e.limite_valor_nota).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "")}${campoNF("eLimM", "Limite no mês (R$, opcional)", e.limite_mensal != null ? Number(e.limite_mensal).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "")}</div>
-      ${campoNF("eTel", "WhatsApp autorizados a pedir nota (DDI+DDD+número, separados por vírgula)", (e.telefones_autorizados || []).join(", "), "text", 'placeholder="5511999998888"')}
-      ${campoNF("eObs", "Observações", e.observacoes)}
-      <label class="mini" style="display:flex;gap:8px;align-items:center;margin:6px 0 12px"><input type="checkbox" id="eAtivo" ${e.ativo ? "checked" : ""}> Empresa habilitada para emitir</label>
-      <button class="btn-dest" id="eSalvar">Salvar empresa</button></div></div>
-    ${nova ? '<div class="mini" style="margin-top:10px">Depois de salvar, abra a empresa de novo para cadastrar os serviços.</div>' : `<div class="card" style="margin-top:14px"><div class="cab"><h3>Serviços</h3><button class="ic-btn" id="svNovo" style="width:auto;padding:0 12px;font-size:12.5px">Novo serviço</button></div><div id="svLista">${svLista()}</div></div>
-    <div class="card" style="margin-top:14px"><div class="cab"><h3>Certificado A1 (cofre)</h3></div><div id="cfBox"><div class="mini">Carregando…</div></div></div>`}`;
-  const opSel = m.fundo.querySelector("#eOp");
-  const ajustaOp = () => { const v = opSel.value; m.fundo.querySelector("#eSN").style.display = v === "3" ? "grid" : "none"; m.fundo.querySelector("#eNO").style.display = v === "1" || v === "2" ? "grid" : "none"; };
-  opSel.onchange = ajustaOp; ajustaOp();
-  const bq = m.fundo.querySelector("#eBusca");
-  if (bq) { let tm; bq.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
-    const q = bq.value.trim(), res = m.fundo.querySelector("#eRes"); if (q.length < 3) { res.innerHTML = "Digite pelo menos 3 letras."; return; }
-    try { const l = await chamar({ acao: "buscar", q }); res.innerHTML = (l || []).slice(0, 8).map((c, i) => `<div class="clic" data-bi="${i}" style="padding:6px 8px;border-radius:8px;cursor:pointer;background:var(--card2);margin-top:4px">${esc(c.nome)} · ${doc(c.cnpj_cpf)}${c.grupo ? " · " + esc(c.grupo) : ""}</div>`).join("") || "Nenhum cliente encontrado.";
-      res.querySelectorAll("[data-bi]").forEach((x) => x.onclick = () => { const c = l[+x.dataset.bi]; m.fundo.querySelector("#eCnpj").value = doc(c.cnpj_cpf); m.fundo.querySelector("#eRazao").value = c.razao_social || c.nome || ""; m.fundo.querySelector("#eFant").value = c.nome || ""; res.innerHTML = "Cliente preenchido. Complete os dados fiscais."; });
-    } catch (err) { res.textContent = err.message; } }, 300); }; }
-  m.fundo.querySelector("#eSalvar").onclick = async () => {
-    const cn = (valNF(m, "eCnpj") || "").replace(/\D/g, "");
-    if (cn.length !== 14) { alert("Informe um CNPJ válido."); return; }
-    const ibge = valNF(m, "eIbge"); if (ibge && !/^\d{7}$/.test(ibge)) { alert("O código IBGE do município tem 7 dígitos."); return; }
-    const dados = { razao_social: valNF(m, "eRazao"), nome_fantasia: valNF(m, "eFant"), inscricao_municipal: valNF(m, "eIm"), municipio_ibge: ibge, uf: (valNF(m, "eUf") || "").toUpperCase(),
-      regime: valNF(m, "eReg"), provedor: valNF(m, "eProv"), ambiente: valNF(m, "eAmb"), certificado: valNF(m, "eCert"), procuracao_valida_ate: valNF(m, "eProc"),
-      limite_valor_nota: numBR(valNF(m, "eLim")) || 10000, limite_mensal: valNF(m, "eLimM") ? numBR(valNF(m, "eLimM")) : "", telefones_autorizados: valNF(m, "eTel"), observacoes: valNF(m, "eObs"), ativo: valNF(m, "eAtivo"),
-      op_simp_nac: valNF(m, "eOp") ? Number(valNF(m, "eOp")) : "", reg_ap_trib_sn: valNF(m, "eOp") === "3" ? Number(valNF(m, "eApur")) : "",
-      p_tot_trib_sn: valNF(m, "ePSN") ? numBR(valNF(m, "ePSN")) : "", p_tot_trib_fed: valNF(m, "ePF") ? numBR(valNF(m, "ePF")) : "",
-      p_tot_trib_est: valNF(m, "ePE") ? numBR(valNF(m, "ePE")) : "", p_tot_trib_mun: valNF(m, "ePM") ? numBR(valNF(m, "ePM")) : "",
-      serie_dps: valNF(m, "eSerie") || "70", fone: (valNF(m, "eFone") || "").replace(/\D/g, ""), email_nota: valNF(m, "eMail") };
-    if (dados.provedor === "nacional") {
-      if (!dados.op_simp_nac) { alert("Informe a situação da empresa no Simples Nacional."); return; }
-      if (!dados.municipio_ibge) { alert("Informe o código IBGE do município."); return; }
-      if (dados.op_simp_nac === 3 && !(dados.p_tot_trib_sn > 0)) { alert("Informe o percentual aproximado de tributos do Simples."); return; }
-      if (!/^([0-9]{1,4}|[0-8][0-9]{4})$/.test(dados.serie_dps) || dados.serie_dps === "900") { alert("Série inválida. Use números de até 5 dígitos e evite a 900, usada pelo emissor do site do governo."); return; }
-    }
-    if (dados.ativo && dados.ambiente === "producao" && dados.provedor === "simulador") { alert("O simulador não emite nota de verdade. Escolha o provedor real para usar produção."); return; }
-    if (dados.ativo && dados.ambiente === "producao" && !confirm("Habilitar em PRODUÇÃO? As notas emitidas terão validade fiscal.")) return;
-    const bt = m.fundo.querySelector("#eSalvar"); bt.disabled = true; bt.textContent = "Salvando…";
-    try { await motor({ acao: "salvar_empresa", cnpj: cn, dados }); m.fechar(); S.nf.vista = "empresas"; S.nf.lista = []; carregarNotas(); if (nova) setTimeout(() => abrirEmpresaNF(cn), 400); }
-    catch (err) { bt.disabled = false; bt.textContent = "Salvar empresa"; alert(err.message); }
-  };
-  const ligarSv = () => {
-    m.fundo.querySelectorAll("[data-sv]").forEach((r) => r.onclick = () => abrirServico(cnpj, servicos.find((s) => s.id === r.dataset.sv)));
-    const sn = m.fundo.querySelector("#svNovo"); if (sn) sn.onclick = () => abrirServico(cnpj, null);
-  };
-  ligarSv();
-  if (!nova) cofreNF(m, cnpj);
-}
-// Cofre do certificado A1: o .pfx e a senha vão direto ao motor (função nfse-cofre), cifrados no Vault. Nada fica no navegador.
-async function cofreNF(m, cnpj) {
-  const box = m.fundo.querySelector("#cfBox"); if (!box) return;
-  let atual = null;
-  try { atual = ((await motor({ acao: "certificados" })).itens || []).find((c) => c.cnpj === cnpj) || null; }
-  catch (err) { box.innerHTML = `<div class="aviso">${esc(err.message)}</div>`; return; }
-  const dias = atual ? Number(atual.dias_restantes) : null;
-  const situ = !atual ? '<span class="chip al">Nenhum certificado no cofre</span>'
-    : `<span class="chip ${dias < 0 ? "ru" : dias <= 30 ? "al" : "ok"}">${dias < 0 ? "Vencido" : "Válido"} até ${dataBR(String(atual.valido_ate).slice(0, 10))}${dias >= 0 ? ` (${dias} dias)` : ""}</span>`;
-  box.innerHTML = `<div style="margin-bottom:10px">${situ}</div>
-    ${atual ? `<div class="mini" style="margin-bottom:12px">${esc(atual.titular)}<br>Emitido por ${esc(atual.emissor || "–")} · enviado por ${esc(atual.enviado_por || "–")} em ${dataBR(String(atual.criado_em).slice(0, 10))}${atual.usos ? ` · usado ${atual.usos} vez(es)` : ""}</div>` : ""}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end">
-      <label class="mini" style="display:block;margin:0 0 10px">Arquivo do certificado (.pfx ou .p12)<input id="cfArq" type="file" accept=".pfx,.p12,application/x-pkcs12" style="width:100%;margin-top:4px;background:var(--card2);border:0;border-radius:10px;padding:8px 11px;font:inherit"></label>
-      <label class="mini" style="display:block;margin:0 0 10px">Senha do certificado<input id="cfSenha" type="password" autocomplete="new-password" style="width:100%;margin-top:4px;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit"></label></div>
-    <button class="btn-dest" id="cfSalvar">${atual ? "Trocar certificado" : "Guardar no cofre"}</button>
-    <div class="mini" style="margin-top:8px">O arquivo e a senha vão direto para o cofre do motor de notas, cifrados. Ninguém consegue baixar de volta, nem pelo painel. ${atual ? "Ao trocar, o certificado anterior é apagado do cofre." : ""}</div>
-    <div id="cfMsg" style="margin-top:8px"></div>`;
-  const bt = box.querySelector("#cfSalvar");
-  bt.onclick = async () => {
-    const arq = box.querySelector("#cfArq").files[0], senhaEl = box.querySelector("#cfSenha"), msg = box.querySelector("#cfMsg");
-    if (!arq) { alert("Escolha o arquivo .pfx do certificado."); return; }
-    if (!senhaEl.value) { alert("Digite a senha do certificado."); return; }
-    if (arq.size > 40000) { alert("Esse arquivo é grande demais para um certificado A1."); return; }
-    if (atual && !confirm("Trocar o certificado do cofre? O atual será apagado.")) return;
-    bt.disabled = true; bt.textContent = "Conferindo certificado…"; msg.innerHTML = "";
-    try {
-      const pfx = await new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => falha(new Error("Não consegui ler o arquivo.")); r.readAsDataURL(arq); });
-      const senha = senhaEl.value; senhaEl.value = "";
-      const r = await motor({ acao: "salvar_certificado", cnpj, pfx, senha });
-      box.querySelector("#cfArq").value = "";
-      msg.innerHTML = `<div class="aviso" style="background:var(--card2)">Certificado guardado: ${esc(r.certificado.titular)}, válido até ${dataBR(String(r.certificado.valido_ate).slice(0, 10))}.</div>`;
-      setTimeout(() => cofreNF(m, cnpj), 1500);
-    } catch (err) {
-      senhaEl.value = ""; bt.disabled = false; bt.textContent = atual ? "Trocar certificado" : "Guardar no cofre";
-      msg.innerHTML = `<div class="aviso">${esc(err.message)}</div>`;
-    }
-  };
-}
-function abrirServico(cnpj, s) {
-  s = s || { ativo: true, padrao: false, iss_retido: false };
-  const m = montarModal(`<div><div class="mini">${doc(cnpj)}</div><h2 id="mdT" style="margin:2px 0 0;font-size:22px;font-weight:600">${s.id ? "Editar serviço" : "Novo serviço"}</h2></div>`, "", "");
-  m.corpo.innerHTML = `<div class="card" style="margin-top:10px">${campoNF("sApel", "Nome do serviço (como o cliente chama)", s.apelido, "text", 'placeholder="Consultoria, Plantão médico..."')}
-    ${campoNF("sDesc", "Descrição padrão da nota", s.descricao_padrao)}
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${campoNF("sCod", "Código de tributação nacional", s.codigo_tributacao_nacional, "text", 'maxlength="6" placeholder="6 dígitos"')}${campoNF("sItem", "Item da LC 116", s.item_lista, "text", 'placeholder="17.01"')}${campoNF("sMun", "Código municipal (se houver)", s.codigo_municipal)}</div>
-    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${campoNF("sCnae", "CNAE", s.cnae)}${campoNF("sAliq", "Alíquota do ISS (%)", s.aliquota_iss != null ? (Number(s.aliquota_iss) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : "", "text", 'placeholder="2 ou 5"')}</div>
-    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${campoNF("sNbs", "NBS (9 dígitos)", s.codigo_nbs, "text", 'maxlength="12" placeholder="ex.: 113031000"')}${seleNF("sTrib", "Tributação do ISS", [["1", "Tributável"], ["2", "Imunidade"], ["3", "Exportação de serviço"], ["4", "Não incidência"]], String(s.trib_issqn ?? 1))}</div>
-    <div class="mini" style="margin-bottom:6px">No Simples (tudo pelo Simples) a alíquota não vai na nota: ela só é usada na prévia e quando o ISS é retido.</div>
-    <label class="mini" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="sRet" ${s.iss_retido ? "checked" : ""}> ISS retido pelo tomador</label>
-    <label class="mini" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="sPad" ${s.padrao ? "checked" : ""}> Serviço padrão da empresa</label>
-    <label class="mini" style="display:flex;gap:8px;align-items:center;margin:4px 0 14px"><input type="checkbox" id="sAtv" ${s.ativo ? "checked" : ""}> Ativo</label>
-    <button class="btn-dest" id="sSalvar">Salvar serviço</button></div>`;
-  m.fundo.querySelector("#sSalvar").onclick = async () => {
-    const aliq = valNF(m, "sAliq");
-    const dados = { apelido: valNF(m, "sApel"), descricao_padrao: valNF(m, "sDesc"), codigo_tributacao_nacional: valNF(m, "sCod"), item_lista: valNF(m, "sItem"), codigo_municipal: valNF(m, "sMun"),
-      cnae: valNF(m, "sCnae"), aliquota_iss: aliq === "" ? "" : numBR(aliq) / 100, iss_retido: valNF(m, "sRet"), padrao: valNF(m, "sPad"), ativo: valNF(m, "sAtv"),
-      codigo_nbs: (valNF(m, "sNbs") || "").replace(/\D/g, ""), trib_issqn: Number(valNF(m, "sTrib") || 1) };
-    if (dados.codigo_nbs && dados.codigo_nbs.length !== 9) { alert("O código NBS tem 9 dígitos (ex.: 1.1303.10.00 = 113031000)."); return; }
-    if (!dados.apelido || !dados.descricao_padrao) { alert("Informe o nome e a descrição padrão."); return; }
-    if (dados.codigo_tributacao_nacional && !/^\d{6}$/.test(dados.codigo_tributacao_nacional)) { alert("O código de tributação nacional tem 6 dígitos."); return; }
-    if (dados.aliquota_iss !== "" && !(dados.aliquota_iss >= 0 && dados.aliquota_iss <= 0.05)) { alert("A alíquota do ISS vai de 0% a 5%."); return; }
-    const bt = m.fundo.querySelector("#sSalvar"); bt.disabled = true;
-    try { await motor({ acao: "salvar_servico", cnpj, id: s.id || undefined, dados }); m.fechar(); abrirEmpresaNF(cnpj); }
-    catch (err) { bt.disabled = false; alert(err.message); }
-  };
-}
-
-async function novaNota() {
-  const m = montarModal(`<div><div class="mini">Notas fiscais</div><h2 id="mdT" style="margin:2px 0 0;font-size:22px;font-weight:600">Nova nota fiscal de serviço</h2></div>`, '<div class="vazio">Carregando empresas…</div>', "");
-  let emps = [];
-  try { emps = ((await motor({ acao: "empresas" })).itens || []).filter((x) => x.ativo); } catch (e) { m.corpo.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; return; }
-  if (!emps.length) { m.corpo.innerHTML = '<div class="vazio">Nenhuma empresa habilitada. Habilite uma empresa antes.</div>'; return; }
-  m.corpo.innerHTML = `<div class="duas" style="margin-top:10px"><div class="card"><div class="cab"><h3>Prestador e serviço</h3></div>
-      ${seleNF("nEmp", "Empresa", emps.map((x) => [x.cnpj, x.razao_social + (x.ambiente === "producao" ? "" : " (homologação)")]), emps[0].cnpj)}
-      <div id="nSvBox"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("nValor", "Valor (R$)", "", "text", 'inputmode="decimal" placeholder="1.500,00"')}${campoNF("nComp", "Competência", new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()), "date")}</div>
-      <label class="mini" style="display:block">Discriminação do serviço<textarea id="nDesc" rows="4" style="width:100%;margin-top:4px;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit" placeholder="Se ficar vazio, vai a descrição padrão do serviço"></textarea></label></div>
-    <div class="card"><div class="cab"><h3>Tomador</h3></div>
-      <input type="search" id="nTomB" placeholder="Buscar tomador já usado (nome ou documento)" style="width:100%;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit;margin-bottom:6px">
-      <div id="nTomRes" class="mini" style="margin-bottom:10px"></div>
-      ${campoNF("nDoc", "CPF ou CNPJ", "")}${campoNF("nNome", "Nome ou razão social", "")}${campoNF("nEmail", "E-mail (recebe a nota)", "", "email")}
-      <button class="btn-dest" id="nPrep" style="margin-top:6px">Ver prévia</button><div id="nPrev"></div></div></div>`;
-  const cnpjSel = () => valNF(m, "nEmp");
-  const carregarSv = async () => {
-    const box = m.fundo.querySelector("#nSvBox"); box.innerHTML = '<div class="mini">Carregando serviços…</div>';
-    try { const sv = ((await motor({ acao: "servicos", cnpj: cnpjSel() })).itens || []).filter((s) => s.ativo);
-      box.innerHTML = sv.length ? seleNF("nSv", "Serviço", sv.map((s) => [s.id, s.apelido + " · ISS " + ((Number(s.aliquota_iss) || 0) * 100).toLocaleString("pt-BR") + "%"]), (sv.find((s) => s.padrao) || sv[0]).id) : '<div class="aviso">Essa empresa não tem serviço cadastrado.</div>';
-    } catch (e) { box.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; }
-  };
-  m.fundo.querySelector("#nEmp").onchange = carregarSv; carregarSv();
-  const tb = m.fundo.querySelector("#nTomB"); let tm;
-  tb.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
-    const res = m.fundo.querySelector("#nTomRes"); if (tb.value.trim().length < 2) { res.innerHTML = ""; return; }
-    try { const l = (await motor({ acao: "tomadores", cnpj: cnpjSel(), busca: tb.value.trim() })).itens || [];
-      res.innerHTML = l.map((t, i) => `<div data-ti="${i}" style="padding:6px 8px;border-radius:8px;cursor:pointer;background:var(--card2);margin-top:4px">${esc(t.nome)} · ${doc(t.documento)}</div>`).join("") || "Nenhum tomador com esse nome. Preencha abaixo.";
-      res.querySelectorAll("[data-ti]").forEach((x) => x.onclick = () => { const t = l[+x.dataset.ti]; m.fundo.querySelector("#nDoc").value = doc(t.documento); m.fundo.querySelector("#nNome").value = t.nome; m.fundo.querySelector("#nEmail").value = t.email || ""; res.innerHTML = ""; });
-    } catch (e) { res.textContent = e.message; } }, 300); };
-  m.fundo.querySelector("#nPrep").onclick = async () => {
-    const prev = m.fundo.querySelector("#nPrev"), bt = m.fundo.querySelector("#nPrep");
-    const docT = (valNF(m, "nDoc") || "").replace(/\D/g, ""), valor = numBR(valNF(m, "nValor"));
-    if (!/^(\d{11}|\d{14})$/.test(docT)) { alert("CPF ou CNPJ do tomador inválido."); return; }
-    if (!valNF(m, "nNome")) { alert("Informe o nome do tomador."); return; }
-    if (!(valor > 0)) { alert("Informe o valor."); return; }
-    if (!valNF(m, "nSv")) { alert("Cadastre um serviço para essa empresa antes."); return; }
-    bt.disabled = true; prev.innerHTML = '<div class="mini" style="margin-top:10px">Montando a prévia…</div>';
-    try {
-      const cnpj = cnpjSel();
-      await motor({ acao: "salvar_tomador", cnpj, documento: docT, nome: valNF(m, "nNome"), email: valNF(m, "nEmail") });
-      const r = await motor({ acao: "preparar", cnpj, documento: docT, servico_id: valNF(m, "nSv"), valor, descricao: valNF(m, "nDesc"), competencia: valNF(m, "nComp"), idempotencia: "painel-" + crypto.randomUUID() });
-      const p = r.pedido, c = p.calculo || {};
-      prev.innerHTML = `<div class="card" style="margin-top:12px;background:#E4F1F0"><div class="cab"><h3>Prévia${r.ambiente === "producao" ? "" : " (homologação)"}</h3></div>
-        <div class="mini">Tomador: <b style="color:var(--t1)">${esc(p.tomador.nome)}</b></div><div class="mini">Serviço: <b style="color:var(--t1)">${esc(p.servico)}</b></div>
-        <div class="mini">Valor ${esc(p.valor)} · ISS ${brl(c.iss || 0, true)}${c.iss_retido ? " retido" : ""} · líquido ${brl(c.valor_liquido || 0, true)}</div>
-        <div class="mini" style="margin-top:4px;white-space:pre-wrap">${esc(p.descricao)}</div>
-        <div style="display:flex;gap:8px;margin-top:12px"><button class="btn-dest" id="nConf">Emitir nota</button><button class="ic-btn" id="nDesc2" style="width:auto;padding:0 12px">Desistir</button></div></div>`;
-      prev.querySelector("#nConf").onclick = async () => {
-        if (r.ambiente === "producao" && !confirm(`Emitir a nota de ${p.valor} para ${p.tomador.nome}? Ela terá validade fiscal.`)) return;
-        prev.querySelector("#nConf").disabled = true; prev.querySelector("#nConf").textContent = "Emitindo…";
-        try { const f = await motor({ acao: "confirmar", cnpj, pedido_id: p.pedido_id }); m.fechar(); S.nf.vista = "notas"; S.nf.filtro = ""; carregarNotas(); abrirNota(f.pedido.pedido_id); }
-        catch (e) { alert(e.message); prev.querySelector("#nConf").disabled = false; prev.querySelector("#nConf").textContent = "Emitir nota"; }
-      };
-      prev.querySelector("#nDesc2").onclick = async () => { try { await motor({ acao: "descartar", cnpj, pedido_id: p.pedido_id }); } catch (e) { } prev.innerHTML = ""; bt.disabled = false; };
-    } catch (e) { prev.innerHTML = `<div class="aviso" style="margin-top:10px">${esc(e.message)}</div>`; bt.disabled = false; }
-  };
-}
+// As notas fiscais saíram do Mida$ Bank em 09/12/2026: agora ficam em notas.html (aba própria no Resiltrack, permissão "notas").
 
 // ---------------- login (fora do Resiltrack) ----------------
 async function iniciar() {
