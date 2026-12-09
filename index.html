@@ -6454,7 +6454,7 @@ async function ctExcluir(chave){ const r=await fetch(CT_FN,{method:"POST",header
 // ---------- variáveis ----------
 const CT_MESES=["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 function ctDataBR(iso){ if(!iso) return ""; const [a,m,d]=String(iso).slice(0,10).split("-"); return d&&m&&a?`${d}/${m}/${a}`:iso; }
-function ctVariaveis(f,cfg){ const v={...cfg}; const hoje=new Date();
+function ctVariaveis(f,cfg){ const v={...cfg}; let hoje=new Date(); if(f&&/^\d{4}-\d{2}-\d{2}$/.test(f.inicio||"")){ const x=new Date(f.inicio+"T12:00"); if(!isNaN(x)&&x>hoje) hoje=x; }
  Object.assign(v,{DIA_ATUAL:String(hoje.getDate()).padStart(2,"0"),MES_ATUAL:CT_MESES[hoje.getMonth()],ANO_ATUAL:String(hoje.getFullYear())});
  ["CLIENTE_NOME","CLIENTE_CPF","CLIENTE_RG","CLIENTE_ESTADO_CIVIL","CLIENTE_E-MAIL","CLIENTE_TELEFONE","CLIENTE_EMPRESA_NOME","CLIENTE_EMPRESA_DOCUMENTO","CLIENTE_LOGRADOURO","CLIENTE_NUMERO","CLIENTE_COMPLEMENTO","CLIENTE_BAIRRO","CLIENTE_CIDADE","CLIENTE_UF","CLIENTE_CEP"].forEach(k=>v[k]=f.cli[k]||"");
  v.DATA_VIGENCIA_DE=ctDataBR(f.inicio); v.DATA_VIGENCIA_ATE=ctDataBR(f.fim);
@@ -12793,6 +12793,19 @@ async function onbIniciar(){
     dl.innerHTML=lista.map(c=>{ const id=c.id||c.empresa_id; const nm=c.nome||c.razao||c.apelido||"Cliente"; const cj=c.cnpj?` · ${c.cnpj}`:""; const rot=nm+cj; EMPMAP[rot.toLowerCase()]=id; EMPMAP[nm.toLowerCase()]=id; return `<option value="${escAttr(rot)}"></option>`; }).join("");
     inp.placeholder=lista.length?"Busque a empresa pelo nome":"Nenhuma empresa encontrada"; })();
   const sel=()=>{ const val=m.querySelector("#onbEmp").value.trim(); return EMPMAP[val.toLowerCase()]||val; };
+  const ONBINFO={}; const tocou={};
+  ["#onbCn","#onbCe","#onbCw"].forEach(q=>{ const e=m.querySelector(q); e.addEventListener("input",()=>{ tocou[q]=true; }); });
+  const preenche=async()=>{ const val=m.querySelector("#onbEmp").value.trim(); const id=EMPMAP[val.toLowerCase()]; if(!id||ONBINFO.id===id) return; ONBINFO.id=id;
+    let ach=null; const cnpjSel=(val.match(/\d{14}/)||[])[0]||"";
+    try{ const cs=(await crmContatosLista())||[];
+      const lig=cs.filter(c=>c.empresa_id===id||(cnpjSel&&dig(c.cnpj)===cnpjSel));
+      lig.sort((a,b)=>((b.email?2:0)+(b.telefone?1:0)+(b.tipo==="cliente"?1:0))-((a.email?2:0)+(a.telefone?1:0)+(a.tipo==="cliente"?1:0))); ach=lig[0]||null; }catch(e){}
+    if(!ach){ try{ const ng=await crmRpc("crm_dados",{p_secao:"negocios",p_param:{funil:"vendas"}}); const o=(ng||[]).find(x=>x.empresa_id===id&&x.contato_id); if(o){ const cs=(await crmContatosLista())||[]; ach=cs.find(c=>c.id===o.contato_id)||null; } }catch(e){} }
+    if(!ach){ crmToast("Não achei contato cadastrado para esse cliente. Preencha à mão."); return; }
+    const put=(q,v)=>{ const e=m.querySelector(q); if(e&&!tocou[q]&&v) e.value=v; };
+    put("#onbCn",ach.nome||""); put("#onbCe",ach.email||""); put("#onbCw",String(ach.telefone||"").replace(/\D/g,"").replace(/^(?!55)(\d{10,11})$/,"55$1"));
+    crmToast("Contato preenchido pelo cadastro do cliente"); };
+  m.querySelector("#onbEmp").addEventListener("change",preenche); m.querySelector("#onbEmp").addEventListener("input",preenche);
   m.querySelector("#onbOk").onclick=async ev=>{ const b=ev.currentTarget; const empresa_id=sel(); if(!empresa_id){ crmToast("Escolha o cliente."); return; }
     b.disabled=true; b.textContent="Iniciando…";
     try{ await crmRpc("crm_onboarding",{acao:"iniciar",p:{empresa_id,inicio:m.querySelector("#onbIni").value,contato_nome:m.querySelector("#onbCn").value.trim(),contato_email:m.querySelector("#onbCe").value.trim(),contato_whatsapp:m.querySelector("#onbCw").value.trim()}});
