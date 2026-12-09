@@ -328,11 +328,27 @@ async function abrirNota(id) {
         ${d.pdf_url ? `<a class="btn-dest" href="${esc(d.pdf_url)}" target="_blank" rel="noopener" style="text-decoration:none">Abrir PDF</a>` : ""}
         ${d.xml_url ? `<a class="ic-btn" href="${esc(d.xml_url)}" target="_blank" rel="noopener" style="width:auto;padding:0 12px;text-decoration:none">XML</a>` : ""}
         ${p.status === "erro" ? '<button class="btn-dest" id="nfRep">Tentar de novo</button>' : ""}
+        ${p.status === "autorizada" ? '<button class="btn-dest" id="nfEnv">Enviar ao tomador</button>' : ""}
         ${p.status === "autorizada" ? '<button class="ic-btn" id="nfCanc" style="width:auto;padding:0 12px;color:var(--ruim)">Cancelar nota</button>' : ""}
-      </div></div>
+      </div>
+      ${p.status === "autorizada" ? `<div id="nfEnvBox" style="display:none;margin-top:14px;border-top:1px solid var(--linha);padding-top:12px">
+        <div class="mini" style="margin-bottom:8px">O e-mail leva o PDF e o XML (links de 7 dias). O WhatsApp leva o PDF e só sai se a pessoa escreveu para o WhatsApp da Resilcon nas últimas 24 horas.</div>
+        ${campoNF("nfEnvMail", "E-mail", t.email || "", "email")}${campoNF("nfEnvTel", "WhatsApp (DDD + número)", t.telefone || "", "tel", 'placeholder="11999998888"')}
+        <label class="mini" style="display:flex;gap:8px;align-items:center;margin:0 0 10px"><input type="checkbox" id="nfEnvGuardar" checked> Guardar no cadastro do tomador</label>
+        <button class="btn-dest" id="nfEnvOk">Enviar</button><div id="nfEnvRes" class="mini" style="margin-top:8px;white-space:pre-wrap"></div></div>` : ""}
+      </div>
     <div class="card"><div class="cab"><h3>Histórico</h3></div>
       <ul class="tit-lista">${(d.eventos || []).map((ev) => `<li><span>${esc(ev.descricao || ev.tipo)}</span><span>${new Date(ev.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span></li>`).join("") || "<li>Sem eventos</li>"}</ul></div></div>`;
   const rep = m.corpo.querySelector("#nfRep"); if (rep) rep.onclick = async () => { rep.disabled = true; try { await motor({ acao: "reprocessar", pedido_id: p.id }); m.fechar(); carregarNotas(); } catch (e) { rep.disabled = false; alert(e.message); } };
+  const ev = m.corpo.querySelector("#nfEnv"); if (ev) ev.onclick = () => { const bx = m.corpo.querySelector("#nfEnvBox"); bx.style.display = bx.style.display === "none" ? "block" : "none"; };
+  const eo = m.corpo.querySelector("#nfEnvOk"); if (eo) eo.onclick = async () => {
+    const email = valNF(m, "nfEnvMail"), telefone = valNF(m, "nfEnvTel"), res = m.corpo.querySelector("#nfEnvRes");
+    if (!email && !telefone) { res.textContent = "Preencha o e-mail, o WhatsApp ou os dois."; return; }
+    eo.disabled = true; res.textContent = "Enviando…";
+    try { const r = await motor({ acao: "enviar_nota", pedido_id: p.id, email, telefone, guardar: valNF(m, "nfEnvGuardar") }); res.textContent = r.mensagem || "Enviado."; }
+    catch (e) { res.textContent = e.message; }
+    eo.disabled = false;
+  };
   const cn = m.corpo.querySelector("#nfCanc"); if (cn) cn.onclick = async () => {
     const motivo = prompt("Motivo do cancelamento (mínimo 15 caracteres). Ele vai para a prefeitura junto com o pedido:");
     if (motivo == null) return;
