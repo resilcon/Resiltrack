@@ -6376,12 +6376,19 @@ async function precoSalvarNegocio(b){ const S=PRECO_ST; if(!S.negocio||!S.cesta.
   const itens=[...S.cesta.map(c=>({servico_id:null,nome:`${c.plano} (${c.produto})`,valor:c.valor,qtd:1,desconto:0,recorrencia:"mensal"})),
    ...t.extrasM.map(e=>({servico_id:null,nome:e.nome,valor:e.livre?e.total:precoNum(e.valor),qtd:e.livre?1:(Number(e.qtd)||1),desconto:0,recorrencia:"mensal"})),
    ...t.extrasU.map(e=>({servico_id:null,nome:e.nome,valor:e.livre?e.total:precoNum(e.valor),qtd:e.livre?1:(Number(e.qtd)||1),desconto:0,recorrencia:"unico"}))];
-  const proposta={nicho:S.nicho||null,gerada_em:new Date().toISOString(),cesta:S.cesta.map(({linhas,...c})=>c),extras:[...t.extrasM,...t.extrasU].map(({k,...e})=>e.livre?{...e,valor:precoValorTxt(e.total),qtd:1}:e),parcelas:S.parcelas,obs:S.obs,validade_dias:S.validade,mensal:t.mensal,avulso:t.avulso,diagnostico:S.diag||null};
+  const proposta={nicho:S.nicho||null,gerada_em:new Date().toISOString(),parcela_anual:precoParcelaAnual(S),cesta:S.cesta.map(({linhas,...c})=>c),extras:[...t.extrasM,...t.extrasU].map(({k,...e})=>e.livre?{...e,valor:precoValorTxt(e.total),qtd:1}:e),parcelas:S.parcelas,obs:S.obs,validade_dias:S.validade,mensal:t.mensal,avulso:t.avulso,diagnostico:S.diag||null};
   await crmRpc("crm_salvar_negocio",{p:{id:o.id,funil_id:o.funil_id,titulo:o.titulo,contato_id:o.contato_id,responsavel:o.responsavel_email,origem:o.origem,previsao_fechamento:o.previsao_fechamento,
    tema:o.tema,obs:o.obs,campos:{...(o.campos||{}),...simCamposDoSimulador(o.campos),...(S.nicho?{nicho:S.nicho}:{}),proposta},itens,indicado_por_empresa_id:o.indicado_por_empresa_id,indicado_por_nome:o.indicado_por_nome,gclick_empresa_id:o.gclick_empresa_id}});
   try{ await crmRpc("crm_atividade",{p:{oportunidade_id:o.id,contato_id:o.contato_id,empresa_id:o.empresa_id,tipo:"nota",texto:precoResumoTexto()}}); }catch(_){}
   crmToast("Proposta salva no negócio: valores e itens atualizados"); b.textContent="Salvo ✓"; if(S.sim){ try{ S.sim.etapa="Planos"; await simSalvarSimulador(true); }catch(_){} }
  }catch(e){ b.disabled=false; b.textContent="Salvar no negócio"; crmToast(crmErro(e)); } }
+
+// v3.94: Parcela anual (13º) escolhida no simulador, levada para a proposta e para o contrato
+function precoParcelaAnual(S){ try{ const P=PRECO_DB[S.arq].P; const c=(P.criterios||[]).find(x=>x.ativo&&/parcela\s*anual/i.test(x.nome)); if(!c) return ""; const r=String(S.resp.crit[c.id]||"").trim();
+  if(/^s[ií]m$/i.test(r)) return "sim"; if(/^n[aã]o$/i.test(r)) return "nao"; return ""; }catch(e){ return ""; } }
+const PARC_ANUAL_PROP={sim:"O cliente optou por pagar a parcela anual (13º), cobrada uma vez por ano, com vencimento em dezembro, além da mensalidade.",nao:"O cliente optou por parcelar a parcela anual (13º) ao longo do ano, paga junto com as mensalidades, sem cobrança adicional em dezembro."};
+const PARC_ANUAL_CT={sim:"Além dos honorários mensais, o CONTRATANTE pagará a parcela anual (13º), cobrada uma vez por ano, com vencimento em dezembro, conforme a proposta comercial.",nao:"O CONTRATANTE optou por parcelar a parcela anual (13º) ao longo do ano, que será paga junto com os honorários mensais, não havendo cobrança adicional em dezembro."};
+function precoParcelaAnualHTML(S){ const k=precoParcelaAnual(S); return k?`<div style="margin-top:14px;padding:12px 16px;border-left:4px solid #006789;background:#eef6f8;border-radius:8px;font-size:14px"><b>Parcela anual (13º):</b> ${k==="sim"?"Sim":"Não, parcelada no ano"}<div style="margin-top:4px;color:#33424a">${PARC_ANUAL_PROP[k]}</div></div>`:""; }
 
 function precoProposta(){ const S=PRECO_ST, t=precoTotais(); const hoje=new Date(); const val=new Date(hoje.getTime()+S.validade*864e5);
  const cli=S.negocio?(S.negocio.contato_nome||S.negocio.empresa_nome||S.negocio.titulo):"";
@@ -6411,7 +6418,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:9px 0;border
 <div class="sec"><h2>Plano escolhido</h2>${S.cesta.map(c=>`<div class="plano" style="--c:${e((PRECO_DB[c.arq]&&(PRECO_DB[c.arq].P.planos.find(p=>p.id===c.planoId)||{}).cor)||"#006789")}"><div class="t"><div><b>${e(c.plano)}</b><div style="font-size:13px;color:#5b6770">${e(c.produto)}</div></div><div class="v">${precoMoeda(c.valor)}<span style="font-size:13px;color:#5b6770;font-weight:400">/mês</span></div></div>
  ${c.inclusos.length?`<ul>${c.inclusos.map(x=>`<li>${e(cap(x))}</li>`).join("")}</ul>`:""}</div>`).join("")}</div>
 ${t.extrasM.length||t.extrasU.length?`<div class="sec"><h2>Serviços adicionais</h2><table>${t.extrasM.map(x=>`<tr><td>${e(cap(x.nome))}<br><small style="color:#5b6770">mensal</small></td><td class="r">${precoMoeda(x.total)}/mês</td></tr>`).join("")}${t.extrasU.map(x=>`<tr><td>${e(cap(x.nome))}<br><small style="color:#5b6770">${x.desconto?"desconto nos avulsos":x.livre||!(x.qtd>1)?"cobrança única":x.qtd+" × "+precoMoeda(precoNum(x.valor))}</small></td><td class="r">${precoMoeda(x.total)}</td></tr>`).join("")}</table></div>`:""}
-<div class="sec"><h2>Investimento</h2><div class="tot"><div><span>Mensalidade</span><b>${precoMoeda(t.mensal)}</b></div><div><span>Serviços avulsos</span><b>${precoMoeda(t.avulso)}</b>${t.avulso&&S.parcelas>1?`<div style="font-size:13px;color:#5b6770;margin-top:4px">em ${S.parcelas}x de ${precoMoeda(t.avulso/S.parcelas)}</div>`:""}</div></div></div>
+<div class="sec"><h2>Investimento</h2><div class="tot"><div><span>Mensalidade</span><b>${precoMoeda(t.mensal)}</b></div><div><span>Serviços avulsos</span><b>${precoMoeda(t.avulso)}</b>${t.avulso&&S.parcelas>1?`<div style="font-size:13px;color:#5b6770;margin-top:4px">em ${S.parcelas}x de ${precoMoeda(t.avulso/S.parcelas)}</div>`:""}</div></div>${precoParcelaAnualHTML(S)}</div>
 ${S.obs?`<div class="sec"><h2>Observações</h2><div class="obs">${e(S.obs)}</div></div>`:""}
 <div class="rod">Proposta válida até ${val.toLocaleDateString("pt-BR")}. Valores sujeitos a revisão se houver mudança no faturamento, no regime tributário ou no volume de operações informado.<br>Resilcon Contabilidade Consultiva · WhatsApp (11) 97414-4223 · resilcon.com.br</div>
 </div></body></html>`;
@@ -6497,7 +6504,7 @@ function ctDataBR(iso){ if(!iso) return ""; const [a,m,d]=String(iso).slice(0,10
 function ctVariaveis(f,cfg){ const v={...cfg}; let hoje=new Date(); if(f&&/^\d{4}-\d{2}-\d{2}$/.test(f.inicio||"")){ const x=new Date(f.inicio+"T12:00"); if(!isNaN(x)&&x>hoje) hoje=x; }
  Object.assign(v,{DIA_ATUAL:String(hoje.getDate()).padStart(2,"0"),MES_ATUAL:CT_MESES[hoje.getMonth()],ANO_ATUAL:String(hoje.getFullYear())});
  ["CLIENTE_NOME","CLIENTE_CPF","CLIENTE_RG","CLIENTE_ESTADO_CIVIL","CLIENTE_E-MAIL","CLIENTE_TELEFONE","CLIENTE_EMPRESA_NOME","CLIENTE_EMPRESA_DOCUMENTO","CLIENTE_LOGRADOURO","CLIENTE_NUMERO","CLIENTE_COMPLEMENTO","CLIENTE_BAIRRO","CLIENTE_CIDADE","CLIENTE_UF","CLIENTE_CEP"].forEach(k=>v[k]=f.cli[k]||"");
- v.DATA_VIGENCIA_DE=ctDataBR(f.inicio); v.DATA_VIGENCIA_ATE=ctDataBR(f.fim);
+ v.PARCELA_ANUAL_TEXTO=PARC_ANUAL_CT[f.parcela_anual]||""; v.DATA_VIGENCIA_DE=ctDataBR(f.inicio); v.DATA_VIGENCIA_ATE=ctDataBR(f.fim);
  const c=f.cesta||[], bpo=x=>/^bp/.test(x.arq||""); const pc=c.filter(x=>!bpo(x)), pb=c.filter(bpo);
  const ex=f.extras||[], exB=ex.filter(bpo), exC=ex.filter(x=>!bpo(x)); const tot=e=>(precoNum(e.valor)||0)*(Number(e.qtd)||1);
  const linhaEx=e=>`${e.nome} – ${precoMoeda(tot(e))}${e.cobranca==="mensal"?" por mês":e.cobranca==="hora"?` (${e.qtd} h)`:e.cobranca==="volume"?` (${e.qtd} un.)`:" (cobrança única)"}`;
@@ -6633,10 +6640,10 @@ async function ctGerar(opts){
    msg(`${n} campo(s) preenchido(s)${(data.documentos||[]).length?" a partir de: "+data.documentos.join(", "):""}. Confira os campos em verde.${falta.length?" Não achei: "+falta.join(", ")+". Digite nos campos abaixo.":""}`);
    (data.avisos||[]).filter(Boolean).forEach(a=>crmToast(a));
   }catch(e){ msg(""); const loc=ctLerLocal(texto); if(Object.keys(loc).length){ const n=aplicar(loc,null,"texto",false); msg(`${n} campo(s) lidos do texto. A leitura de documentos falhou, preencha o restante à mão.`); } else crmToast(await ctErroFn(e)); } b.disabled=false; b.textContent="Ler e preencher"; };
- const ctx=()=>{ const p=st.proposta||{}; return {cesta:p.cesta||[],extras:p.extras||[],inclusos:[...new Set((p.cesta||[]).flatMap(x=>x.inclusos||[]))]}; };
+ const ctx=()=>{ const p=st.proposta||{}; return {parcela_anual:p.parcela_anual||"",cesta:p.cesta||[],extras:p.extras||[],inclusos:[...new Set((p.cesta||[]).flatMap(x=>x.inclusos||[]))]}; };
  const pintaProp=()=>{ const p=st.proposta; m.querySelector("#gProp").innerHTML=p&&p.cesta&&p.cesta.length?`<b>Proposta usada:</b> ${p.cesta.map(c=>esc(c.plano)+" "+precoMoeda(c.valor)+"/mês").join(" + ")}${(p.extras||[]).length?` · ${p.extras.length} extra(s)`:""}. Os serviços do plano entram sozinhos no contrato.`
   :`Este negócio ainda não tem proposta salva. Monte no Simulador de planos e clique em "Salvar no negócio" para o contrato puxar o plano e os valores.`; };
- const doc=async(barra,marcar)=>{ const mod=await ctModelo(st.modelo); const c=ctx(); const v=ctVariaveis({cli:st.cli,inicio:st.inicio,fim:st.fim,cesta:c.cesta,extras:c.extras},cfg); return {mod,v,html:ctDocumento(mod,v,{...c,barra},marcar)}; };
+ const doc=async(barra,marcar)=>{ const mod=await ctModelo(st.modelo); const c=ctx(); const v=ctVariaveis({cli:st.cli,inicio:st.inicio,fim:st.fim,cesta:c.cesta,extras:c.extras,parcela_anual:c.parcela_anual},cfg); return {mod,v,html:ctDocumento(mod,v,{...c,barra},marcar)}; };
  let t=null; const prevLento=()=>{ clearTimeout(t); t=setTimeout(async()=>{ try{ m.querySelector("#gPrev").srcdoc=(await doc(false,true)).html; }catch(e){ crmToast(crmErro(e)); } },350); };
  const carregarNeg=async id=>{ st.negocio=id; st.oNeg=null; st.contato=null; if(!id){ pintaProp(); pintaCli(); prevLento(); return; }
   try{ const fi=await crmRpc("crm_dados",{p_secao:"ficha",p_param:{negocio:id}}); const o=(fi.negocios||[]).find(x=>x.id===id)||{}; const c=fi.contato||{}; st.oNeg=o; st.contato=c;
@@ -6789,6 +6796,9 @@ function ctRenderBloco(b,v,ctx,marcar){ ctx=ctx||{}; if(b.visible===false&&!ctx.
  const lgEmp=(capa)=>v&&v._LOGO?`<span class="ct-logo-emp ${capa&&escuro?"":"ct-logo-emp-fundo"}" style="--lgbg:${tema.primary}"><img src="${v._LOGO}" alt="${ctEsc(v._EMPRESA||"")}"></span>`:"";
  const marca=logo.url&&logo.showInAllBlocks&&!/capa|cabecalho/.test(b.type)?`<img class="ct-logo-mini" src="${ctEsc(logo.url)}" alt="">`:"";
  const paras=t=>ctTxt(t,v,marcar).split(/(?:<br>){2,}/).map(p=>`<p>${p}</p>`).join("");
+ const parasCl=t=>{ const ps=ctTxt(t,v,marcar).split(/(?:<br>){2,}/); const pa=v&&v.PARCELA_ANUAL_TEXTO;
+  if(pa&&!ps.some(x=>/^\s*(<[^>]+>)*\s*3\.2\.2\./.test(x))){ let i=ps.findIndex(x=>/^\s*(<[^>]+>)*\s*3\.2\.1\./.test(x)); if(i<0) i=ps.findIndex(x=>/^\s*(<[^>]+>)*\s*3\.2\./.test(x)); if(i>=0) ps.splice(i+1,0,"3.2.2. "+ctEsc(pa)); }
+  return ps.map(x=>`<p>${x}</p>`).join(""); };
  const lista=(arr)=>`<ul class="ct-lista">${arr.map(x=>`<li>${T(typeof x==="string"?x:(x.name||x.nome||x.title||""))}</li>`).join("")}</ul>`;
  const img=(u,cls)=>u?`<img class="ct-img ${cls||""}" src="${ctEsc(u)}" alt="">`:(ctx.canvas?`<div class="ct-img ct-img-vazia ${cls||""}">Escolha uma imagem no painel</div>`:"");
  let h="";
@@ -6798,7 +6808,7 @@ function ctRenderBloco(b,v,ctx,marcar){ ctx=ctx||{}; if(b.visible===false&&!ctx.
    if(bgImg){ const op=(Number(st.overlayOpacity)||40)/100; css+=`background-image:linear-gradient(rgba(0,0,0,${op}),rgba(0,0,0,${op})),url('${ctEsc(bgImg)}');background-size:cover;background-position:${st.focalPoint||"center"};color:#fff;`; }
    css+=`min-height:${alt}px;display:flex;flex-direction:column;justify-content:center;text-align:${al};border-bottom:8px solid ${tema.primary};`;
    h=`${v&&v._LOGO?`<div class="ct-logo-l" style="text-align:${al==="left"?"left":"center"}">${lgEmp(true)}</div>`:logo.url?`<div class="ct-logo-l" style="text-align:${logo.position==="left"?"left":logo.position==="center"?"center":"right"}">${lg()}</div>`:""}<div class="ct-k">${T(c.companyName)}</div><h1>${T(c.title)}</h1>${c.subtitle?`<p class="ct-sub">${T(c.subtitle)}</p>`:""}
-    <div class="ct-capa-cli">${c.clientName?`Cliente: <b>${T(c.clientName)}</b>`:""}${c.date?`<br><small>${T(c.date)}</small>`:""}${c.vigencia?`<br><small>Vigência: ${T(c.vigencia)}</small>`:""}</div>`; break; }
+    <div class="ct-capa-cli">${c.clientName?`Cliente: <b>${T(c.clientName)}</b>`:""}${c.date?`<br><small>${T(c.date)}</small>`:""}</div>`; break; }
   case "cabecalho-contrato": h=`<div class="ct-cab ${va==="centro"?"centro":""} ${logo.position==="left"?"esq":""}"><div><h2 class="ct-cab-t">${T(c.companyName)}</h2>${c.tagline?`<p>${T(c.tagline)}</p>`:""}</div>${v&&v._LOGO?lgEmp(false):lg()}</div>`; break;
   case "partes": h=`<div class="ct-grid ${va==="side"?"ct-g2":"ct-g1"}"><div class="ct-card ct-parte"><b>${T(c.labelContratante||"CONTRATANTE")}</b><p style="text-align:${c.textAlignContratante||"justify"}">${T(c.textoContratante)}</p></div>
    <div class="ct-card ct-parte"><b>${T(c.labelContratada||"CONTRATADA")}</b><p style="text-align:${c.textAlignContratada||"justify"}">${T(c.textoContratada)}</p></div></div>`; break;
@@ -6815,8 +6825,8 @@ function ctRenderBloco(b,v,ctx,marcar){ ctx=ctx||{}; if(b.visible===false&&!ctx.
    h=tit(c.title)+(va==="cards"?`<div class="ct-grid">${ex.map(e=>`<div class="ct-card"><b>${T(e.name)}</b><div class="ct-preco">${T(e.price)}</div></div>`).join("")}</div>`
     :`<table class="ct-tab">${ex.map(e=>`<tr><td>${T(e.name)}</td><td class="r">${T(e.price)}</td></tr>`).join("")}</table>`); break; }
   case "clausulas": h=tit(c.title)+(c.clauses||[]).map((k,j)=>{ const n=k.number||String(j+1); return va==="lateral"
-    ?`<div class="ct-clausula lat"><span class="ct-num">${ctEsc(n)}</span><div>${k.title?`<h3>${T(k.title)}</h3>`:""}<div style="text-align:${k.textAlign||"justify"}">${paras(k.text)}</div></div></div>`
-    :`<div class="ct-clausula">${k.title?`<h3>${ctEsc(n)}. ${T(k.title)}</h3>`:""}<div style="text-align:${k.textAlign||"justify"}">${paras(k.text)}</div></div>`; }).join(""); break;
+    ?`<div class="ct-clausula lat"><span class="ct-num">${ctEsc(n)}</span><div>${k.title?`<h3>${T(k.title)}</h3>`:""}<div style="text-align:${k.textAlign||"justify"}">${parasCl(k.text)}</div></div></div>`
+    :`<div class="ct-clausula">${k.title?`<h3>${ctEsc(n)}. ${T(k.title)}</h3>`:""}<div style="text-align:${k.textAlign||"justify"}">${parasCl(k.text)}</div></div>`; }).join(""); break;
   case "info-garantias": h=tit(c.title)+`<div class="${va==="cards"?"ct-grid":""}">${(c.items||[]).map(i=>`<div class="${va==="cards"?"ct-card":"ct-item"}"><b>${T(i.title)}</b><p style="text-align:${i.textAlign||i.descriptionAlign||"left"}">${T(i.description)}</p></div>`).join("")}</div>`; break;
   case "pagamento-contrato": { const ks=[["Formas de pagamento",c.methods],["Vencimento",c.dueDate],...(c.campos||[]).map(x=>[x.label,x.value])].filter(x=>x[1]);
    h=tit(c.title)+(va==="lista"?`<dl class="ct-dl">${ks.map(([a,b2])=>`<div><dt>${T(a)}</dt><dd>${T(b2)}</dd></div>`).join("")}</dl>`:`<div class="ct-grid ct-kpis">${ks.map(([a,b2])=>`<div class="ct-card"><span>${T(a)}</span><b>${T(b2)}</b></div>`).join("")}</div>`)+(c.terms?`<p class="ct-obs">${T(c.terms)}</p>`:""); break; }
@@ -9834,7 +9844,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:9px 0;border
 <div class="sec"><h2>Plano escolhido</h2>${S.cesta.map(c=>`<div class="plano" style="--c:${e((PRECO_DB[c.arq]&&(PRECO_DB[c.arq].P.planos.find(p=>p.id===c.planoId)||{}).cor)||"#006789")}"><div class="t"><div><b>${e(c.plano)}</b><div style="font-size:13px;color:#5b6770">${e(c.produto)}</div></div><div class="v">${precoMoeda(c.valor)}<span style="font-size:13px;color:#5b6770;font-weight:400">/mês</span></div></div>
  ${c.inclusos.length?`<ul>${c.inclusos.map(x=>`<li>${e(cap(x))}</li>`).join("")}</ul>`:""}</div>`).join("")}</div>
 ${t.extrasM.length||t.extrasU.length?`<div class="sec"><h2>${[...t.extrasM,...t.extrasU].some(x=>x.desconto)?"Ajustes e serviços adicionais":"Serviços adicionais"}</h2><table>${t.extrasM.map(x=>`<tr><td>${e(x.livre?x.nome:cap(x.nome))}<br><small style="color:#5b6770">mensal</small></td><td class="r">${precoMoeda(x.total)}/mês</td></tr>`).join("")}${t.extrasU.map(x=>`<tr><td>${e(x.livre?x.nome:cap(x.nome))}<br><small style="color:#5b6770">${x.desconto?"desconto nos avulsos":x.livre||!(x.qtd>1)?"cobrança única":x.qtd+" × "+precoMoeda(precoNum(x.valor))}</small></td><td class="r">${precoMoeda(x.total)}</td></tr>`).join("")}</table></div>`:""}
-<div class="sec"><h2>Investimento</h2><div class="tot"><div><span>Mensalidade</span><b>${precoMoeda(t.mensal)}</b></div><div><span>Serviços avulsos</span><b>${precoMoeda(t.avulso)}</b>${t.avulso&&S.parcelas>1?`<div style="font-size:13px;color:#5b6770;margin-top:4px">em ${S.parcelas}x de ${precoMoeda(t.avulso/S.parcelas)}</div>`:""}</div></div></div>
+<div class="sec"><h2>Investimento</h2><div class="tot"><div><span>Mensalidade</span><b>${precoMoeda(t.mensal)}</b></div><div><span>Serviços avulsos</span><b>${precoMoeda(t.avulso)}</b>${t.avulso&&S.parcelas>1?`<div style="font-size:13px;color:#5b6770;margin-top:4px">em ${S.parcelas}x de ${precoMoeda(t.avulso/S.parcelas)}</div>`:""}</div></div>${precoParcelaAnualHTML(S)}</div>
 ${S.obs?`<div class="sec"><h2>Observações</h2><div class="obs">${e(S.obs)}</div></div>`:""}
 <div class="sec"><h2>De acordo</h2><p style="margin:0;font-size:13.5px;color:#33414a">As partes concordam com as condições desta proposta. A assinatura do cliente é feita de forma digital.</p>${B.ass}</div>
 <div class="rod">Proposta válida até ${val.toLocaleDateString("pt-BR")}. Valores sujeitos a revisão se houver mudança no faturamento, no regime tributário ou no volume de operações informado.<br>${e(B.cfg.CONTABILIDADE_NOME)} · CNPJ ${e(B.cfg.CONTABILIDADE_CNPJ)} · WhatsApp (11) 97414-4223 · resilcon.com.br</div>
