@@ -839,7 +839,7 @@ const NF_ST = {
 };
 const nfChip = (s) => { const x = NF_ST[s] || [s, ""]; return `<span class="chip ${x[1]}">${esc(x[0])}</span>`; };
 const REGIMES = [["mei", "MEI"], ["simples", "Simples Nacional"], ["presumido", "Lucro Presumido"], ["real", "Lucro Real"]];
-const PROVEDORES = [["simulador", "Simulador (teste, sem valor fiscal)"], ["notagateway", "Nota Gateway"], ["focus", "Focus NFe"], ["nuvemfiscal", "Nuvem Fiscal"], ["plugnotas", "PlugNotas"], ["nacional", "Direto no Portal Nacional"]];
+const PROVEDORES = [["simulador", "Simulador (teste, sem valor fiscal)"], ["notagateway", "Nota Gateway"], ["focus", "Focus NFe"], ["nuvemfiscal", "Nuvem Fiscal"], ["plugnotas", "PlugNotas"], ["nacional", "Emissor Nacional (direto, pela ponte da Resilcon)"]];
 const opcoes = (lista, v) => lista.map(([k, n]) => `<option value="${k}" ${String(v) === k ? "selected" : ""}>${esc(n)}</option>`).join("");
 const mesAtual = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
 if (!S.nf) S.nf = { vista: "notas", filtro: "", mes: mesAtual() };
@@ -896,6 +896,7 @@ function desenharNotas() {
   }
   el.innerHTML = `${nf.erro ? `<div class="aviso">${esc(nf.erro)}</div>` : ""}
     ${(() => { const v = (nf.certs || []).filter((c) => Number(c.dias_restantes) <= 30); return v.length ? `<div class="aviso">Certificado A1 vencendo ou vencido: ${v.map((c) => `${esc(c.razao_social)} (${Number(c.dias_restantes) < 0 ? "vencido" : "vence em " + c.dias_restantes + " dias"})`).join(", ")}. Troque no cadastro da empresa.</div>` : ""; })()}
+    ${(() => { const p = r.ponte || {}; if (!p.necessaria) return ""; if (p.segundos == null) return '<div class="aviso">A ponte do servidor da Resilcon nunca se conectou. Notas pelo Emissor Nacional não saem sem ela.</div>'; return p.segundos > 180 ? `<div class="aviso">A ponte do servidor (${esc(p.maquina || "")}) está sem dar sinal há ${Math.round(p.segundos / 60)} min. As notas pelo Emissor Nacional ficam na fila até ela voltar. Confira se o servidor está ligado e com internet.</div>` : ""; })()}
     ${r.emissao_ativa === false ? '<div class="aviso">A emissão está pausada. Pedidos confirmados ficam na fila até ligar de novo.</div>' : ""}
     <div class="aud-cards">
       ${kp("Notas emitidas no mês", m.autorizadas || 0, brl(m.valor_autorizado || 0, true), "autorizada")}
@@ -984,7 +985,13 @@ async function abrirEmpresaNF(cnpj) {
   m.corpo.innerHTML = `${busca}<div class="duas" style="margin-top:10px"><div class="card"><div class="cab"><h3>Cadastro</h3></div>
       ${campoNF("eCnpj", "CNPJ", e.cnpj ? doc(e.cnpj) : "", "text", nova ? "" : "disabled")}${campoNF("eRazao", "Razão social", e.razao_social)}${campoNF("eFant", "Nome fantasia", e.nome_fantasia)}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("eIm", "Inscrição municipal", e.inscricao_municipal)}${campoNF("eIbge", "Município (código IBGE)", e.municipio_ibge, "text", 'maxlength="7" placeholder="3550308 = São Paulo"')}</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("eUf", "UF", e.uf, "text", 'maxlength="2"')}${seleNF("eReg", "Regime", REGIMES, e.regime)}</div></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("eUf", "UF", e.uf, "text", 'maxlength="2"')}${seleNF("eReg", "Regime", REGIMES, e.regime)}</div>
+      <div class="cab" style="margin-top:8px"><h3>Dados fiscais da nota</h3></div>
+      ${seleNF("eOp", "Situação no Simples Nacional", [["", "Escolha"], ["3", "ME/EPP optante do Simples"], ["2", "MEI"], ["1", "Não optante (Presumido/Real)"]], e.op_simp_nac != null ? String(e.op_simp_nac) : "")}
+      <div id="eSN" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${seleNF("eApur", "Apuração dos tributos (ME/EPP)", [["1", "Tudo pelo Simples"], ["2", "ISS fora do Simples"], ["3", "Federais e ISS fora do Simples"]], String(e.reg_ap_trib_sn ?? 1))}${campoNF("ePSN", "% aproximado de tributos (Simples)", e.p_tot_trib_sn != null ? String(e.p_tot_trib_sn).replace(".", ",") : "", "text", 'placeholder="ex.: 6,00"')}</div>
+      <div id="eNO" style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${campoNF("ePF", "% tributos federais", e.p_tot_trib_fed != null ? String(e.p_tot_trib_fed).replace(".", ",") : "")}${campoNF("ePE", "% estaduais", e.p_tot_trib_est != null ? String(e.p_tot_trib_est).replace(".", ",") : "")}${campoNF("ePM", "% municipais", e.p_tot_trib_mun != null ? String(e.p_tot_trib_mun).replace(".", ",") : "")}</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">${campoNF("eSerie", "Série da DPS (exclusiva do motor)", e.serie_dps || "70", "text", 'maxlength="5"')}${campoNF("eFone", "Telefone na nota", e.fone)}${campoNF("eMail", "E-mail na nota", e.email_nota)}</div>
+      <div class="mini">A série não pode ser usada em outro emissor (o emissor do site do governo usa a 900). Próximo número da DPS: ${esc(e.proximo_dps || 1)}.</div></div>
     <div class="card"><div class="cab"><h3>Emissão</h3></div>
       ${seleNF("eProv", "Provedor", PROVEDORES, e.provedor)}${seleNF("eAmb", "Ambiente", [["homologacao", "Homologação (teste)"], ["producao", "Produção"]], e.ambiente)}
       ${seleNF("eCert", "Certificado", [["procurador_resilcon", "e-CNPJ da Resilcon (procuração)"], ["proprio", "Certificado A1 da empresa"]], e.certificado)}
@@ -996,6 +1003,9 @@ async function abrirEmpresaNF(cnpj) {
       <button class="btn-dest" id="eSalvar">Salvar empresa</button></div></div>
     ${nova ? '<div class="mini" style="margin-top:10px">Depois de salvar, abra a empresa de novo para cadastrar os serviços.</div>' : `<div class="card" style="margin-top:14px"><div class="cab"><h3>Serviços</h3><button class="ic-btn" id="svNovo" style="width:auto;padding:0 12px;font-size:12.5px">Novo serviço</button></div><div id="svLista">${svLista()}</div></div>
     <div class="card" style="margin-top:14px"><div class="cab"><h3>Certificado A1 (cofre)</h3></div><div id="cfBox"><div class="mini">Carregando…</div></div></div>`}`;
+  const opSel = m.fundo.querySelector("#eOp");
+  const ajustaOp = () => { const v = opSel.value; m.fundo.querySelector("#eSN").style.display = v === "3" ? "grid" : "none"; m.fundo.querySelector("#eNO").style.display = v === "1" || v === "2" ? "grid" : "none"; };
+  opSel.onchange = ajustaOp; ajustaOp();
   const bq = m.fundo.querySelector("#eBusca");
   if (bq) { let tm; bq.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
     const q = bq.value.trim(), res = m.fundo.querySelector("#eRes"); if (q.length < 3) { res.innerHTML = "Digite pelo menos 3 letras."; return; }
@@ -1008,7 +1018,17 @@ async function abrirEmpresaNF(cnpj) {
     const ibge = valNF(m, "eIbge"); if (ibge && !/^\d{7}$/.test(ibge)) { alert("O código IBGE do município tem 7 dígitos."); return; }
     const dados = { razao_social: valNF(m, "eRazao"), nome_fantasia: valNF(m, "eFant"), inscricao_municipal: valNF(m, "eIm"), municipio_ibge: ibge, uf: (valNF(m, "eUf") || "").toUpperCase(),
       regime: valNF(m, "eReg"), provedor: valNF(m, "eProv"), ambiente: valNF(m, "eAmb"), certificado: valNF(m, "eCert"), procuracao_valida_ate: valNF(m, "eProc"),
-      limite_valor_nota: numBR(valNF(m, "eLim")) || 10000, limite_mensal: valNF(m, "eLimM") ? numBR(valNF(m, "eLimM")) : "", telefones_autorizados: valNF(m, "eTel"), observacoes: valNF(m, "eObs"), ativo: valNF(m, "eAtivo") };
+      limite_valor_nota: numBR(valNF(m, "eLim")) || 10000, limite_mensal: valNF(m, "eLimM") ? numBR(valNF(m, "eLimM")) : "", telefones_autorizados: valNF(m, "eTel"), observacoes: valNF(m, "eObs"), ativo: valNF(m, "eAtivo"),
+      op_simp_nac: valNF(m, "eOp") ? Number(valNF(m, "eOp")) : "", reg_ap_trib_sn: valNF(m, "eOp") === "3" ? Number(valNF(m, "eApur")) : "",
+      p_tot_trib_sn: valNF(m, "ePSN") ? numBR(valNF(m, "ePSN")) : "", p_tot_trib_fed: valNF(m, "ePF") ? numBR(valNF(m, "ePF")) : "",
+      p_tot_trib_est: valNF(m, "ePE") ? numBR(valNF(m, "ePE")) : "", p_tot_trib_mun: valNF(m, "ePM") ? numBR(valNF(m, "ePM")) : "",
+      serie_dps: valNF(m, "eSerie") || "70", fone: (valNF(m, "eFone") || "").replace(/\D/g, ""), email_nota: valNF(m, "eMail") };
+    if (dados.provedor === "nacional") {
+      if (!dados.op_simp_nac) { alert("Informe a situação da empresa no Simples Nacional."); return; }
+      if (!dados.municipio_ibge) { alert("Informe o código IBGE do município."); return; }
+      if (dados.op_simp_nac === 3 && !(dados.p_tot_trib_sn > 0)) { alert("Informe o percentual aproximado de tributos do Simples."); return; }
+      if (!/^([0-9]{1,4}|[0-8][0-9]{4})$/.test(dados.serie_dps) || dados.serie_dps === "900") { alert("Série inválida. Use números de até 5 dígitos e evite a 900, usada pelo emissor do site do governo."); return; }
+    }
     if (dados.ativo && dados.ambiente === "producao" && dados.provedor === "simulador") { alert("O simulador não emite nota de verdade. Escolha o provedor real para usar produção."); return; }
     if (dados.ativo && dados.ambiente === "producao" && !confirm("Habilitar em PRODUÇÃO? As notas emitidas terão validade fiscal.")) return;
     const bt = m.fundo.querySelector("#eSalvar"); bt.disabled = true; bt.textContent = "Salvando…";
@@ -1067,6 +1087,8 @@ function abrirServico(cnpj, s) {
     ${campoNF("sDesc", "Descrição padrão da nota", s.descricao_padrao)}
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${campoNF("sCod", "Código de tributação nacional", s.codigo_tributacao_nacional, "text", 'maxlength="6" placeholder="6 dígitos"')}${campoNF("sItem", "Item da LC 116", s.item_lista, "text", 'placeholder="17.01"')}${campoNF("sMun", "Código municipal (se houver)", s.codigo_municipal)}</div>
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${campoNF("sCnae", "CNAE", s.cnae)}${campoNF("sAliq", "Alíquota do ISS (%)", s.aliquota_iss != null ? (Number(s.aliquota_iss) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : "", "text", 'placeholder="2 ou 5"')}</div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${campoNF("sNbs", "NBS (9 dígitos)", s.codigo_nbs, "text", 'maxlength="12" placeholder="ex.: 113031000"')}${seleNF("sTrib", "Tributação do ISS", [["1", "Tributável"], ["2", "Imunidade"], ["3", "Exportação de serviço"], ["4", "Não incidência"]], String(s.trib_issqn ?? 1))}</div>
+    <div class="mini" style="margin-bottom:6px">No Simples (tudo pelo Simples) a alíquota não vai na nota: ela só é usada na prévia e quando o ISS é retido.</div>
     <label class="mini" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="sRet" ${s.iss_retido ? "checked" : ""}> ISS retido pelo tomador</label>
     <label class="mini" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="sPad" ${s.padrao ? "checked" : ""}> Serviço padrão da empresa</label>
     <label class="mini" style="display:flex;gap:8px;align-items:center;margin:4px 0 14px"><input type="checkbox" id="sAtv" ${s.ativo ? "checked" : ""}> Ativo</label>
@@ -1074,7 +1096,9 @@ function abrirServico(cnpj, s) {
   m.fundo.querySelector("#sSalvar").onclick = async () => {
     const aliq = valNF(m, "sAliq");
     const dados = { apelido: valNF(m, "sApel"), descricao_padrao: valNF(m, "sDesc"), codigo_tributacao_nacional: valNF(m, "sCod"), item_lista: valNF(m, "sItem"), codigo_municipal: valNF(m, "sMun"),
-      cnae: valNF(m, "sCnae"), aliquota_iss: aliq === "" ? "" : numBR(aliq) / 100, iss_retido: valNF(m, "sRet"), padrao: valNF(m, "sPad"), ativo: valNF(m, "sAtv") };
+      cnae: valNF(m, "sCnae"), aliquota_iss: aliq === "" ? "" : numBR(aliq) / 100, iss_retido: valNF(m, "sRet"), padrao: valNF(m, "sPad"), ativo: valNF(m, "sAtv"),
+      codigo_nbs: (valNF(m, "sNbs") || "").replace(/\D/g, ""), trib_issqn: Number(valNF(m, "sTrib") || 1) };
+    if (dados.codigo_nbs && dados.codigo_nbs.length !== 9) { alert("O código NBS tem 9 dígitos (ex.: 1.1303.10.00 = 113031000)."); return; }
     if (!dados.apelido || !dados.descricao_padrao) { alert("Informe o nome e a descrição padrão."); return; }
     if (dados.codigo_tributacao_nacional && !/^\d{6}$/.test(dados.codigo_tributacao_nacional)) { alert("O código de tributação nacional tem 6 dígitos."); return; }
     if (dados.aliquota_iss !== "" && !(dados.aliquota_iss >= 0 && dados.aliquota_iss <= 0.05)) { alert("A alíquota do ISS vai de 0% a 5%."); return; }
