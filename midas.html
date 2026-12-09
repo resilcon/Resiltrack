@@ -859,11 +859,12 @@ function telaNotas() { return `<div id="nfArea"><div class="vazio">Carregando no
 async function carregarNotas() {
   const nf = S.nf;
   try {
-    const [r, l] = await Promise.all([
+    const [r, l, cf] = await Promise.all([
       motor({ acao: "resumo" }),
       nf.vista === "empresas" ? motor({ acao: "empresas" }) : motor({ acao: "pedidos", status: nf.filtro, mes: nf.mes }),
+      motor({ acao: "certificados" }).catch(() => ({ itens: [] })),
     ]);
-    nf.resumo = r; nf.lista = l.itens || []; nf.erro = null;
+    nf.resumo = r; nf.lista = l.itens || []; nf.certs = cf.itens || []; nf.erro = null;
   } catch (e) { nf.erro = e.message; }
   desenharNotas();
 }
@@ -894,6 +895,7 @@ function desenharNotas() {
       </tbody></table></div>` : '<div class="vazio">Nenhuma empresa habilitada ainda. Use "Habilitar empresa".</div>';
   }
   el.innerHTML = `${nf.erro ? `<div class="aviso">${esc(nf.erro)}</div>` : ""}
+    ${(() => { const v = (nf.certs || []).filter((c) => Number(c.dias_restantes) <= 30); return v.length ? `<div class="aviso">Certificado A1 vencendo ou vencido: ${v.map((c) => `${esc(c.razao_social)} (${Number(c.dias_restantes) < 0 ? "vencido" : "vence em " + c.dias_restantes + " dias"})`).join(", ")}. Troque no cadastro da empresa.</div>` : ""; })()}
     ${r.emissao_ativa === false ? '<div class="aviso">A emissão está pausada. Pedidos confirmados ficam na fila até ligar de novo.</div>' : ""}
     <div class="aud-cards">
       ${kp("Notas emitidas no mês", m.autorizadas || 0, brl(m.valor_autorizado || 0, true), "autorizada")}
@@ -992,7 +994,8 @@ async function abrirEmpresaNF(cnpj) {
       ${campoNF("eObs", "Observações", e.observacoes)}
       <label class="mini" style="display:flex;gap:8px;align-items:center;margin:6px 0 12px"><input type="checkbox" id="eAtivo" ${e.ativo ? "checked" : ""}> Empresa habilitada para emitir</label>
       <button class="btn-dest" id="eSalvar">Salvar empresa</button></div></div>
-    ${nova ? '<div class="mini" style="margin-top:10px">Depois de salvar, abra a empresa de novo para cadastrar os serviços.</div>' : `<div class="card" style="margin-top:14px"><div class="cab"><h3>Serviços</h3><button class="ic-btn" id="svNovo" style="width:auto;padding:0 12px;font-size:12.5px">Novo serviço</button></div><div id="svLista">${svLista()}</div></div>`}`;
+    ${nova ? '<div class="mini" style="margin-top:10px">Depois de salvar, abra a empresa de novo para cadastrar os serviços.</div>' : `<div class="card" style="margin-top:14px"><div class="cab"><h3>Serviços</h3><button class="ic-btn" id="svNovo" style="width:auto;padding:0 12px;font-size:12.5px">Novo serviço</button></div><div id="svLista">${svLista()}</div></div>
+    <div class="card" style="margin-top:14px"><div class="cab"><h3>Certificado A1 (cofre)</h3></div><div id="cfBox"><div class="mini">Carregando…</div></div></div>`}`;
   const bq = m.fundo.querySelector("#eBusca");
   if (bq) { let tm; bq.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
     const q = bq.value.trim(), res = m.fundo.querySelector("#eRes"); if (q.length < 3) { res.innerHTML = "Digite pelo menos 3 letras."; return; }
@@ -1017,6 +1020,45 @@ async function abrirEmpresaNF(cnpj) {
     const sn = m.fundo.querySelector("#svNovo"); if (sn) sn.onclick = () => abrirServico(cnpj, null);
   };
   ligarSv();
+  if (!nova) cofreNF(m, cnpj);
+}
+// Cofre do certificado A1: o .pfx e a senha vão direto ao motor (função nfse-cofre), cifrados no Vault. Nada fica no navegador.
+async function cofreNF(m, cnpj) {
+  const box = m.fundo.querySelector("#cfBox"); if (!box) return;
+  let atual = null;
+  try { atual = ((await motor({ acao: "certificados" })).itens || []).find((c) => c.cnpj === cnpj) || null; }
+  catch (err) { box.innerHTML = `<div class="aviso">${esc(err.message)}</div>`; return; }
+  const dias = atual ? Number(atual.dias_restantes) : null;
+  const situ = !atual ? '<span class="chip al">Nenhum certificado no cofre</span>'
+    : `<span class="chip ${dias < 0 ? "ru" : dias <= 30 ? "al" : "ok"}">${dias < 0 ? "Vencido" : "Válido"} até ${dataBR(String(atual.valido_ate).slice(0, 10))}${dias >= 0 ? ` (${dias} dias)` : ""}</span>`;
+  box.innerHTML = `<div style="margin-bottom:10px">${situ}</div>
+    ${atual ? `<div class="mini" style="margin-bottom:12px">${esc(atual.titular)}<br>Emitido por ${esc(atual.emissor || "–")} · enviado por ${esc(atual.enviado_por || "–")} em ${dataBR(String(atual.criado_em).slice(0, 10))}${atual.usos ? ` · usado ${atual.usos} vez(es)` : ""}</div>` : ""}
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end">
+      <label class="mini" style="display:block;margin:0 0 10px">Arquivo do certificado (.pfx ou .p12)<input id="cfArq" type="file" accept=".pfx,.p12,application/x-pkcs12" style="width:100%;margin-top:4px;background:var(--card2);border:0;border-radius:10px;padding:8px 11px;font:inherit"></label>
+      <label class="mini" style="display:block;margin:0 0 10px">Senha do certificado<input id="cfSenha" type="password" autocomplete="new-password" style="width:100%;margin-top:4px;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit"></label></div>
+    <button class="btn-dest" id="cfSalvar">${atual ? "Trocar certificado" : "Guardar no cofre"}</button>
+    <div class="mini" style="margin-top:8px">O arquivo e a senha vão direto para o cofre do motor de notas, cifrados. Ninguém consegue baixar de volta, nem pelo painel. ${atual ? "Ao trocar, o certificado anterior é apagado do cofre." : ""}</div>
+    <div id="cfMsg" style="margin-top:8px"></div>`;
+  const bt = box.querySelector("#cfSalvar");
+  bt.onclick = async () => {
+    const arq = box.querySelector("#cfArq").files[0], senhaEl = box.querySelector("#cfSenha"), msg = box.querySelector("#cfMsg");
+    if (!arq) { alert("Escolha o arquivo .pfx do certificado."); return; }
+    if (!senhaEl.value) { alert("Digite a senha do certificado."); return; }
+    if (arq.size > 40000) { alert("Esse arquivo é grande demais para um certificado A1."); return; }
+    if (atual && !confirm("Trocar o certificado do cofre? O atual será apagado.")) return;
+    bt.disabled = true; bt.textContent = "Conferindo certificado…"; msg.innerHTML = "";
+    try {
+      const pfx = await new Promise((ok, falha) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => falha(new Error("Não consegui ler o arquivo.")); r.readAsDataURL(arq); });
+      const senha = senhaEl.value; senhaEl.value = "";
+      const r = await motor({ acao: "salvar_certificado", cnpj, pfx, senha });
+      box.querySelector("#cfArq").value = "";
+      msg.innerHTML = `<div class="aviso" style="background:var(--card2)">Certificado guardado: ${esc(r.certificado.titular)}, válido até ${dataBR(String(r.certificado.valido_ate).slice(0, 10))}.</div>`;
+      setTimeout(() => cofreNF(m, cnpj), 1500);
+    } catch (err) {
+      senhaEl.value = ""; bt.disabled = false; bt.textContent = atual ? "Trocar certificado" : "Guardar no cofre";
+      msg.innerHTML = `<div class="aviso">${esc(err.message)}</div>`;
+    }
+  };
 }
 function abrirServico(cnpj, s) {
   s = s || { ativo: true, padrao: false, iss_retido: false };
