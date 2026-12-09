@@ -6846,19 +6846,22 @@ h2{font-family:${f.tit};font-size:1.38em;line-height:1.25;margin:0 0 .75em;color
 .ct-aviso{font-size:.78em;background:#fff6d6;color:#6b5200;border-radius:8px;padding:6px 10px;margin:-.3em 0 .8em}
 mark{background:#fff2a8;color:#7a5b00;padding:0 2px;border-radius:3px}
 .ct-h{display:block;font-weight:700;margin:1.15em 0 .35em;color:var(--tit);break-after:avoid;text-align:left}.ct-rot{font-weight:700}
-.pgsp{display:none}table.pg{width:100%;border-collapse:collapse;border:0}table.pg td{padding:0;border:0}
+
+.resil section.ct-b.escuro{background:linear-gradient(120deg,#00647f 0%,#1f8fa9 55%,#4cc5d8 100%)!important;border-bottom-color:#4cc5d8!important}
+.resil section.ct-b:not(.escuro){--tit:#00506a!important}
+.resil section.ct-b.escuro .ct-card{background:rgba(255,255,255,.16)}
 .timbre{display:none}
 @media print{.ct-fundo{background:transparent;padding:0}.doc{box-shadow:none;max-width:none}
 section.ct-b{box-shadow:none;border-radius:12px;margin:0 0 7mm;break-inside:avoid;font-size:13.5px!important}
 section.ct-clausulas,section.ct-texto-livre,section.ct-info-garantias,section.ct-secao-conteudo{break-inside:auto}
 h1,h2,h3,.ct-h{break-after:avoid}.ct-clausula,.ct-item,.ct-card,.ct-lista li,.ct-img,.ct-tab tr{break-inside:avoid}
 .ct-clausula{break-inside:auto}.ct-livre p,.ct-clausula p,.ct-item p{orphans:3;widows:3}.ct-clausula p,.ct-livre p{margin:0 0 .5em}
-.ct-img{max-height:280px}
-.pgsp{display:block;height:14mm}table.pg>tbody>tr>td{padding:0 18mm}
-html.tb,body.tb{background-color:#fff}body.tb{background-image:var(--timbre);background-size:210mm 297mm;background-repeat:repeat-y;background-position:0 0}
-.tb .pgsp.top{height:41mm}.tb .pgsp.bot{height:38mm}.tb table.pg>tbody>tr>td{padding:0 20mm}
+.ct-img{max-height:200px}
+.pg{padding:16mm 18mm;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+html.tb,body.tb{background-color:#0b7391}body.tb{background-image:var(--timbre);background-size:210mm 297mm;background-repeat:repeat-y;background-position:0 0}
+.tb .pg{padding:41mm 20mm 38mm}.tb .ct-fim{break-before:page;min-height:216mm;display:flex;flex-direction:column;justify-content:space-between}.tb .ct-fim section.ct-assinaturas{margin-top:0}
 .tb section.ct-rodape-contrato{background:linear-gradient(90deg,#00647f,#2e9bb5 62%,#4cc5d8)!important;color:#fff!important;padding:14px 22px!important;margin-top:8mm}
-.tb section.ct-assinaturas{break-before:auto!important;margin-top:10mm}
+.tb .ct-fim section.ct-assinaturas{break-before:auto!important}
 .tb section.ct-lisa{background:transparent!important;padding-left:0!important;padding-right:0!important}
 .tb section.ct-cabecalho-contrato,.tb .ct-capa-contrato .ct-logo-l{display:none!important}
 .tb section.ct-capa-contrato{min-height:0!important;padding:34px 30px!important}
@@ -6876,11 +6879,12 @@ function ctDestacaTitulos(html){ const ini="(>|<br\\s*/?>)(\\s*)";
   .replace(new RegExp(ini+"(Atividade|Respons[áa]vel|Prazo|Condi[çc][õo]es|Data Limite):","g"),(m,a,sp,t)=>`${a}${sp}<span class="ct-rot">${t}:</span>`); }
 function ctDocumento(modelo,v,ctx,marcar){ ctx=ctx||{}; const tema=ctTema(modelo), logo=ctLogo(modelo); const f=ctFontes(tema.fontPairId);
  const blocos=ctBlocosDe(modelo).slice(); if(!ctx.canvas&&modelo.tipo!=="texto"&&!blocos.some(b=>b.type==="assinaturas"&&b.visible!==false)){ const ir=blocos.findIndex(b=>b.type==="rodape-contrato"&&b.visible!==false); const ass={id:"ass_auto",type:"assinaturas",visible:true,variant:"default",style:{padding:34},content:{}}; if(ir<0) blocos.push(ass); else blocos.splice(ir,0,ass); }
- const tb=!!ctx.barra&&!(v&&CT_ADAPTA[v._EMPRESA_ID]); const corpo=ctDestacaTitulos(ctAdaptaEmpresa(blocos.map(b=>ctRenderBloco(b,v,{...ctx,tema,logo},marcar)).join(""),v));
+ const tb=!!ctx.barra&&!(v&&CT_ADAPTA[v._EMPRESA_ID]); let corpo=ctDestacaTitulos(ctAdaptaEmpresa(blocos.map(b=>ctRenderBloco(b,v,{...ctx,tema,logo},marcar)).join(""),v));
+ if(tb){ const k=corpo.indexOf('<section class="ct-b ct-assinaturas'); if(k>=0) corpo=corpo.slice(0,k)+'<div class="ct-fim">'+corpo.slice(k)+'</div>'; }
  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${ctEsc(ctTroca(modelo.nome,v))}</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${f.g}&display=swap"><style>html,body{margin:0;background:${tema.bgSecondary}}${ctCss(tema,logo)}
 .bar{position:sticky;top:0;background:${tema.primary};color:#fff;padding:10px;text-align:center;font:14px Arial,sans-serif;z-index:5}.bar button{margin-left:10px;padding:8px 16px;border:0;border-radius:999px;font-weight:700;cursor:pointer}@media print{.bar{display:none}html,body{background:#fff}}
-@page{size:A4;margin:0}</style></head><body${tb?` class="tb" style="--timbre:url(${CT_TIMBRE})"`:""}>${ctx.barra?`<div class="bar">Para salvar em PDF, use Imprimir e escolha "Salvar como PDF". <button onclick="print()">Imprimir ou salvar PDF</button></div>`:""}<table class="pg"><thead><tr><td><div class="pgsp top"></div></td></tr></thead><tbody><tr><td><div class="ct-fundo"><div class="doc">${corpo}</div></div></td></tr></tbody><tfoot><tr><td><div class="pgsp bot"></div></td></tr></tfoot></table></body></html>`; }
+@page{size:A4;margin:0}</style></head><body${tb?` class="tb" style="--timbre:url(${CT_TIMBRE})"`:""}>${ctx.barra?`<div class="bar">Para salvar em PDF, use Imprimir e escolha "Salvar como PDF". <button onclick="print()">Imprimir ou salvar PDF</button></div>`:""}<div class="pg"><div class="ct-fundo"><div class="doc${(v&&CT_ADAPTA[v._EMPRESA_ID])?"":" resil"}">${corpo}</div></div></div></body></html>`; }
 
 // adapta os textos fixos do modelo à empresa contratada escolhida (v3.37): onde o modelo cita a Resilcon à mão,
 // troca pelo nome, site e e-mail da empresa. Só mexe no texto entre as tags (nunca em links de imagem).
