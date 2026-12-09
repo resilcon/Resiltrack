@@ -4022,7 +4022,7 @@ const CE_CAT={relacionamento:"Relacionamento",vendas:"Vendas",eventos:"Eventos",
 const CE_ST_REGUA={ativa:["good","Ativa"],pausada:["warn","Pausada"],rascunho:["neutral","Rascunho"],encerrada:["neutral","Encerrada"]};
 const CE_ST_ENVIO={fila:["neutral","Na fila"],enviado:["neutral","Enviado"],entregue:["good","Entregue"],devolvido:["crit","Devolvido"],reclamado:["crit","Spam"],rejeitado:["crit","Rejeitado"],atrasado:["warn","Atrasado"],falhou:["crit","Falhou"],suprimido:["neutral","Bloqueado"]};
 const CE_ST_CONT={ativo:["good","Ativo"],descadastrado:["neutral","Descadastrado"],devolvido:["crit","Devolvido"],reclamou:["crit","Marcou spam"],inativo:["warn","Inativo"]};
-const CE_SECOES=[["ce_campanhas","Campanhas","mega"],["ce_geral","Visão geral","mail"],["ce_reguas","Réguas","flow"],["ce_envios","Envios","send"],["ce_contatos","Contatos","users"]];
+const CE_SECOES=[["ce_campanhas","Campanhas","mega"],["ce_news","Comunicado no News","send"],["ce_geral","Visão geral","mail"],["ce_reguas","Réguas","flow"],["ce_envios","Envios","send"],["ce_contatos","Contatos","users"]];
 const CE_CACHE={};let ceCatFiltro="todas",ceReguaAberta=null,ceBuscaEnv="",ceBuscaCont="",ceTipoCont="todos",ceOpAberta=null,ceOcupado=false;
 
 function podeEmails(){ return isAdmin() || !!(ACCESS && (ACCESS.permissoes||[]).includes("emails")); }
@@ -4317,10 +4317,45 @@ Equipe Resilcon`,
 ];
 function erosFallbackCopy(txt){try{const ta=document.createElement("textarea");ta.value=txt;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.focus();ta.select();document.execCommand("copy");document.body.removeChild(ta);}catch(e){}}
 function erosCopiar(key,btn){const p=String(key).split(":"),it=EROS_CAMPANHA[+p[0]];if(!it)return;const tipo=p[1];let txt="";if(tipo==="email")txt="Assunto: "+it.email.assunto+"\n\n"+it.email.corpo;else if(tipo==="whats")txt=it.whats;else if(tipo==="video")txt=it.video;const done=()=>{const o=btn.textContent;btn.textContent="Copiado";ceAviso2(tipo==="email"?"E-mail copiado":tipo==="whats"?"WhatsApp copiado":"Roteiro copiado");setTimeout(()=>{if(btn.isConnected)btn.textContent=o;},1800);};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done).catch(()=>{erosFallbackCopy(txt);done();});}else{erosFallbackCopy(txt);done();}}
-function erosBloco(i,tipo,label,sub,corpo){return `<div style="border:1px solid var(--border);border-radius:12px;padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b>${esc(label)}</b>${sub?` <span class="sub">· ${esc(sub)}</span>`:""}</div><button class="view-btn" data-eros-copy="${i}:${tipo}">Copiar</button></div><details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Ver texto</summary><pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0;color:var(--text)">${esc(corpo)}</pre></details></div>`;}
+function erosBloco(i,tipo,label,sub,corpo){return `<div style="border:1px solid var(--border);border-radius:12px;padding:12px 14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b>${esc(label)}</b>${sub?` <span class="sub">· ${esc(sub)}</span>`:""}</div><div style="display:flex;gap:8px;flex-wrap:wrap">${tipo==="email"?`<button class="view-btn" data-eros-news="${i}">Gerar matéria no News</button>`:""}<button class="view-btn" data-eros-copy="${i}:${tipo}">Copiar</button></div></div><details style="margin-top:8px"><summary class="sub" style="cursor:pointer">Ver texto</summary><pre style="white-space:pre-wrap;font:inherit;margin:8px 0 0;color:var(--text)">${esc(corpo)}</pre></details></div>`;}
 function ceCampanhas(){let h=`<div class="ce-aviso">${CE_ICO.bolt}<span><b>Campanha de reajuste 2027.</b> Seis semanas preparando o cliente sobre a Reforma e, na sétima, o e-mail de reajuste. Copie o texto de cada etapa e envie pelo canal indicado. Os campos entre colchetes são trocados por cliente antes do envio.</span></div>`;EROS_CAMPANHA.forEach((it,i)=>{h+=`<div class="card ce-pad" style="margin-bottom:14px"><div class="ce-ch"><h3>${esc(it.titulo)}</h3><span class="sub">${esc(it.datas)} · ${esc(it.canais)}</span></div>${it.fase?`<p class="sub" style="margin:2px 0 10px">${esc(it.fase)}</p>`:""}<div style="display:grid;gap:12px">`;h+=erosBloco(i,"email","E-mail","Assunto: "+it.email.assunto,it.email.corpo);h+=erosBloco(i,"whats","WhatsApp","",it.whats);if(it.video)h+=erosBloco(i,"video","Roteiro de vídeo","",it.video);h+=`</div></div>`;});return h;}
+let NEWS_FORM={titulo:"",texto:"",canal:"email",analista:""},NEWS_RES=null,NEWS_OCUPADO=false;
+function ceNews(){
+ const f=NEWS_FORM,c=(v,l)=>`<option value="${v}" ${f.canal===v?"selected":""}>${l}</option>`;
+ let h=`<div class="ce-aviso">${CE_ICO.bolt}<span><b>Todo comunicado vira matéria no ResilconNews.</b> Cole aqui o comunicado que saiu pelo G-Click, pelo WhatsApp ou pelo Eros. A IA escreve a versão completa e ela entra como <b>rascunho</b> no admin do News, para você revisar antes de publicar.</span></div>
+ <div class="card ce-pad" style="display:grid;gap:12px">
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+   <input id="newsTitulo" class="fsel" style="flex:1;min-width:240px;max-width:none" placeholder="Assunto do comunicado (opcional)" value="${escAttr(f.titulo)}">
+   <select id="newsCanal" class="fsel">${c("email","E-mail (G-Click)")}${c("whatsapp","WhatsApp (Digisac)")}${c("eros","Campanha do Eros")}</select>
+   <input id="newsAnalista" class="fsel" placeholder="Analista que assina (opcional)" value="${escAttr(f.analista)}">
+  </div>
+  <textarea id="newsTexto" class="fsel" style="width:100%;max-width:none;min-height:260px" placeholder="Cole aqui o texto completo do comunicado">${esc(f.texto)}</textarea>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="view-btn ce-pri" data-ce-news-gerar ${NEWS_OCUPADO?"disabled":""}>${NEWS_OCUPADO?"Escrevendo a matéria… (até 1 minuto)":"Gerar matéria no News"}</button><span class="sub">Nada vai ao ar sozinho: a matéria fica como rascunho.</span></div>
+ </div>`;
+ if(NEWS_RES){const r=NEWS_RES;h+=`<div class="card ce-pad" style="margin-top:14px"><div class="ce-ch"><h3>Rascunho criado no News</h3><span class="sub">${esc(r.categoria||"")}</span></div>
+  <p style="margin:4px 0 10px"><b>${esc(r.titulo)}</b></p>
+  ${(r.pontos_a_conferir||[]).length?`<div class="sub" style="margin-bottom:6px">Antes de publicar, confira o que a IA acrescentou:</div><ul style="margin:0 0 12px;padding-left:18px">${r.pontos_a_conferir.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<p class="sub" style="margin:0 0 12px">A IA não acrescentou nada além do que estava no comunicado.</p>`}
+  <a class="view-btn ce-pri" href="${escAttr(r.admin)}" target="_blank" rel="noopener">Revisar e publicar no admin do News</a></div>`;}
+ return h;
+}
+function erosParaNews(i){const it=EROS_CAMPANHA[+i];if(!it)return;NEWS_FORM={titulo:it.email.assunto||it.titulo||"",texto:it.email.corpo||"",canal:"eros",analista:NEWS_FORM.analista||""};NEWS_RES=null;setMode("ce_news");}
+async function newsGerar(){
+ if(NEWS_OCUPADO)return;
+ NEWS_FORM={titulo:(document.getElementById("newsTitulo")||{}).value||"",texto:(document.getElementById("newsTexto")||{}).value||"",canal:(document.getElementById("newsCanal")||{}).value||"email",analista:(document.getElementById("newsAnalista")||{}).value||""};
+ if(NEWS_FORM.texto.trim().length<80){ceAviso2("Cole o texto completo do comunicado.");return}
+ NEWS_OCUPADO=true;NEWS_RES=null;const v=document.getElementById("view");if(v&&MODE==="ce_news")ceView(v);
+ try{
+  const {data,error}=await sb.functions.invoke("news-materia",{body:NEWS_FORM});
+  let msg=data&&data.erro;
+  if(error&&!msg){try{const j=await error.context.json();msg=j.erro}catch(e){msg=error.message}}
+  if(msg||!data||!data.ok){ceAviso2(msg||"Não foi possível gerar a matéria agora.");}
+  else{NEWS_RES=data;NEWS_FORM={titulo:"",texto:"",canal:NEWS_FORM.canal,analista:NEWS_FORM.analista};ceAviso2("Rascunho criado no News");}
+ }catch(e){ceAviso2("Não foi possível gerar a matéria agora.");}
+ NEWS_OCUPADO=false;const v2=document.getElementById("view");if(v2&&MODE==="ce_news")ceView(v2);
+}
 function ceView(v){
  const secao=MODE.slice(3);
+ if(secao==="news"){ v.innerHTML=ceHead("Eros · Comunicado no News","Transforme o comunicado enviado aos clientes numa matéria completa no news.resilcon.com.br")+ceNews(); return; }
  if(secao==="campanhas"){ v.innerHTML=ceHead("Eros · Campanhas","Materiais prontos para copiar e enviar por e-mail, WhatsApp e vídeo")+ceCampanhas(); return; }
  const titulo={geral:["Central de E-mails","Envios, réguas e base de contatos dos últimos 30 dias"],reguas:["Réguas de automação","Sequências de e-mails que rodam sozinhas a partir de um gatilho"],envios:["Envios","Tudo o que saiu pela Central, com status de entrega"],funil:["Funil comercial","Oportunidades criadas pelas réguas e pelo comercial"],contatos:["Contatos","Base de e-mail da Resilcon"]}[secao]||["Central de E-mails",""];
  v.innerHTML=ceHead(titulo[0],titulo[1])+(["geral","reguas"].includes(secao)?ceAviso:"")+`<div id="ce-box"><div class="card"><div class="empty">Carregando…</div></div></div>`;
@@ -4434,6 +4469,8 @@ document.addEventListener("click",async ev=>{
  if(t.dataset.mode&&t.dataset.mode.startsWith("ce_")&&!t.closest("#siderail")){setMode(t.dataset.mode);return}
  if(t.hasAttribute("data-ce-atualizar")){ceView(document.getElementById("view"));return}
  if(t.dataset.erosCopy){erosCopiar(t.dataset.erosCopy,t);return}
+ if(t.dataset.erosNews){erosParaNews(t.dataset.erosNews);return}
+ if(t.hasAttribute("data-ce-news-gerar")){newsGerar();return}
  if(t.dataset.ceCat){ceCatFiltro=t.dataset.ceCat;ceRepinta("reguas");return}
  if(t.dataset.cePassos){ceReguaAberta=ceReguaAberta===t.dataset.cePassos?null:t.dataset.cePassos;ceRepinta("reguas");return}
  if(t.dataset.ceTipo){ceTipoCont=t.dataset.ceTipo;ceRepinta("contatos");return}
