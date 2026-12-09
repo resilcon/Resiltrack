@@ -514,9 +514,10 @@ async function formNota(alvo) {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("nValor", "Valor (R$)", "", "text", 'inputmode="decimal" placeholder="1.500,00"')}${campoNF("nComp", "Competência", new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()), "date")}</div>
       <label class="mini" style="display:block">Discriminação do serviço<textarea id="nDesc" rows="4" style="width:100%;margin-top:4px;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit" placeholder="Se ficar vazio, vai a descrição padrão do serviço"></textarea></label></div>
     <div class="card"><div class="cab"><h3>Tomador</h3></div>
-      <input type="search" id="nTomB" placeholder="Buscar tomador já usado (nome ou documento)" style="width:100%;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit;margin-bottom:6px">
-      <div id="nTomRes" class="mini" style="margin-bottom:10px"></div>
-      ${campoNF("nDoc", "CPF ou CNPJ", "")}${campoNF("nNome", "Nome ou razão social", "")}
+      ${seleNF("nTomSel", "Tomadores salvos desta empresa", [["", "Carregando…"]], "")}
+      ${campoNF("nDoc", "CPF ou CNPJ", "", "text", 'inputmode="numeric" placeholder="Digite o CNPJ e os dados vêm da Receita"')}
+      <div id="nDocInfo" class="mini" style="margin:-6px 0 10px"></div>
+      ${campoNF("nNome", "Nome ou razão social", "")}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("nEmail", "E-mail (recebe a nota)", "", "email")}${campoNF("nTel", "WhatsApp (DDD + número)", "", "tel", 'placeholder="11999998888"')}</div>
       <div class="mini" style="margin:2px 0 4px">Depois de autorizada, enviar a nota por:</div>
       <label class="mini" style="display:inline-flex;gap:6px;align-items:center;margin-right:16px"><input type="checkbox" id="nEnvMail" checked> E-mail</label>
@@ -530,13 +531,55 @@ async function formNota(alvo) {
     } catch (e) { box.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; }
   };
   m.fundo.querySelector("#nEmp").onchange = carregarSv; carregarSv();
-  const tb = m.fundo.querySelector("#nTomB"); let tm;
-  tb.oninput = () => { clearTimeout(tm); tm = setTimeout(async () => {
-    const res = m.fundo.querySelector("#nTomRes"); if (tb.value.trim().length < 2) { res.innerHTML = ""; return; }
-    try { const l = (await motor({ acao: "tomadores", cnpj: cnpjSel(), busca: tb.value.trim() })).itens || [];
-      res.innerHTML = l.map((t, i) => `<div data-ti="${i}" style="padding:6px 8px;border-radius:8px;cursor:pointer;background:var(--card2);margin-top:4px">${esc(t.nome)} · ${doc(t.documento)}</div>`).join("") || "Nenhum tomador com esse nome. Preencha abaixo.";
-      res.querySelectorAll("[data-ti]").forEach((x) => x.onclick = () => { const t = l[+x.dataset.ti]; m.fundo.querySelector("#nDoc").value = doc(t.documento); m.fundo.querySelector("#nNome").value = t.nome; m.fundo.querySelector("#nEmail").value = t.email || ""; res.innerHTML = ""; });
-    } catch (e) { res.textContent = e.message; } }, 300); };
+  // Tomador: lista dos salvos para a empresa escolhida e preenchimento automático pelo CNPJ (consulta pública da Receita).
+  const q = (id) => m.fundo.querySelector("#" + id);
+  let tomadores = [], endTom = null, ultimoDoc = "";
+  const info = (html) => { q("nDocInfo").innerHTML = html || ""; };
+  const linhaEnd = (e) => e && e.cMun ? `${esc(e.xLgr)}, ${esc(e.nro)}${e.xCpl ? " " + esc(e.xCpl) : ""} · ${esc(e.xBairro)} · ${esc(e.municipio || "")}${e.uf ? "/" + esc(e.uf) : ""}` : "";
+  const preencher = (t) => {
+    q("nDoc").value = doc(t.documento); q("nNome").value = t.nome || ""; q("nEmail").value = t.email || ""; q("nTel").value = t.telefone || "";
+    endTom = t.endereco && t.endereco.cMun ? t.endereco : null; ultimoDoc = t.documento;
+    info(`Tomador salvo${endTom ? " · " + linhaEnd(endTom) : ""}`);
+    if (!endTom && t.documento.length === 14) consultar(t.documento, true);
+  };
+  const limparTom = () => { ["nNome", "nEmail", "nTel"].forEach((id) => q(id).value = ""); endTom = null; info(""); };
+  const carregarTom = async () => {
+    const sel = q("nTomSel"); sel.innerHTML = '<option value="">Carregando…</option>';
+    try { tomadores = (await motor({ acao: "tomadores", cnpj: cnpjSel(), busca: "" })).itens || []; } catch (e) { tomadores = []; }
+    sel.innerHTML = `<option value="">${tomadores.length ? "Novo tomador (digite o CPF ou CNPJ)" : "Nenhum tomador salvo ainda"}</option>` +
+      tomadores.map((t, i) => `<option value="${i}">${esc(t.nome)} · ${doc(t.documento)}</option>`).join("");
+  };
+  q("nTomSel").onchange = (ev) => { const v = ev.target.value; if (v === "") { q("nDoc").value = ""; ultimoDoc = ""; limparTom(); q("nDoc").focus(); return; } preencher(tomadores[+v]); };
+  // soEndereco: tomador salvo sem endereço; completa só o endereço, sem mexer no nome, e-mail e telefone escolhidos antes.
+  async function consultar(cnpj, soEndereco) {
+    info("Consultando o CNPJ na Receita…");
+    try {
+      const r = await motor({ acao: "consultar_cnpj", documento: cnpj });
+      if (q("nDoc").value.replace(/\D/g, "") !== cnpj) return;
+      endTom = r.endereco || null;
+      const avisos = [];
+      if (!soEndereco) {
+        q("nNome").value = r.nome || "";
+        q("nEmail").value = r.email || ""; q("nTel").value = r.telefone || "";
+        if (r.email || r.telefone) avisos.push("E-mail e telefone vêm do cadastro da Receita, que muitas vezes é o do contador. Confira antes de enviar.");
+      }
+      const sit = r.situacao && r.situacao.toUpperCase() !== "ATIVA" ? `<b style="color:#B4232A">Situação na Receita: ${esc(r.situacao)}</b>` : "";
+      info([soEndereco ? "Tomador salvo" : "Dados da Receita" + (r.nome_fantasia ? " · " + esc(r.nome_fantasia) : ""), endTom ? linhaEnd(endTom) : "sem endereço completo na Receita", sit].filter(Boolean).join(" · ")
+        + avisos.map((a) => `<div>${esc(a)}</div>`).join(""));
+    } catch (e) { info(esc(e.message)); }
+  }
+  q("nDoc").oninput = () => {
+    const d = q("nDoc").value.replace(/\D/g, "");
+    if (d === ultimoDoc) return;
+    if (d.length !== 11 && d.length !== 14) { if (ultimoDoc) { ultimoDoc = ""; q("nTomSel").value = ""; limparTom(); } return; }
+    ultimoDoc = d; q("nDoc").value = doc(d);
+    const i = tomadores.findIndex((t) => t.documento === d);
+    if (i >= 0) { q("nTomSel").value = String(i); preencher(tomadores[i]); return; }
+    q("nTomSel").value = ""; limparTom();
+    if (d.length === 14) consultar(d, false); else info("CPF: preencha o nome do tomador.");
+  };
+  q("nEmp").addEventListener("change", () => { q("nDoc").value = ""; ultimoDoc = ""; limparTom(); carregarTom(); });
+  carregarTom();
   m.fundo.querySelector("#nPrep").onclick = async () => {
     const prev = m.fundo.querySelector("#nPrev"), bt = m.fundo.querySelector("#nPrep");
     const docT = (valNF(m, "nDoc") || "").replace(/\D/g, ""), valor = numBR(valNF(m, "nValor"));
@@ -547,7 +590,7 @@ async function formNota(alvo) {
     bt.disabled = true; prev.innerHTML = '<div class="mini" style="margin-top:10px">Montando a prévia…</div>';
     try {
       const cnpj = cnpjSel();
-      await motor({ acao: "salvar_tomador", cnpj, documento: docT, nome: valNF(m, "nNome"), email: valNF(m, "nEmail") });
+      await motor({ acao: "salvar_tomador", cnpj, documento: docT, nome: valNF(m, "nNome"), email: valNF(m, "nEmail"), telefone: valNF(m, "nTel"), endereco: endTom || {} });
       const r = await motor({ acao: "preparar", cnpj, documento: docT, servico_id: valNF(m, "nSv"), valor, descricao: valNF(m, "nDesc"), competencia: valNF(m, "nComp"), idempotencia: "painel-" + crypto.randomUUID() });
       const p = r.pedido, c = p.calculo || {};
       prev.innerHTML = `<div class="card" style="margin-top:12px;background:#E4F1F0"><div class="cab"><h3>Prévia${r.ambiente === "producao" ? "" : " (homologação)"}</h3></div>
