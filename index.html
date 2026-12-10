@@ -992,7 +992,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.88 (resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.89 (painel da Central do Cliente sempre na versão mais nova; resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -13710,7 +13710,7 @@ function podeCentralAdm(){ return isAdmin() || podeModulo("central") || podeModu
 function centralAdmView(v){
   try{ window.__RT_SB=sb; }catch(e){}
   const ja=v.querySelector("iframe.central-adm-frame"); if(ja) return;
-  v.innerHTML=`<iframe class="central-adm-frame" src="central-admin.html" title="Central do Cliente" style="width:100%;height:calc(100vh - 90px);min-height:560px;border:0;border-radius:18px;background:#F3F6F7;display:block"></iframe>`;
+  v.innerHTML=`<iframe class="central-adm-frame" src="central-admin.html?v=${Date.now()}" title="Central do Cliente" style="width:100%;height:calc(100vh - 90px);min-height:560px;border:0;border-radius:18px;background:#F3F6F7;display:block"></iframe>`;
 }
 
 (async function init(){
