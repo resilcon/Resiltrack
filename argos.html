@@ -500,10 +500,11 @@ TELAS.geral = async c => {
         {t:'Com clientes', n:1, f:x => Hd(x.cliente_h), v:x => x.cliente_h}], d.deptos || [])}</div>
     <div class="card"><h3>Alertas recentes</h3>${(d.alertas || []).slice(0, 6).map(a => `<div class="alerta"><span class="chip ${a.nivel}">${a.nivel === 'alto' ? 'alto' : a.nivel === 'atencao' ? 'atenção' : 'info'}</span><div><b style="font-weight:600">${esc(a.nome)}</b><div class="ajuda">${esc(a.texto)}</div></div></div>`).join('') || '<div class="vazio">Nenhum alerta no período.</div>'}</div>
     <div class="card s3"><h3>Ranking de utilização <small>programas e sites</small></h3>
-      <div class="rec">${(d.recursos || []).map((r, i) => `<div class="it"><div class="pos">${i + 1}º · ${CAT[r.categoria] || r.categoria}</div><b title="${esc(r.recurso)}">${esc(r.recurso || '(sem nome)')}</b><div class="t">${H(r.seg)}</div><div class="ajuda">${P(r.seg / (k.captadas || 1) * 100)} · ${N(r.pessoas)} pessoas</div></div>`).join('') || '<div class="vazio">Sem dados.</div>'}</div></div>
+      <div class="rec">${(d.recursos || []).map((r, i) => `<div class="it" data-rec="${esc(r.recurso || '')}" style="cursor:pointer" title="Ver detalhe de ${esc(r.recurso || '')}"><div class="pos">${i + 1}º · ${CAT[r.categoria] || r.categoria}</div><b>${esc(r.recurso || '(sem nome)')}</b><div class="t">${H(r.seg)}</div><div class="ajuda">${P(r.seg / (k.captadas || 1) * 100)} · ${N(r.pessoas)} pessoas</div></div>`).join('') || '<div class="vazio">Sem dados.</div>'}</div></div>
     <div class="card s3"><h3>Ranking de colaboradores <small><button class="btn peq" id="csv-p">Exportar</button></small></h3>${tabPessoas(pes)}</div>
   </div>`;
   c.querySelectorAll('[data-emp]').forEach(el => el.onclick = () => abrirCliente(el.dataset.emp));
+  c.querySelectorAll('.rec .it[data-rec]').forEach(el => el.onclick = () => abrirUsoDetalhe(el.dataset.rec));
   c.querySelectorAll('[data-ir]').forEach(el => el.onclick = () => { S.aba = el.dataset.ir; pintar(); });
   $('#l-score').onclick = e => { e.preventDefault(); explicarScore(); };
   $('#csv-p').onclick = () => csv('argos_colaboradores', COLS_P, pes);
@@ -615,7 +616,7 @@ TELAS.recursos = async c => {
     {t:'Clique esq.', n:1, f:x => N(x.cliques), v:x => x.cliques},
     {t:'Clique dir.', n:1, f:x => N(x.cliques_dir), v:x => x.cliques_dir},
     {t:'Rolagem', n:1, f:x => N(x.rolagem), v:x => x.rolagem}];
-  c.innerHTML = `<div class="card"><h3>Ranking de programas e sites <small>${ed ? 'mude a classificação para valer daqui em diante (e nos últimos 30 dias sem cliente) · ' : ''}<button class="btn peq" id="csv">Exportar</button></small></h3>${tabela(cols, l, {depois: t => t.querySelectorAll('.cat').forEach(s => s.onchange = async () => {
+  c.innerHTML = `<div class="card"><h3>Ranking de programas e sites <small>${ed ? 'mude a classificação para valer daqui em diante (e nos últimos 30 dias sem cliente) · ' : ''}<button class="btn peq" id="csv">Exportar</button></small></h3>${tabela(cols, l, {clique: x => abrirUsoDetalhe(x.recurso), depois: t => t.querySelectorAll('.cat').forEach(s => s.onchange = async () => {
     try { const r = await rpc('salvar_categoria', {alvo: 'titulo', padrao: s.dataset.r.toLowerCase(), categoria: s.value}, 'argos_admin'); aviso(`Classificação salva. ${N(r.reclassificados)} registros ajustados.`); } catch (e) { aviso(e.message); } })})}</div>`;
   $('#csv').onclick = () => csv('argos_programas', cols, l);
 };
@@ -755,6 +756,32 @@ TELAS.config = async c => {
 // ---------- gavetas de detalhe ----------
 function abrirGaveta(html) { $('#gpn').innerHTML = html; $('#gaveta').classList.add('on'); $('#gpn').scrollTop = 0; }
 function fecharGaveta() { $('#gaveta').classList.remove('on'); }
+async function abrirUsoDetalhe(rec) {
+  if (!rec) return;
+  const ehTeams = /teams/i.test(rec);
+  const col = ((S.filtros && S.filtros.colaboradores) || []).find(c => c.id === S.colaborador);
+  const quem = col ? esc(col.nome) : 'toda a equipe';
+  abrirGaveta(`<div class="cab"><h2>${esc(rec)}</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div><div class="vazio">Carregando...</div>`);
+  let l;
+  try { l = await rpc('detalhe', params({recurso: rec}), 'argos_uso_detalhe'); }
+  catch (e) { $('#gpn').innerHTML = `<div class="cab"><h2>${esc(rec)}</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div><div class="vazio">Não foi possível carregar: ${esc(e.message)}</div>`; return; }
+  l = l || [];
+  const tot = l.reduce((a, x) => a + (x.segundos || 0), 0);
+  const tit = ehTeams ? 'Pessoa ou grupo' : 'Página ou janela';
+  const legenda = ehTeams
+    ? `Com quem ${quem === 'toda a equipe' ? 'a equipe falou' : 'falou'} e por quanto tempo. Só o nome e o tempo, nunca o conteúdo da conversa.`
+    : 'O que apareceu na tela desse programa ou site, por tempo de uso.';
+  const cols = [
+    {t: tit, f: x => `<b>${esc(x.rotulo)}</b>`, v: x => x.rotulo, x: x => x.rotulo},
+    {t:'Tempo', n:1, f: x => H(x.segundos), v: x => x.segundos, x: x => x.segundos},
+    {t:'% do total', n:1, f: x => P(x.segundos / (tot || 1) * 100), v: x => x.segundos},
+    {t:'Trechos', n:1, d:'Quantas vezes essa janela apareceu', f: x => N(x.sessoes), v: x => x.sessoes},
+    {t:'Última vez', n:1, f: x => x.ultima ? dataBR(x.ultima.slice(0, 10)) + ' ' + x.ultima.slice(11, 16) : '-', v: x => x.ultima}];
+  $('#gpn').innerHTML = `<div class="cab"><h2>${esc(rec)} <small class="ajuda">${quem} · ${dataBR(S.de)} a ${dataBR(S.ate)}</small></h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div>
+  <div class="grid g3">${kpi('Tempo total', H(tot))}${kpi(ehTeams ? 'Pessoas e grupos' : 'Itens', N(l.length))}${kpi('Período', dataBR(S.de) === dataBR(S.ate) ? dataBR(S.de) : dataBR(S.de) + ' a ' + dataBR(S.ate))}</div>
+  <p class="ajuda" style="margin:10px 2px">${legenda}</p>
+  <div class="card">${tabela(cols, l, {vazio: 'Sem detalhe para esse programa no período. O detalhe aparece conforme o Argos capta as janelas abertas.'})}</div>`;
+}
 $('#gaveta').onclick = e => { if (e.target.id === 'gaveta') fecharGaveta(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharGaveta(); });
 
