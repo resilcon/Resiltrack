@@ -1,0 +1,1213 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Montador de Comunicados · Eros</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&family=Open+Sans:wght@400;600;700&display=swap">
+<style>
+/* Layout: editor à esquerda, prévia do email fixa à direita; empilha no celular */
+:root{
+  --bg:#E9F1F4; --panel:#ffffff; --fg:#14222e; --muted:#5b6b77; --line:#d6e0e6;
+  --navy:#066789; --brand:#066789; --sky:#4CC3E6; --field:#f7fafb; --ok:#1f8a5b; --warn:#b4541a;
+  --display:"Poppins","Segoe UI",Arial,sans-serif; --body:"Open Sans","Segoe UI",Arial,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a141c; --panel:#111f2a; --fg:#e4edf2; --muted:#93a7b4; --line:#23384a; --navy:#06111a; --brand:#0094BE; --sky:#4CC3E6; --field:#0d1a24; --ok:#4cc48b; --warn:#f0a06a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0a141c; --panel:#111f2a; --fg:#e4edf2; --muted:#93a7b4; --line:#23384a; --navy:#06111a; --brand:#0094BE; --sky:#4CC3E6; --field:#0d1a24; --ok:#4cc48b; --warn:#f0a06a; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.embutido .top{display:none}
+.embutido .wrap{padding-top:4px}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5}
+.top{background:var(--navy);color:#fff;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top-in{max-width:1320px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;gap:2px}
+.brand h1{margin:0;font-family:var(--display);font-weight:800;font-size:22px;letter-spacing:-.2px;text-wrap:balance}
+.brand h1 span{color:#BFEAF8}
+.brand p{margin:0;color:#D5ECF3;font-size:13px}
+.wrap{max-width:1320px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,640px);gap:24px;align-items:start}
+@media (max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.card h2{margin:0;font-family:var(--display);font-size:16px;font-weight:700;color:var(--fg)}
+.step{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;font-size:12px;font-weight:700;margin-right:8px;font-family:var(--display)}
+.hint{margin:0;color:var(--muted);font-size:13px}
+label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.4px;text-transform:uppercase}
+input,textarea,select{font:inherit;font-size:14px;color:var(--fg);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:9px 11px;width:100%;text-transform:none;letter-spacing:0;font-weight:400}
+textarea{resize:vertical;min-height:72px}
+#bruto{min-height:170px}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid var(--sky);outline-offset:1px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-weight:700;font-size:14px;border-radius:6px;padding:10px 16px;cursor:pointer;border:1px solid transparent}
+.primary{background:var(--brand);color:#fff}
+.primary:hover{filter:brightness(1.1)}
+.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
+.ghost:hover{border-color:var(--brand)}
+.danger{background:transparent;color:var(--warn);border-color:transparent;padding:6px 8px;font-size:13px}
+button[disabled]{opacity:.55;cursor:default}
+.status{font-size:13px;color:var(--muted)}
+.status.ok{color:var(--ok)} .status.err{color:var(--warn)}
+.sec{border:1px solid var(--line);border-left:4px solid var(--sky);border-radius:6px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--panel)}
+.sec-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.sec-head strong{font-family:var(--display);font-size:14px}
+.sec-tools{display:flex;gap:4px}
+.mini{background:transparent;border:1px solid var(--line);color:var(--fg);padding:4px 9px;font-size:13px}
+.sticky{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px)}
+@media (max-width:1000px){.sticky{position:static}}
+.prev-bar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.subject{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.subject b{color:var(--fg)}
+iframe{width:100%;height:min(78vh,1100px);border:1px solid var(--line);border-radius:6px;background:#E9F1F4}
+details summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--muted)}
+#codigo{min-height:160px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;margin-top:8px}
+.tipos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.tipo{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:12px 14px;cursor:pointer;background:var(--field);text-transform:none;letter-spacing:0;font-size:14px;color:var(--fg);font-weight:400}
+.tipo input{width:auto;margin-top:3px;accent-color:var(--brand)}
+.tipo b{display:block;font-family:var(--display);font-size:14px}
+.tipo span{color:var(--muted);font-size:12.5px}
+.tipo:has(input:checked){border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.check{flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font-size:14px;color:var(--fg);font-weight:600}
+.check input{width:auto;accent-color:var(--brand)}
+.wpp-txt{min-height:230px;font-size:14px;line-height:1.55}
+.count{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.count.err{color:var(--warn);font-weight:700}
+canvas#arte{width:100%;max-width:420px;aspect-ratio:1/1;height:auto;border-radius:6px;border:1px solid var(--line);display:block}
+.arte-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:640px){.arte-wrap{grid-template-columns:minmax(0,1fr)}}
+.hist-lista{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto}
+.hist-item{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;background:var(--field);padding-right:6px}
+.hist-item.atual{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.hist-abrir{flex:1;min-width:0;text-align:left;background:transparent;border:0;padding:10px 12px;display:flex;flex-direction:column;gap:2px;color:var(--fg);font-weight:400;min-height:44px}
+.hist-abrir:hover b{color:var(--brand)}
+.hist-abrir b{font-family:var(--display);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist-abrir span{font-size:12.5px;color:var(--muted)}
+.blog-link{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.blog-link input{flex:1 1 260px}
+.aviso{font-size:13px;border-radius:6px;padding:10px 12px;background:var(--field);border:1px solid var(--line);color:var(--fg);margin:0}
+.aviso a{color:var(--brand);font-weight:700}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:1px;color:var(--brand);border:1px solid var(--brand);border-radius:3px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="top"><div class="top-in">
+  <div class="brand"><h1>Montador de <span>Comunicados</span></h1><p>Email marketing para o G-Click, mensagem e imagem de WhatsApp e matéria no ResilconNews</p></div>
+  <div class="row"><button class="ghost" id="btnNovo" style="color:#fff;border-color:rgba(255,255,255,.55)">Começar do zero</button></div>
+</div></header>
+
+<main class="wrap">
+  <div class="col">
+    <section class="card" id="cardHist">
+      <div class="sec-head"><h2>Comunicados salvos <span class="count" id="histQtd"></span></h2><button class="ghost" id="btnHistNovo">Novo comunicado</button></div>
+      <p class="hint">Tudo o que a equipe monta fica salvo aqui sozinho. Clique em um comunicado para abrir e editar.</p>
+      <label>Buscar<input id="histBusca" type="search" placeholder="Título, assunto ou quem fez"></label>
+      <div class="hist-lista" id="histLista"></div>
+      <span class="status" id="stHist"></span>
+    </section>
+
+    <section class="card">
+      <h2>Tipo de comunicado</h2>
+      <div class="tipos" role="radiogroup" aria-label="Tipo de comunicado">
+        <label class="tipo"><input type="radio" name="tipo" id="tipo_noticia" value="noticia"><div><b>Notícia para clientes</b><span>Matéria, mudança de lei, prazo ou novidade</span></div></label>
+        <label class="tipo"><input type="radio" name="tipo" id="tipo_saida" value="saida"><div><b>Saída de colaborador</b><span>Aviso de desligamento e de quem assume</span></div></label>
+      </div>
+      <label>Imagem do topo (cole a URL ou o código HTML da imagem)<textarea id="f_header" rows="2" placeholder="Vazio: o email mostra um espaço reservado para a imagem"></textarea></label>
+    </section>
+
+    <section class="card so-saida" id="cardSaida" hidden>
+      <h2>Dados do comunicado</h2>
+      <div class="grid2">
+        <label>Nome de quem está saindo<input id="s_nome" placeholder="Luana Almeida"></label>
+        <label>Tratamento<select id="s_genero"><option value="a">A colaboradora</option><option value="o">O colaborador</option></select></label>
+      </div>
+      <label class="check"><input type="checkbox" id="s_assume"> Informar quem assume a operação</label>
+      <div class="grid2" id="s_blocoAssume">
+        <label>Nome de quem assume<input id="s_subst" placeholder="Elmer Andrade"></label>
+        <label>Tratamento<select id="s_generoSubst"><option value="o">O profissional</option><option value="a">A profissional</option></select></label>
+      </div>
+      <label id="s_blocoContato">Contato de quem assume (opcional)<input id="s_contato" placeholder="email ou telefone"></label>
+      <div class="grid2">
+        <label>Assunto do email<input id="s_assunto"></label>
+        <label>Título<input id="s_titulo"></label>
+      </div>
+    </section>
+
+    <section class="card so-noticia" id="cardIA">
+      <h2><span class="step">1</span>Material de base</h2>
+      <p class="hint">Use o que tiver: o link da matéria, um arquivo (PDF, Word, texto ou foto da matéria) ou o texto colado. A IA organiza no layout da Resilcon e preenche os campos abaixo para você revisar.</p>
+      <label>Link da matéria<input id="link" type="url" inputmode="url" placeholder="https://..."></label>
+      <label>Arquivo<input type="file" id="arquivo" multiple accept=".pdf,.docx,.txt,.md,.html,.htm,.csv,image/png,image/jpeg,image/webp"></label>
+      <div class="row" id="arqInfo" hidden><span class="status" id="stArq"></span><button class="mini" id="btnLimpaArq">Remover arquivos</button></div>
+      <label>Texto base<textarea id="bruto" placeholder="Opcional se você colou o link. Também dá para colar a matéria aqui."></textarea></label>
+      <div class="row">
+        <button class="primary" id="btnIA">Montar comunicado com IA</button>
+        <button class="ghost" id="btnStop" hidden>Parar</button>
+        <span class="status" id="stIA"></span>
+      </div>
+    </section>
+
+    <section class="card so-noticia">
+      <h2><span class="step">2</span>Revise o conteúdo <span class="tag" id="tagEx">EXEMPLO</span></h2>
+      <p class="hint">Use **duas estrelas** em volta de um trecho para deixar em negrito. Separe parágrafos com uma linha em branco.</p>
+      <div class="grid2">
+        <label>Assunto do email<input id="f_assunto"></label>
+        <label>Texto de pré-visualização<input id="f_preheader" placeholder="Aparece ao lado do assunto na caixa de entrada"></label>
+      </div>
+      <div class="grid2">
+        <label>Etiqueta<input id="f_etiqueta"></label>
+        <label>Título<input id="f_titulo"></label>
+      </div>
+      <label>Abertura<textarea id="f_abertura" rows="5"></textarea></label>
+      <div class="grid2">
+        <label>Número em destaque<input id="f_valor" placeholder="11,3"></label>
+        <label>Parte colorida<input id="f_valorDestaque" placeholder="%"></label>
+      </div>
+      <label>Legenda do destaque<input id="f_legenda" placeholder="Deixe o número vazio para esconder o bloco"></label>
+    </section>
+
+    <section class="card so-noticia">
+      <div class="sec-head"><h2><span class="step">3</span>Seções</h2>
+        <div class="row"><select id="novoTipo" aria-label="Tipo da nova seção" style="width:auto"><option value="texto">Texto</option><option value="cards">Lista em cartões</option><option value="caixa">Caixa de destaque</option></select><button class="ghost" id="btnAddSec">Adicionar seção</button></div>
+      </div>
+      <p class="hint">Nos itens, escreva um por linha. O que vier antes dos dois-pontos fica em negrito. Na caixa de destaque, os itens viram passos numerados.</p>
+      <div id="secoes" class="col" style="gap:12px"></div>
+    </section>
+
+    <section class="card so-noticia">
+      <h2><span class="step">4</span>Chamada para ação e cabeçalho</h2>
+      <label>Texto antes do botão<textarea id="f_ctaTexto" rows="2"></textarea></label>
+      <div class="grid2">
+        <label>Texto do botão<input id="f_ctaBotao"></label>
+        <label>Link do botão<input id="f_ctaLink" placeholder="https://"></label>
+      </div>
+      <label>Fonte da informação<input id="f_fonte"></label>
+    </section>
+
+    <section class="card so-noticia" id="cardBlog">
+      <h2><span class="step">5</span>Matéria no ResilconNews</h2>
+      <p class="hint">Gera a matéria completa do blog, com capa feita por IA, e já devolve o link. O email e o WhatsApp ficam curtos; a matéria traz tudo o que está no material do passo 1 (datas, valores, regras, exceções, passo a passo e fonte). Se o material for só uma foto, cole também o texto ou o link da matéria no passo 1. O link entra no email e na mensagem de WhatsApp, e a prévia no WhatsApp mostra a capa da matéria.</p>
+      <div class="tipos" role="radiogroup" aria-label="Como a matéria entra no blog">
+        <label class="tipo"><input type="radio" name="blogModo" id="blog_rascunho" value="rascunho" checked><div><b>Rascunho para revisar</b><span>Você confere no admin do News e publica</span></div></label>
+        <label class="tipo"><input type="radio" name="blogModo" id="blog_publicar" value="publicar"><div><b>Publicar quando ficar pronta</b><span>Vai ao ar sozinha em 2 a 5 minutos</span></div></label>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnBlog">Gerar matéria e link</button>
+        <button class="ghost" id="btnBlogStatus" hidden>Ver andamento</button>
+        <button class="ghost" id="btnBlogDeNovo" hidden>Tentar de novo</button>
+        <span class="status" id="stBlog"></span>
+      </div>
+      <div id="blogBox" class="col" style="gap:10px" hidden>
+        <label>Link da matéria<div class="blog-link"><input id="blogUrl" readonly><button class="ghost" id="btnCopBlog">Copiar link</button></div></label>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="blogEmail" checked> Colocar o link no email</label>
+          <label class="check"><input type="checkbox" id="blogWpp" checked> Colocar o link no WhatsApp</label>
+        </div>
+        <p class="aviso" id="blogAviso"></p>
+      </div>
+      <details id="blogManual"><summary>Usar o link de uma matéria que já está no blog</summary>
+        <div class="blog-link" style="margin-top:8px"><input id="blogUrlManual" type="url" inputmode="url" placeholder="https://news.resilcon.com.br/artigo/..." aria-label="Link da matéria"><button class="ghost" id="btnBlogManual">Usar este link</button></div>
+      </details>
+    </section>
+  </div>
+
+  <aside class="col sticky">
+    <section class="card">
+      <div class="prev-bar">
+        <h2>Prévia do email</h2>
+        <div class="row">
+          <button class="ghost" id="btnAssunto">Copiar assunto</button>
+          <button class="primary" id="btnCopiar">Copiar código</button>
+        </div>
+      </div>
+      <div class="subject" id="prevAssunto"></div>
+      <span class="status" id="stCopia"></span>
+      <iframe id="prev" title="Prévia do email"></iframe>
+      <details><summary>Ver código HTML</summary><textarea id="codigo" readonly></textarea></details>
+      <p class="hint">No G-Click: clique em &lt;/&gt;, cole o código, clique em &lt;/&gt; de novo para sair do modo código, depois Salvar Versão e Prévia.</p>
+    </section>
+    <section class="card" id="cardAjuste">
+      <h2>Ajustar com IA</h2>
+      <p class="hint">Escreva o que quer mudar, do seu jeito. Exemplos: "deixe mais curto", "tom mais formal", "troque o título por algo mais direto", "acrescente que o escritório fecha dia 24".</p>
+      <div class="tipos" role="radiogroup" aria-label="O que ajustar">
+        <label class="tipo"><input type="radio" name="alvo" id="alvo_email" value="email" checked><div><b>Email</b><span>Texto do comunicado</span></div></label>
+        <label class="tipo"><input type="radio" name="alvo" id="alvo_wpp" value="wpp"><div><b>WhatsApp</b><span>Mensagem e imagem</span></div></label>
+      </div>
+      <label>Seu pedido<textarea id="pedido" rows="3" placeholder="O que você quer mudar no texto?"></textarea></label>
+      <div class="row">
+        <button class="primary" id="btnAjuste">Aplicar ajuste</button>
+        <button class="ghost" id="btnDesfazer" hidden>Desfazer</button>
+        <button class="ghost" id="btnPadrao" hidden>Voltar ao texto padrão</button>
+        <span class="status" id="stAjuste"></span>
+      </div>
+    </section>
+    <section class="card" id="cardWpp">
+      <div class="prev-bar">
+        <h2>WhatsApp</h2>
+        <button class="primary" id="btnWpp">Gerar texto e imagem</button>
+      </div>
+      <p class="hint">Cria uma mensagem em tom de conversa, com até 999 caracteres, e uma imagem para enviar junto. Tudo a partir do comunicado acima.</p>
+      <span class="status" id="stWpp"></span>
+      <label>Mensagem<textarea id="w_texto" class="wpp-txt" placeholder="Clique em Gerar texto e imagem"></textarea></label>
+      <div class="row" style="justify-content:space-between"><span class="count" id="wCount">0 / 999</span><button class="ghost" id="btnCopWpp">Copiar mensagem</button></div>
+      <div class="arte-wrap">
+        <div class="col" style="gap:10px">
+          <label>Título da imagem<input id="w_titulo"></label>
+          <label>Destaque (número ou nome)<input id="w_destaque"></label>
+          <label>Frase de apoio<input id="w_legenda"></label>
+          <div class="row"><button class="ghost" id="btnBaixar">Baixar imagem</button><button class="ghost" id="btnCopImg">Copiar imagem</button></div>
+          <span class="status" id="stImg"></span>
+        </div>
+        <canvas id="arte" width="1080" height="1080" aria-label="Imagem para WhatsApp"></canvas>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script>
+try{ if(window.parent && window.parent!==window) document.documentElement.classList.add("embutido"); }catch(e){}
+</script>
+<script>
+/* ---------- Resiltrack: Supabase, funções e IA ---------- */
+const RT_URL = "https://aumfhrqrnudmprvmvesb.supabase.co", RT_KEY = "sb_publishable_bDvvjpuVzD54iAlAHXMhmw_asJ0XMKF";
+let sbRT = null;
+try { sbRT = (window.parent && window.parent !== window && window.parent.__RT_SB) || window.__RT_SB || null; } catch (e) { sbRT = null; }
+if (!sbRT && window.supabase) sbRT = supabase.createClient(RT_URL, RT_KEY);
+async function rtToken(){ try{ const { data } = await sbRT.auth.getSession(); return data && data.session ? data.session.access_token : null; }catch(e){ return null; } }
+async function rtFn(nome, corpo, signal){
+  const tk = await rtToken();
+  if(!tk) throw {code:"not_granted", message:"Entre no Resiltrack para usar o Montador."};
+  let r;
+  try{ r = await fetch(`${RT_URL}/functions/v1/${nome}`, {method:"POST", signal, headers:{"Content-Type":"application/json", Authorization:`Bearer ${tk}`, apikey:RT_KEY}, body:JSON.stringify(corpo)}); }
+  catch(e){ if(e && e.name==="AbortError") throw {code:"cancelled"}; throw {code:"rede", message:"Sem conexão com o servidor. Tente de novo."}; }
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw {code: j.code || (r.status===401||r.status===403 ? "not_granted" : r.status===429 ? "rate_limited" : "erro"), message: j.erro || `Erro ${r.status}`};
+  return j;
+}
+async function rtRpc(acao, p){
+  const { data, error } = await sbRT.rpc("eros_comunicados", {p_acao:acao, p:p||{}});
+  if(error) throw {code: /permiss/i.test(error.message||"") ? "not_granted" : "erro", message: error.message};
+  return data;
+}
+/* foto vira base64 (reduzida para no máximo 1600 px, em JPEG) para a IA ler */
+async function arqBase64(f){
+  try{
+    const bmp = await createImageBitmap(f);
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement("canvas"); cv.width = Math.round(bmp.width*k); cv.height = Math.round(bmp.height*k);
+    cv.getContext("2d").drawImage(bmp, 0, 0, cv.width, cv.height);
+    return {tipo:"image/jpeg", base64: cv.toDataURL("image/jpeg", 0.85).split(",")[1]};
+  }catch(e){
+    const b = await new Promise((ok,er)=>{ const fr = new FileReader(); fr.onload=()=>ok(String(fr.result).split(",")[1]); fr.onerror=er; fr.readAsDataURL(f); });
+    return {tipo:f.type||"image/jpeg", base64:b};
+  }
+}
+/* mesma forma de uso da IA do artefato: sample.json(pedido, {signal, images, onText}) */
+const IA_RT = {
+  async json(prompt, op = {}){
+    const imagens = [];
+    for(const f of (op.images||[])) imagens.push(await arqBase64(f));
+    if(op.onText) try{ op.onText(""); }catch(e){}
+    const j = await rtFn("eros-ia", {acao:"json", prompt, imagens}, op.signal);
+    return j.json;
+  },
+  async limits(){ return {images:{maxCount:4}}; }
+};
+</script>
+<script>
+const HEADER_ANTIGO = "https://app.gclick.com.br/download.do?pasta=empresa/1027/noticia/284/andam/&arquivo=comunicado%20importante%20resilcon.png";
+const HEADER_PADRAO = "";
+const EXEMPLO = {
+  assunto:"Sua nota fiscal vai mudar em 1º de dezembro: veja o que fazer",
+  preheader:"O DANFE passa a mostrar CBS, IBS e Imposto Seletivo.",
+  etiqueta:"NOTA FISCAL ELETRÔNICA",
+  titulo:"Sua nota fiscal vai mudar em 1º de dezembro",
+  abertura:"Olá,\n\nSaiu a Nota Técnica 2026.010, do Projeto NF-e, que muda o visual do DANFE, aquele documento impresso ou em PDF que acompanha a NF-e.\n\nO motivo é a reforma tributária: a nota passa a mostrar os novos tributos sobre o consumo, a CBS, o IBS e o Imposto Seletivo, lado a lado com os campos que você já conhece.",
+  valor:"01", valorDestaque:"/12", legenda:"é a data em que o **novo leiaute do DANFE** entra em produção",
+  secoes:[
+    {tipo:"cards",titulo:"O que muda na nota",paragrafos:"",itens:"Novo bloco \"Total do IBS/CBS/IS\": logo depois dos totais de ICMS e IPI\nCada produto ou serviço: passa a mostrar classificação tributária, base, alíquotas e valores de IBS e CBS\nRegime tributário da empresa: aparece no quadro do emitente"},
+    {tipo:"texto",titulo:"Por que isso importa para você",paragrafos:"Quem emite nota depende do sistema emissor estar atualizado até 1º de dezembro. Erro no cadastro vira erro na nota, e erro na nota vira retrabalho.",itens:""},
+    {tipo:"caixa",titulo:"O que fazer agora",paragrafos:"",itens:"Confirme com o fornecedor do seu sistema emissor se ele já está adequado à NT 2026.010.\nRevise o cadastro dos seus produtos e serviços.\nAvise sua equipe de faturamento e compras."}
+  ],
+  ctaTexto:"Ficou com dúvida sobre o cadastro ou sobre o seu sistema? Nossa equipe ajuda você a chegar em dezembro sem surpresa.",
+  ctaBotao:"Falar com um especialista", ctaLink:"", fonte:"Nota Técnica 2026.010, Projeto NF-e, outubro de 2026.",
+  header:HEADER_PADRAO, exemplo:true
+};
+const VAZIO = {assunto:"",preheader:"",etiqueta:"COMUNICADO",titulo:"",abertura:"Olá,\n\n",valor:"",valorDestaque:"",legenda:"",secoes:[{tipo:"texto",titulo:"",paragrafos:"",itens:""}],ctaTexto:"",ctaBotao:"Falar com um especialista",ctaLink:"",fonte:"",header:HEADER_PADRAO,exemplo:false};
+
+let S;
+try{ S = JSON.parse(localStorage.getItem("eros-montador")||"null"); }catch(e){ S=null; }
+if(!S || !Array.isArray(S.secoes)) S = structuredClone(EXEMPLO);
+if(S.header===HEADER_ANTIGO) S.header="";
+const SAIDA_PADRAO = {nome:"",genero:"a",assume:true,subst:"",generoSubst:"o",contato:"",assunto:"Comunicado: alteração na equipe Resilcon",titulo:"Alteração na nossa equipe"};
+if(!S.tipo) S.tipo="noticia";
+if(!S.saida) S.saida=structuredClone(SAIDA_PADRAO);
+
+const $ = id => document.getElementById(id);
+const CAMPOS = ["assunto","preheader","etiqueta","titulo","abertura","valor","valorDestaque","legenda","ctaTexto","ctaBotao","ctaLink","fonte","header"];
+
+/* ---------- gerador do HTML do email ---------- */
+const esc = s => String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const fmt = (s,c="#05121A") => esc(s).replace(/\*\*(.+?)\*\*/g,`<strong style="color:${c};">$1</strong>`);
+const paras = s => String(s||"").split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean);
+const linhas = s => String(s||"").split("\n").map(l=>l.trim()).filter(Boolean);
+const FONT = "'Open Sans',Arial,Helvetica,sans-serif";
+const P = (txt,last) => `<p style="margin:0${last?"":" 0 16px 0"};font-size:16px;line-height:26px;color:#33434B;">${fmt(txt)}</p>`;
+function item(l){
+  const i = l.indexOf(":");
+  if(i>0 && i<90) return `<strong style="color:#05121A;">${esc(l.slice(0,i+1)).replace(/\*\*/g,"")}</strong>${fmt(l.slice(i+1))}`;
+  return fmt(l);
+}
+function secaoHTML(s){
+  const ps = paras(s.paragrafos), its = linhas(s.itens);
+  if(!s.titulo && !ps.length && !its.length) return "";
+  if(s.tipo==="caixa"){
+    let corpo = s.titulo?`<h2 style="margin:0 0 12px 0;font-size:19px;line-height:26px;color:#05121A;font-weight:800;">${esc(s.titulo)}</h2>`:"";
+    ps.forEach((p,i)=>corpo+=P(p, i===ps.length-1 && !its.length).replace("16px 0;","10px 0;"));
+    its.forEach((l,i)=>corpo+=`<p style="margin:0${i===its.length-1?"":" 0 10px 0"};font-size:16px;line-height:26px;color:#33434B;"><strong style="color:#066789;">${i+1}.</strong> ${item(l)}</p>`);
+    return `<tr><td style="padding:32px 40px 0 40px;"><table width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #C4DFE9;background-color:#EAF4F8;"><tr><td style="padding:24px 26px;">${corpo}</td></tr></table></td></tr>`;
+  }
+  let h = s.titulo?`<h2 style="margin:0 0 ${s.tipo==="cards"?14:10}px 0;font-size:19px;line-height:26px;color:#066789;font-weight:800;">${esc(s.titulo)}</h2>`:"";
+  ps.forEach((p,i)=>h+=P(p, i===ps.length-1 && !(s.tipo==="cards"&&its.length)));
+  if(s.tipo==="cards" && its.length){
+    if(ps.length) h = h.replace(/margin:0;font-size:16px(?![\s\S]*margin:0;font-size:16px)/,"margin:0 0 14px 0;font-size:16px");
+    h += `<table width="100%" cellpadding="0" cellspacing="0" border="0" style="font-size:15px;line-height:23px;color:#33434B;">` +
+      its.map((l,i)=>(i?`<tr><td colspan="2" style="height:8px;line-height:8px;font-size:0;">&nbsp;</td></tr>`:"")+
+      `<tr><td width="6" style="background-color:#0094BE;"></td><td style="padding:12px 16px;background-color:#EEF6F9;">${item(l)}</td></tr>`).join("") + `</table>`;
+  }else if(its.length){
+    its.forEach((l,i)=>h+=`<p style="margin:${i?"8px":"14px"} 0 0 0;font-size:16px;line-height:26px;color:#33434B;">&bull; ${item(l)}</p>`);
+  }
+  return `<tr><td style="padding:32px 40px 0 40px;">${h}</td></tr>`;
+}
+function topo(v){
+  v=String(v||"").trim();
+  if(!v) return `<tr><td style="padding:16px 16px 0 16px;"><table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="border:2px dashed #9FC9D8;background-color:#EEF6F9;padding:60px 20px;font-size:14px;font-weight:bold;letter-spacing:1px;color:#066789;">ESPAÇO PARA A IMAGEM DO TOPO</td></tr></table></td></tr>`;
+  if(v.startsWith("<")) return `<tr><td style="padding:0;line-height:0;">${v}</td></tr>`;
+  return `<tr><td style="padding:0;line-height:0;"><img src="${esc(v)}" alt="Resilcon Contabilidade Consultiva" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>`;
+}
+const pTxt = (h,last) => `<p style="margin:0${last?"":" 0 16px 0"};font-size:16px;line-height:26px;color:#33434B;">${h}</p>`;
+function moldura(header, corpo){
+  return `<div style="margin:0;padding:0;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#E9F1F4;margin:0;padding:0;">
+<tr><td align="center" style="padding:24px 10px;">
+<table width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border-collapse:collapse;font-family:${FONT};">
+${topo(header)}
+${corpo}
+<tr><td align="center" style="background-color:#066789;padding:24px 40px;font-size:13px;line-height:20px;color:#D5ECF3;"><strong style="color:#ffffff;">Resilcon Contabilidade Consultiva</strong><br><a href="https://resilcon.com.br" target="_blank" style="color:#ffffff;text-decoration:underline;">resilcon.com.br</a></td></tr>
+</table>
+</td></tr>
+</table>
+</div>`;
+}
+function saidaPadrao(d){
+  const nome = (d.nome||"").trim() || "[Nome do colaborador]";
+  const primeiro = nome.startsWith("[") ? nome : nome.split(/\s+/)[0];
+  const ehA = d.genero!=="o";
+  const subst = (d.subst||"").trim() || "[Nome de quem assume]";
+  const artS = d.generoSubst==="a" ? "a" : "o";
+  const corpo = ["Prezados,",
+    `Informamos que ${ehA?"a colaboradora":"o colaborador"} **${nome}** não faz mais parte do quadro de colaboradores da Resilcon a partir desta data.`,
+    `Agradecemos ${ehA?"à":"ao"} ${primeiro} pelo período em que esteve conosco e por todas as contribuições realizadas durante sua trajetória na empresa. Desejamos sucesso em seus novos caminhos profissionais e pessoais.`];
+  if(d.assume) corpo.push(`Informamos ainda que quem assumirá a operação será ${artS} **${subst}**, que dará continuidade aos trabalhos e estará à disposição para quaisquer alinhamentos necessários.`);
+  return {corpo, fechamento:"Contamos com a colaboração de todos neste momento de transição."};
+}
+function saidaTexto(d){
+  const p = saidaPadrao(d);
+  return {corpo: (Array.isArray(d.corpo)&&d.corpo.length) ? d.corpo : p.corpo, fechamento: (typeof d.fechamento==="string") ? d.fechamento : p.fechamento};
+}
+function gerarSaida(d, header){
+  const subst = (d.subst||"").trim() || "[Nome de quem assume]";
+  const t = saidaTexto(d);
+  const corpo = t.corpo.map((p,i)=>P(p, i===t.corpo.length-1)).join("");
+  const caixa = d.assume ? `<tr><td style="padding:24px 40px 0 40px;"><table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#066789;"><tr><td style="padding:22px 26px;">
+<p style="margin:0 0 6px 0;font-size:12px;line-height:16px;font-weight:bold;letter-spacing:2px;color:#BFEAF8;">QUEM ASSUME A OPERAÇÃO</p>
+<p style="margin:0;font-size:24px;line-height:30px;font-weight:800;color:#ffffff;">${esc(subst)}</p>
+${(d.contato||"").trim()?`<p style="margin:8px 0 0 0;font-size:15px;line-height:22px;color:#E3F4FA;">${esc(d.contato.trim())}</p>`:""}
+</td></tr></table></td></tr>` : "";
+  const html = `<tr><td style="padding:36px 40px 0 40px;"><span style="display:inline-block;background-color:#066789;color:#ffffff;font-size:12px;font-weight:bold;letter-spacing:2px;padding:6px 12px;">COMUNICADO</span>
+<h1 style="margin:18px 0 0 0;font-size:28px;line-height:36px;color:#05121A;font-weight:800;">${esc(d.titulo||"Alteração na nossa equipe")}</h1></td></tr>
+<tr><td style="padding:20px 40px 0 40px;">${corpo}</td></tr>
+${caixa}
+${t.fechamento?`<tr><td style="padding:${d.assume?"28px":"16px"} 40px 0 40px;">${P(t.fechamento, true)}</td></tr>`:""}
+<tr><td style="padding:32px 40px 32px 40px;font-size:16px;line-height:26px;color:#33434B;"><p style="margin:0;">Atenciosamente,<br><strong style="color:#05121A;">Equipe Resilcon</strong></p></td></tr>`;
+  return moldura(header, html);
+}
+function emailAtual(){ return S.tipo==="saida" ? gerarSaida(S.saida, S.header) : gerar(S); }
+function assuntoAtual(){ return S.tipo==="saida" ? (S.saida.assunto||"") : (S.assunto||""); }
+function gerar(s){
+  const ab = paras(s.abertura);
+  const valorTxt = (s.valor||"")+(s.valorDestaque||"");
+  const tam = valorTxt.length>6?40:valorTxt.length>4?50:58;
+  const destaque = s.valor ? `<tr><td style="padding:28px 40px 0 40px;"><table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#066789;"><tr><td width="48%" align="center" style="padding:26px 10px;font-size:${tam}px;line-height:${tam+4}px;font-weight:800;color:#ffffff;">${esc(s.valor)}${s.valorDestaque?`<span style="color:#BFEAF8;">${esc(s.valorDestaque)}</span>`:""}</td><td style="padding:26px 24px 26px 0;font-size:15px;line-height:22px;color:#E3F4FA;">${fmt(s.legenda,"#ffffff")}</td></tr></table></td></tr>` : "";
+  const pre = s.preheader ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#E9F1F4;">${esc(s.preheader)}</div>` : "";
+  const blog = (s.blog && s.blog.url && s.blog.email!==false) ? `<tr><td style="padding:32px 40px 0 40px;"><table width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="6" style="background-color:#0094BE;"></td><td style="padding:18px 22px;background-color:#EEF6F9;"><p style="margin:0 0 6px 0;font-size:12px;line-height:16px;font-weight:bold;letter-spacing:2px;color:#066789;">RESILCONNEWS</p><p style="margin:0 0 12px 0;font-size:16px;line-height:25px;color:#33434B;">Quer entender o assunto a fundo? A matéria completa, com todos os detalhes, está no nosso portal.</p><a href="${esc(s.blog.url)}" target="_blank" style="font-size:16px;font-weight:bold;color:#066789;text-decoration:underline;">Ler a matéria completa</a></td></tr></table></td></tr>` : "";
+  const cta = (s.ctaTexto||s.ctaBotao) ? `<tr><td align="center" style="padding:32px 40px 0 40px;">${s.ctaTexto?`<p style="margin:0 0 20px 0;font-size:16px;line-height:26px;color:#33434B;">${fmt(s.ctaTexto)}</p>`:""}${s.ctaBotao?`<table cellpadding="0" cellspacing="0" border="0"><tr><td align="center" style="background-color:#066789;border-radius:4px;"><a href="${esc(s.ctaLink||"COLE_AQUI_O_LINK")}" target="_blank" style="display:inline-block;padding:16px 34px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;font-family:${FONT};">${esc(s.ctaBotao)}</a></td></tr></table>`:""}</td></tr>` : "";
+  return `<div style="margin:0;padding:0;">
+${pre}<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#E9F1F4;margin:0;padding:0;">
+<tr><td align="center" style="padding:24px 10px;">
+<table width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background-color:#ffffff;border-collapse:collapse;font-family:${FONT};">
+${topo(s.header)}
+<tr><td style="padding:36px 40px 0 40px;">${s.etiqueta?`<span style="display:inline-block;background-color:#066789;color:#ffffff;font-size:12px;font-weight:bold;letter-spacing:2px;padding:6px 12px;">${esc(s.etiqueta.toUpperCase())}</span>`:""}
+<h1 style="margin:${s.etiqueta?"18px":"0"} 0 0 0;font-size:28px;line-height:36px;color:#05121A;font-weight:800;">${esc(s.titulo)}</h1></td></tr>
+${ab.length?`<tr><td style="padding:20px 40px 0 40px;">${ab.map((p,i)=>P(p,i===ab.length-1)).join("")}</td></tr>`:""}
+${destaque}
+${s.secoes.map(secaoHTML).join("\n")}
+${blog}
+${cta}
+<tr><td style="padding:32px 40px 32px 40px;font-size:16px;line-height:26px;color:#33434B;"><p style="margin:0;">Um abraço,<br><strong style="color:#05121A;">Equipe Resilcon</strong></p>${s.fonte?`<p style="margin:18px 0 0 0;font-size:12px;line-height:18px;color:#7F949D;">Fonte: ${esc(s.fonte.replace(/^fonte:\s*/i,""))}</p>`:""}</td></tr>
+<tr><td align="center" style="background-color:#066789;padding:24px 40px;font-size:13px;line-height:20px;color:#D5ECF3;"><strong style="color:#ffffff;">Resilcon Contabilidade Consultiva</strong><br><a href="https://resilcon.com.br" target="_blank" style="color:#ffffff;text-decoration:underline;">resilcon.com.br</a></td></tr>
+</table>
+</td></tr>
+</table>
+</div>`;
+}
+
+/* ---------- UI ---------- */
+function salvar(){ try{ localStorage.setItem("eros-montador", JSON.stringify(S)); }catch(e){} if(typeof agendarHist==="function") agendarHist(); }
+let tmr;
+function atualizar(){
+  clearTimeout(tmr);
+  tmr = setTimeout(()=>{
+    const html = emailAtual();
+    $("codigo").value = html;
+    const cab = `<tr><td style="padding:0;"><div style="background:#066789;color:#ffffff;height:180px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Arial,sans-serif;font-weight:bold;font-size:15px;letter-spacing:1px;text-align:center;">IMAGEM DO TOPO DEFINIDA<span style="font-weight:400;font-size:12px;letter-spacing:0;color:#D5ECF3;margin-top:8px;">A prévia não carrega imagens externas. No email enviado ela aparece aqui.</span></div></td></tr>`;
+    const htmlPrev = String(S.header||"").trim() ? html.replace(topo(S.header), cab) : html;
+    $("prev").srcdoc = `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700;800&family=Poppins:wght@800&display=swap"></head><body style="margin:0;">${htmlPrev}</body></html>`;
+    $("prevAssunto").innerHTML = assuntoAtual() ? `Assunto: <b>${esc(assuntoAtual())}</b>` : "Sem assunto ainda";
+    $("tagEx").hidden = !S.exemplo;
+    document.querySelectorAll(".so-noticia").forEach(el=>el.hidden = S.tipo==="saida");
+    document.querySelectorAll(".so-saida").forEach(el=>el.hidden = S.tipo!=="saida");
+    $("s_blocoAssume").hidden = $("s_blocoContato").hidden = !S.saida.assume;
+    salvar();
+  }, 120);
+}
+const SC = ["nome","genero","subst","generoSubst","contato","assunto","titulo"];
+function preencher(){
+  if(!S.wpp) S.wpp = {texto:"",titulo:"",destaque:"",legenda:""};
+  if(!S.saida) S.saida = structuredClone(SAIDA_PADRAO);
+  if(!Array.isArray(S.secoes)) S.secoes = [];
+  ["texto","titulo","destaque","legenda"].forEach(k=>{ $("w_"+k).value = S.wpp[k]||""; });
+  try{ contar(); desenhar(); }catch(e){}
+  CAMPOS.forEach(k=>{ $("f_"+k).value = S[k]||""; });
+  $("tipo_"+S.tipo).checked = true;
+  SC.forEach(k=>{ $("s_"+k).value = S.saida[k]||""; });
+  $("s_assume").checked = !!S.saida.assume;
+  if(typeof mostrarBlog==="function") try{ mostrarBlog(); }catch(e){}
+  desenharSecoes();
+  atualizar();
+}
+CAMPOS.forEach(k=>$("f_"+k).addEventListener("input",e=>{ S[k]=e.target.value; if(k!=="header") S.exemplo=false; atualizar(); }));
+const SC_TEXTO = ["nome","genero","subst","generoSubst"];
+function limparAjusteSaida(){ if(S.saida.corpo||typeof S.saida.fechamento==="string"){ delete S.saida.corpo; delete S.saida.fechamento; $("stAjuste").className="status"; $("stAjuste").textContent="Você mudou os dados da saída, então o texto voltou ao padrão."; } }
+SC.forEach(k=>$("s_"+k).addEventListener(k.startsWith("genero")?"change":"input",e=>{ S.saida[k]=e.target.value; if(SC_TEXTO.includes(k)) limparAjusteSaida(); atualizar(); }));
+$("s_assume").addEventListener("change",e=>{ S.saida.assume=e.target.checked; limparAjusteSaida(); atualizar(); });
+document.querySelectorAll('input[name="tipo"]').forEach(r=>r.addEventListener("change",()=>{ if(r.checked){ S.tipo=r.value; atualizar(); } }));
+
+const NOMES = {texto:"Texto",cards:"Lista em cartões",caixa:"Caixa de destaque"};
+function desenharSecoes(){
+  const box = $("secoes"); box.innerHTML="";
+  S.secoes.forEach((s,i)=>{
+    const el = document.createElement("div"); el.className="sec";
+    el.innerHTML = `<div class="sec-head"><strong>Seção ${i+1}</strong><div class="sec-tools">
+      <select data-k="tipo" id="sec${i}_tipo" aria-label="Tipo" style="width:auto;padding:4px 8px">${Object.entries(NOMES).map(([v,n])=>`<option value="${v}"${s.tipo===v?" selected":""}>${n}</option>`).join("")}</select>
+      <button class="mini" data-a="up" ${i?"":"disabled"} aria-label="Subir">↑</button><button class="mini" data-a="down" ${i<S.secoes.length-1?"":"disabled"} aria-label="Descer">↓</button><button class="danger" data-a="del">Remover</button></div></div>
+      <label>Título<input data-k="titulo" id="sec${i}_titulo"></label>
+      <label>Parágrafos<textarea data-k="paragrafos" id="sec${i}_par" rows="3"></textarea></label>
+      <label>Itens (um por linha)<textarea data-k="itens" id="sec${i}_itens" rows="3"></textarea></label>`;
+    el.querySelector('[data-k="titulo"]').value = s.titulo||"";
+    el.querySelector('[data-k="paragrafos"]').value = s.paragrafos||"";
+    el.querySelector('[data-k="itens"]').value = s.itens||"";
+    el.querySelectorAll("[data-k]").forEach(inp=>inp.addEventListener("input",()=>{ s[inp.dataset.k]=inp.value; S.exemplo=false; atualizar(); }));
+    el.querySelectorAll("[data-a]").forEach(b=>b.addEventListener("click",()=>{
+      const a=b.dataset.a;
+      if(a==="del") S.secoes.splice(i,1);
+      if(a==="up") [S.secoes[i-1],S.secoes[i]]=[S.secoes[i],S.secoes[i-1]];
+      if(a==="down") [S.secoes[i+1],S.secoes[i]]=[S.secoes[i],S.secoes[i+1]];
+      desenharSecoes(); atualizar();
+    }));
+    box.appendChild(el);
+  });
+}
+$("btnAddSec").onclick = ()=>{ S.secoes.push({tipo:$("novoTipo").value,titulo:"",paragrafos:"",itens:""}); desenharSecoes(); atualizar(); };
+$("btnNovo").onclick = ()=>{ salvarHistoricoJa(); if(S.tipo==="saida"){ S.saida=structuredClone(SAIDA_PADRAO); delete S.id; delete S.blog; S.wpp={texto:"",titulo:"",destaque:"",legenda:""}; preencher(); desenharHist(); return; } const h=S.header, l=S.ctaLink; const sd=S.saida; S=structuredClone(VAZIO); S.header=h||HEADER_PADRAO; S.ctaLink=l||""; S.tipo="noticia"; S.saida=sd; $("bruto").value=""; preencher(); };
+
+function copiar(txt, el, msg){
+  const done = ok=>{ $("stCopia").textContent = ok?msg:"Não deu para copiar direto. O código está selecionado abaixo, use Ctrl+C."; $("stCopia").className="status "+(ok?"ok":"err"); };
+  try{
+    navigator.clipboard.writeText(txt).then(()=>done(true),()=>{ selecionar(el); done(false); });
+  }catch(e){ selecionar(el); done(false); }
+}
+function selecionar(el){ if(!el) return; el.closest("details")?.setAttribute("open",""); el.focus(); el.select(); }
+$("btnCopiar").onclick = ()=>copiar(emailAtual(), $("codigo"), "Código copiado. Cole no G-Click no modo </>.");
+$("btnAssunto").onclick = ()=>copiar(assuntoAtual(), S.tipo==="saida"?$("s_assunto"):$("f_assunto"), "Assunto copiado.");
+
+/* ---------- IA ---------- */
+const INSTRUCOES = `Você escreve comunicados de email marketing da Resilcon Contabilidade Consultiva para clientes empresários (serviços e comércio). Transforme o MATERIAL abaixo em um comunicado e responda SOMENTE com um objeto JSON neste formato:
+{"assunto":"","preheader":"","etiqueta":"","titulo":"","abertura":["Olá,","parágrafo"],"destaque":{"valor":"","valorDestaque":"","legenda":""},"secoes":[{"tipo":"texto|cards|caixa","titulo":"","paragrafos":[""],"itens":[""]}],"ctaTexto":"","ctaBotao":"","fonte":""}
+
+Regras de escrita:
+- Português do Brasil, linguagem natural, próxima e clara, como uma pessoa falaria. Frases curtas, voz ativa, sem jargão e sem clichês ("no cenário atual", "vale ressaltar", "de forma eficaz").
+- Proibido emojis. Proibido travessão (—) ou meia-risca (–) como pausa: use vírgula, ponto ou dois-pontos.
+- Estrutura AIDA: título com gancho, abertura que desperta interesse, seções que mostram o que muda e o impacto para a empresa, e uma única chamada para ação.
+- Não invente fatos, números ou datas que não estejam no material.
+- assunto: até 70 caracteres, direto. preheader: até 90 caracteres, complementa o assunto.
+- etiqueta: tema em 2 a 3 palavras (ex.: REFORMA TRIBUTÁRIA).
+- abertura: comece com "Olá," e depois 1 a 3 parágrafos curtos.
+- destaque: o número ou data mais importante do material. "valor" é a parte branca e "valorDestaque" a parte colorida (ex.: "11,3" e "%", ou "01" e "/12"). "legenda" é uma frase curta com UM trecho entre **duas estrelas**. Se não houver número relevante, use null.
+- secoes: de 3 a 4. Use "cards" para listar fatos ou mudanças (3 a 4 itens no formato "Trecho curto: complemento"), "texto" para explicar impacto ou próximos passos (1 a 2 parágrafos), e termine com uma "caixa" de "O que fazer agora" ou "Por que olhar para isso agora" (itens viram passos numerados, ou use parágrafos). Deixe arrays vazios quando não usar.
+- Use **negrito** com moderação, no máximo um trecho por parágrafo.
+- ctaTexto: uma frase que leva ao contato com a equipe Resilcon. ctaBotao: 2 a 4 palavras.
+- fonte: de onde veio a informação, com data se houver. Se o material trouxer o link da matéria, cite o veículo e a data, sem colar o link.
+
+MATERIAL:
+`;
+const limpa = t => String(t||"").replace(/\s*[—–]\s*/g,", ");
+const arr = v => Array.isArray(v)?v:(v?[v]:[]);
+let sample=IA_RT, ctl=null, brutoDoLink=false;
+$("link").addEventListener("input",()=>{ if(brutoDoLink){ $("bruto").value=""; brutoDoLink=false; } });
+$("bruto").addEventListener("input",()=>{ brutoDoLink=false; });
+const textoDe = r => { if(!r) return ""; if(typeof r.payload==="string") return r.payload; return (r.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("\n"); };
+const espera = ms => new Promise(r=>setTimeout(r,ms));
+async function lerLink(url){
+  if(!/^https?:\/\//i.test(url)) return {ok:false,msg:"O link precisa começar com http:// ou https://."};
+  try{
+    $("stIA").textContent="Lendo a matéria...";
+    const j = await rtFn("eros-ia", {acao:"ler_link", url});
+    return {ok:true, texto:j.texto};
+  }catch(e){
+    if(e && e.code==="not_granted") return {ok:false,msg:e.message||"Seu usuário não tem acesso ao Eros."};
+    return {ok:false,msg:(e && e.message) || "Não deu para ler o link agora. Tente de novo ou cole o texto da matéria."};
+  }
+}
+$("btnStop").onclick = ()=>ctl?.abort();
+$("btnIA").onclick = async ()=>{
+  const link = $("link").value.trim();
+  let txt = $("bruto").value.trim();
+  if(lendoArq){ $("stIA").textContent="Espere terminar a leitura do arquivo."; return; }
+  if(!txt && !link && !imagensBase.length){ $("stIA").textContent="Cole o link da matéria, envie um arquivo ou cole um texto antes de montar."; $("stIA").className="status err"; return; }
+  if(!sample) return;
+  if(link && !txt){
+    $("btnIA").disabled = true; $("stIA").className="status"; $("stIA").textContent="Abrindo a matéria...";
+    const lido = await lerLink(link);
+    $("btnIA").disabled = false;
+    if(!lido.ok){ $("stIA").className="status err"; $("stIA").textContent=lido.msg; return; }
+    txt = lido.texto; $("bruto").value = txt; brutoDoLink = true;
+  }
+  if(link) txt = `Link da matéria: ${link}\n\n` + txt;
+  salvarHistoricoJa();
+  ctl = new AbortController();
+  $("btnIA").disabled = true; $("btnStop").hidden = false;
+  $("stIA").className="status"; $("stIA").textContent="Lendo o material e montando o comunicado...";
+  try{
+    const comImg = imagensBase.length ? "\n[O material também inclui imagens anexadas, como foto ou print da matéria. Leia o texto delas e use como material.]\n" : "";
+    const opIA = {signal:ctl.signal, onText:()=>{ $("stIA").textContent="Escrevendo..."; }};
+    if(imagensBase.length) opIA.images = imagensBase.slice();
+    const r = await sample.json(INSTRUCOES + comImg + (txt||"(sem texto, use as imagens)").slice(0,60000), opIA);
+    if(!r || typeof r!=="object" || !r.titulo) throw {code:"invalid_json"};
+    const d = r.destaque||{};
+    S = {
+      assunto:limpa(r.assunto), preheader:limpa(r.preheader), etiqueta:limpa(r.etiqueta), titulo:limpa(r.titulo),
+      abertura:arr(r.abertura).map(limpa).join("\n\n"),
+      valor:limpa(d.valor), valorDestaque:limpa(d.valorDestaque), legenda:limpa(d.legenda),
+      secoes:arr(r.secoes).map(s=>({tipo:["texto","cards","caixa"].includes(s.tipo)?s.tipo:"texto",titulo:limpa(s.titulo),paragrafos:arr(s.paragrafos).map(limpa).join("\n\n"),itens:arr(s.itens).map(limpa).join("\n")})),
+      ctaTexto:limpa(r.ctaTexto), ctaBotao:limpa(r.ctaBotao)||"Falar com um especialista",
+      ctaLink:S.ctaLink||"", fonte:limpa(r.fonte), header:S.header||HEADER_PADRAO, exemplo:false, tipo:"noticia", saida:S.saida, base:String(txt||"").slice(0,80000), linkMat:link
+    };
+    preencher();
+    $("stIA").className="status ok"; $("stIA").textContent="Pronto. Revise os campos e confira a prévia.";
+  }catch(e){
+    const c = e&&e.code;
+    $("stIA").className="status err";
+    $("stIA").textContent =
+      c==="cancelled" ? "Parado." :
+      c==="not_granted"||c==="sampling_disabled" ? ((e&&e.message)||"Seu usuário não tem acesso à IA do Eros.") :
+      c==="rate_limited" ? "Muitos pedidos seguidos. Espere um pouco e tente de novo." :
+      c==="prompt_too_large" ? "Texto grande demais. Cole só a parte principal." :
+      c==="invalid_json" ? "A resposta veio fora do formato. Tente de novo." :
+      "Não deu certo desta vez. Tente de novo.";
+  }finally{
+    $("btnIA").disabled = false;
+    $("btnStop").hidden = true;
+  }
+};
+
+/* ---------- WhatsApp ---------- */
+const LIM = 999;
+if(!S.wpp) S.wpp = {texto:"",titulo:"",destaque:"",legenda:""};
+const semMd = t => String(t||"").replace(/\*\*(.+?)\*\*/g,"$1").trim();
+function contar(){
+  const n = (S.wpp.texto||"").length;
+  $("wCount").textContent = `${n} / ${LIM}`;
+  $("wCount").className = "count" + (n>LIM?" err":"");
+}
+function cortar(t){
+  t = String(t||"").replace(/\s*[—–]\s*/g,", ").trim();
+  if(t.length<=LIM) return t;
+  const c = t.slice(0,LIM);
+  const p = Math.max(c.lastIndexOf(".\n"), c.lastIndexOf(". "), c.lastIndexOf("!\n"), c.lastIndexOf("?\n"));
+  return (p>LIM*0.6 ? c.slice(0,p+1) : c).trim();
+}
+function wppSaida(){
+  const d = S.saida, ehA = d.genero!=="o", nome = (d.nome||"").trim()||"[Nome]";
+  const pro = ehA?"ela":"ele";
+  let t = `Olá! Tudo bem?\n\nPassando para avisar que ${ehA?"a":"o"} ${nome} não faz mais parte da equipe da Resilcon a partir de hoje. Agradecemos muito por tudo que ${pro} construiu com a gente.`;
+  if(d.assume){
+    const sub = (d.subst||"").trim()||"[Nome]", aS = d.generoSubst==="a";
+    t += `\n\nA partir de agora, quem cuida da sua operação é ${aS?"a":"o"} *${sub}*. ${aS?"Ela":"Ele"} já está por dentro de tudo e fica à disposição para o que você precisar.`;
+    if((d.contato||"").trim()) t += `\n\nSe quiser falar direto com ${aS?"ela":"ele"}: ${d.contato.trim()}`;
+  }else{
+    t += `\n\nSeu atendimento segue com o mesmo cuidado de sempre.`;
+  }
+  t += `\n\nQualquer dúvida, é só responder por aqui.\nEquipe Resilcon`;
+  return {texto:cortar(t), titulo:d.titulo||"Alteração na nossa equipe", destaque:d.assume?((d.subst||"").trim()):"", legenda:d.assume?"assume a sua operação a partir de agora":"Seguimos à disposição para o que você precisar."};
+}
+function wppNoticiaSimples(){
+  const ab = paras(S.abertura).filter(p=>!/^ol[aá],?$/i.test(p.trim()));
+  let t = `Olá! Tudo bem?\n\n${semMd(S.titulo)}.\n\n${ab.slice(0,2).map(semMd).join("\n\n")}`;
+  if(S.valor) t += `\n\n*${S.valor}${S.valorDestaque||""}* ${semMd(S.legenda)}`;
+  t += `\n\nQuer entender como isso afeta a sua empresa? É só responder esta mensagem que a gente te ajuda.\nEquipe Resilcon`;
+  return {texto:cortar(t), titulo:semMd(S.titulo), destaque:(S.valor||"")+(S.valorDestaque||""), legenda:semMd(S.legenda)};
+}
+function resumoNoticia(){
+  const sec = S.secoes.map(x=>`${x.titulo}\n${x.paragrafos}\n${x.itens}`).join("\n\n");
+  return `Título: ${S.titulo}\nAbertura: ${S.abertura}\nDestaque: ${S.valor}${S.valorDestaque} ${S.legenda}\nSeções:\n${sec}\nChamada: ${S.ctaTexto}\nFonte: ${S.fonte}`.slice(0,20000);
+}
+const PROMPT_WPP = `Você escreve mensagens de WhatsApp da Resilcon Contabilidade Consultiva para clientes empresários. A partir do COMUNICADO abaixo, escreva uma mensagem em tom de conversa, como alguém da equipe falando direto com o cliente, e defina o texto de uma imagem que vai junto. Responda SOMENTE com JSON neste formato:
+{"whatsapp":"","imagem":{"titulo":"","destaque":"","legenda":""}}
+
+Regras da mensagem:
+- No máximo 850 caracteres, contando espaços e quebras de linha.
+- Português do Brasil, natural e próximo, frases curtas. Comece com uma saudação curta (ex.: "Oi, tudo bem?") e termine convidando a pessoa a responder a mensagem. Assine "Equipe Resilcon".
+- Parágrafos curtos separados por linha em branco. Negrito do WhatsApp com *um asterisco* em no máximo dois trechos.
+- Proibido emojis. Proibido travessão (—) ou meia-risca (–): use vírgula, ponto ou dois-pontos.
+- Só use fatos, números e datas que estão no comunicado.
+
+Regras da imagem:
+- titulo: chamada curta de até 55 caracteres.
+- destaque: o número ou data principal (ex.: "11,3%", "01/12"), ou vazio se não houver.
+- legenda: frase de até 90 caracteres que explica o destaque.
+
+COMUNICADO:
+`;
+async function gerarWpp(){
+  $("stWpp").className="status";
+  if(S.tipo==="saida"){ aplicarWpp(wppSaida()); $("stWpp").textContent="Pronto. Revise a mensagem e a imagem."; $("stWpp").className="status ok"; return; }
+  if(!sample){ aplicarWpp(wppNoticiaSimples()); $("stWpp").textContent="Montei uma versão básica sem IA. Ajuste o texto se precisar."; return; }
+  $("btnWpp").disabled = true; $("stWpp").textContent = "Escrevendo a mensagem...";
+  try{
+    const r = await sample.json(PROMPT_WPP + resumoNoticia(), {cache:false});
+    const im = (r&&r.imagem)||{};
+    if(!r || !r.whatsapp) throw {code:"invalid_json"};
+    aplicarWpp({texto:cortar(r.whatsapp), titulo:limpa(im.titulo)||semMd(S.titulo), destaque:limpa(im.destaque), legenda:limpa(im.legenda)});
+    $("stWpp").className="status ok"; $("stWpp").textContent="Pronto. Revise a mensagem e a imagem.";
+  }catch(e){
+    const c = e&&e.code;
+    if(c==="not_granted"||c==="sampling_disabled"){ aplicarWpp(wppNoticiaSimples()); $("stWpp").textContent="Sem IA liberada. Montei uma versão básica."; }
+    else { $("stWpp").className="status err"; $("stWpp").textContent = c==="rate_limited"?"Muitos pedidos seguidos. Espere um pouco e tente de novo.":"Não deu certo desta vez. Tente de novo."; }
+  }finally{ $("btnWpp").disabled = false; }
+}
+function aplicarWpp(w){
+  w.texto = linkNoWpp(w.texto);
+  S.wpp = w;
+  $("w_texto").value = w.texto; $("w_titulo").value = w.titulo; $("w_destaque").value = w.destaque; $("w_legenda").value = w.legenda;
+  contar(); desenhar(); salvar();
+}
+$("btnWpp").onclick = gerarWpp;
+["texto","titulo","destaque","legenda"].forEach(k=>$("w_"+k).addEventListener("input",e=>{ S.wpp[k]=e.target.value; if(k==="texto") contar(); else desenhar(); salvar(); }));
+$("btnCopWpp").onclick = ()=>{
+  const t = S.wpp.texto||"";
+  const ok = ()=>{ $("stWpp").className="status ok"; $("stWpp").textContent = t.length>LIM ? `Copiado, mas passou de ${LIM} caracteres.` : "Mensagem copiada."; };
+  try{ navigator.clipboard.writeText(t).then(ok,()=>{ $("w_texto").focus(); $("w_texto").select(); $("stWpp").textContent="Texto selecionado. Use Ctrl+C."; }); }
+  catch(e){ $("w_texto").focus(); $("w_texto").select(); }
+};
+
+/* arte 1080x1080 */
+function quebrar(ctx, txt, max){
+  const ws = String(txt||"").split(/\s+/).filter(Boolean), out=[]; let l="";
+  ws.forEach(w=>{ const t = l?l+" "+w:w; if(ctx.measureText(t).width>max && l){ out.push(l); l=w; } else l=t; });
+  if(l) out.push(l); return out;
+}
+const IMG = {fundo:new Image(), logo:new Image()};
+IMG.fundo.onload = IMG.logo.onload = ()=>desenhar();
+IMG.fundo.src = "montador-fundo-whatsapp.jpg"; IMG.logo.src = "montador-logo.png";
+function desenhar(){
+  const cv = $("arte"), ctx = cv.getContext("2d"), W=1080, M=90;
+  const w = S.wpp||{};
+  ctx.clearRect(0,0,W,W);
+  ctx.fillStyle="#066789"; ctx.fillRect(0,0,W,W);
+  if(IMG.fundo.complete && IMG.fundo.naturalWidth){
+    const im=IMG.fundo, sc=Math.max(W/im.naturalWidth,W/im.naturalHeight), iw=im.naturalWidth*sc, ih=im.naturalHeight*sc;
+    ctx.drawImage(im,(W-iw)/2,(W-ih)/2,iw,ih);
+  }
+  const ov = ctx.createLinearGradient(0,0,W,0);
+  ov.addColorStop(0,"rgba(6,103,137,.93)"); ov.addColorStop(.62,"rgba(6,103,137,.82)"); ov.addColorStop(1,"rgba(6,103,137,.55)");
+  ctx.fillStyle=ov; ctx.fillRect(0,0,W,W);
+  const ob = ctx.createLinearGradient(0,W*0.62,0,W);
+  ob.addColorStop(0,"rgba(3,52,70,0)"); ob.addColorStop(1,"rgba(3,52,70,.6)");
+  ctx.fillStyle=ob; ctx.fillRect(0,0,W,W);
+  const etq = (S.tipo==="saida"?"COMUNICADO":(S.etiqueta||"COMUNICADO")).toUpperCase();
+  ctx.font = "700 26px 'Open Sans', Arial, sans-serif"; if(ctx.letterSpacing!==undefined) ctx.letterSpacing="4px";
+  const ew = ctx.measureText(etq).width;
+  ctx.fillStyle="#ffffff"; ctx.fillRect(M,M,ew+48,58);
+  ctx.fillStyle="#066789"; ctx.textBaseline="middle"; ctx.fillText(etq,M+24,M+30);
+  if(ctx.letterSpacing!==undefined) ctx.letterSpacing="0px";
+  let y = M+58+70;
+  ctx.textBaseline="top"; ctx.fillStyle="#ffffff";
+  let fs = 84, linhasT;
+  do{ ctx.font=`800 ${fs}px Poppins, Arial, sans-serif`; linhasT = quebrar(ctx, semMd(w.titulo)||"Título da imagem", W-2*M); fs-=4; } while(linhasT.length>4 && fs>48);
+  fs+=4; linhasT.forEach(l=>{ ctx.fillText(l,M,y); y+=fs*1.12; });
+  y += 50;
+  if((w.destaque||"").trim()){
+    let ds = 220; ctx.font=`800 ${ds}px Poppins, Arial, sans-serif`;
+    while(ctx.measureText(w.destaque.trim()).width > W-2*M && ds>60){ ds-=8; ctx.font=`800 ${ds}px Poppins, Arial, sans-serif`; }
+    ctx.font="600 38px 'Open Sans', Arial, sans-serif";
+    const nLeg = (w.legenda||"").trim() ? Math.min(4, quebrar(ctx, semMd(w.legenda), W-2*M).length) : 0;
+    const livre = (W-M-96-40) - y - nLeg*54;
+    while(ds*1.05+20 > livre && ds>90) ds-=8;
+    ctx.font=`800 ${ds}px Poppins, Arial, sans-serif`;
+    ctx.fillStyle="#BFEAF8"; ctx.fillText(w.destaque.trim(),M-4,y); y += ds*1.05 + 20;
+  }
+  if((w.legenda||"").trim()){
+    ctx.font="600 38px 'Open Sans', Arial, sans-serif"; ctx.fillStyle="#E3F4FA";
+    quebrar(ctx, semMd(w.legenda), W-2*M).slice(0,4).forEach(l=>{ if(y+46 > W-M-96-40) return; ctx.fillText(l,M,y); y+=54; });
+  }
+  ctx.fillStyle="rgba(255,255,255,.35)"; ctx.fillRect(M,W-M-96,W-2*M,2);
+  if(IMG.logo.complete && IMG.logo.naturalWidth){ const L=84; ctx.drawImage(IMG.logo,W-M-L,W-M-96+26,L,L*IMG.logo.naturalHeight/IMG.logo.naturalWidth); }
+  ctx.textBaseline="alphabetic"; ctx.fillStyle="#ffffff"; ctx.font="700 34px Poppins, Arial, sans-serif";
+  ctx.fillText("Resilcon Contabilidade Consultiva",M,W-M-30);
+  ctx.fillStyle="#BFEAF8"; ctx.font="600 28px 'Open Sans', Arial, sans-serif";
+  ctx.fillText("resilcon.com.br",M,W-M+12);
+}
+Promise.all(["800 84px Poppins","700 34px Poppins","600 38px 'Open Sans'","700 26px 'Open Sans'"].map(f=>document.fonts.load(f).catch(()=>{}))).then(desenhar);
+
+const imgBlob = ()=>new Promise(r=>$("arte").toBlob(r,"image/png"));
+$("btnBaixar").onclick = async ()=>{
+  $("stImg").className="status";
+  try{
+    const u = URL.createObjectURL(await imgBlob());
+    const a = document.createElement("a"); a.href = u; a.download = "whatsapp-resilcon.png"; document.body.append(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(u), 4000);
+    $("stImg").className="status ok"; $("stImg").textContent="Imagem baixada.";
+  }catch(e){ $("stImg").textContent="Não deu para baixar. Clique com o botão direito na imagem e escolha Salvar imagem como."; }
+};
+$("btnCopImg").onclick = ()=>{
+  $("stImg").className="status";
+  try{
+    navigator.clipboard.write([new ClipboardItem({"image/png": imgBlob()})])
+      .then(()=>{ $("stImg").className="status ok"; $("stImg").textContent="Imagem copiada. Cole direto no WhatsApp Web."; },
+            ()=>{ $("stImg").textContent="Não deu para copiar aqui. Use Baixar imagem."; });
+  }catch(e){ $("stImg").textContent="Não deu para copiar aqui. Use Baixar imagem."; }
+};
+$("w_texto").value=S.wpp.texto||""; $("w_titulo").value=S.wpp.titulo||""; $("w_destaque").value=S.wpp.destaque||""; $("w_legenda").value=S.wpp.legenda||""; contar();
+
+/* ---------- ajuste livre com IA ---------- */
+let antes = null;
+const REGRAS = `Regras:
+- Aplique exatamente o PEDIDO e mantenha igual tudo o que o pedido não mandou mudar.
+- Português do Brasil, natural e claro. Proibido emojis. Proibido travessão (—) ou meia-risca (–) como pausa.
+- Não invente fatos, números, datas ou nomes que não estejam no texto atual ou no pedido.`;
+function noticiaJSON(){
+  return {assunto:S.assunto, preheader:S.preheader, etiqueta:S.etiqueta, titulo:S.titulo, abertura:paras(S.abertura),
+    destaque:S.valor?{valor:S.valor,valorDestaque:S.valorDestaque,legenda:S.legenda}:null,
+    secoes:S.secoes.map(x=>({tipo:x.tipo,titulo:x.titulo,paragrafos:paras(x.paragrafos),itens:linhas(x.itens)})),
+    ctaTexto:S.ctaTexto, ctaBotao:S.ctaBotao, fonte:S.fonte};
+}
+function aplicarNoticiaJSON(r){
+  const d = r.destaque||{}, has = k => Object.prototype.hasOwnProperty.call(r,k);
+  if(has("assunto")) S.assunto=limpa(r.assunto);
+  if(has("preheader")) S.preheader=limpa(r.preheader);
+  if(has("etiqueta")) S.etiqueta=limpa(r.etiqueta);
+  if(has("titulo")) S.titulo=limpa(r.titulo);
+  if(has("abertura")) S.abertura=arr(r.abertura).map(limpa).join("\n\n");
+  if(has("destaque")){ S.valor=limpa(d.valor); S.valorDestaque=limpa(d.valorDestaque); S.legenda=limpa(d.legenda); }
+  if(Array.isArray(r.secoes)) S.secoes=r.secoes.map(x=>({tipo:["texto","cards","caixa"].includes(x.tipo)?x.tipo:"texto",titulo:limpa(x.titulo),paragrafos:arr(x.paragrafos).map(limpa).join("\n\n"),itens:arr(x.itens).map(limpa).join("\n")}));
+  if(has("ctaTexto")) S.ctaTexto=limpa(r.ctaTexto);
+  if(has("ctaBotao")) S.ctaBotao=limpa(r.ctaBotao);
+  if(has("fonte")) S.fonte=limpa(r.fonte);
+  S.exemplo=false;
+}
+function montarPedido(alvo, pedido){
+  if(alvo==="wpp"){
+    return `Você ajusta mensagens de WhatsApp da Resilcon Contabilidade Consultiva para clientes. Abaixo estão a mensagem atual, o texto da imagem que vai junto e o PEDIDO. Responda SOMENTE com JSON: {"whatsapp":"","imagem":{"titulo":"","destaque":"","legenda":""}}
+${REGRAS}
+- A mensagem continua em tom de conversa, com no máximo 950 caracteres. Negrito do WhatsApp com *um asterisco*.
+- Só mude o texto da imagem se o pedido falar da imagem ou se a mudança da mensagem exigir. Título da imagem até 55 caracteres, legenda até 90.
+
+MENSAGEM ATUAL:
+${S.wpp.texto||""}
+
+IMAGEM ATUAL:
+${JSON.stringify({titulo:S.wpp.titulo,destaque:S.wpp.destaque,legenda:S.wpp.legenda})}
+
+PEDIDO:
+${pedido}`;
+  }
+  if(S.tipo==="saida"){
+    const t = saidaTexto(S.saida);
+    return `Você ajusta comunicados de email da Resilcon Contabilidade Consultiva. Este é um aviso aos clientes sobre a saída de um colaborador. Abaixo está o texto atual em JSON e o PEDIDO. Responda SOMENTE com o JSON completo no mesmo formato: {"assunto":"","titulo":"","corpo":["parágrafo"],"fechamento":""}
+${REGRAS}
+- "corpo" são os parágrafos antes da caixa "Quem assume a operação"; "fechamento" é a frase depois dela (pode ficar vazio). Use **duas estrelas** para negrito, como no original.
+
+TEXTO ATUAL:
+${JSON.stringify({assunto:S.saida.assunto,titulo:S.saida.titulo,corpo:t.corpo,fechamento:t.fechamento})}
+
+PEDIDO:
+${pedido}`;
+  }
+  return `Você ajusta comunicados de email marketing da Resilcon Contabilidade Consultiva para clientes empresários. Abaixo está o comunicado atual em JSON e o PEDIDO. Responda SOMENTE com o JSON completo, no mesmo formato e com as mesmas chaves.
+${REGRAS}
+- Use **duas estrelas** para negrito, como no original. "secoes[].tipo" é "texto", "cards" ou "caixa". Itens de "cards" no formato "Trecho curto: complemento". "destaque" pode ser null.
+
+COMUNICADO ATUAL:
+${JSON.stringify(noticiaJSON())}
+
+PEDIDO:
+${pedido}`;
+}
+$("btnAjuste").onclick = async ()=>{
+  const pedido = $("pedido").value.trim();
+  const alvo = $("alvo_wpp").checked ? "wpp" : "email";
+  const st = $("stAjuste");
+  if(!pedido){ st.className="status err"; st.textContent="Escreva o que você quer mudar."; return; }
+  if(!sample){ st.className="status err"; st.textContent="A IA não está disponível nesta visualização."; return; }
+  if(alvo==="wpp" && !(S.wpp.texto||"").trim()){ st.className="status err"; st.textContent="Gere a mensagem de WhatsApp primeiro, no card abaixo."; return; }
+  $("btnAjuste").disabled=true; st.className="status"; st.textContent="Ajustando o texto...";
+  try{
+    const r = await sample.json(montarPedido(alvo, pedido.slice(0,4000)), {cache:false});
+    if(!r || typeof r!=="object") throw {code:"invalid_json"};
+    antes = {alvo, dados: structuredClone(alvo==="wpp" ? S.wpp : S)};
+    if(alvo==="wpp"){
+      if(!r.whatsapp) throw {code:"invalid_json"};
+      const im = r.imagem||{};
+      aplicarWpp({texto:cortar(r.whatsapp), titulo:limpa(im.titulo)||S.wpp.titulo, destaque:im.destaque!==undefined?limpa(im.destaque):S.wpp.destaque, legenda:limpa(im.legenda)||S.wpp.legenda});
+    }else if(S.tipo==="saida"){
+      if(!Array.isArray(r.corpo)||!r.corpo.length) throw {code:"invalid_json"};
+      S.saida.corpo = r.corpo.map(limpa).filter(Boolean);
+      S.saida.fechamento = limpa(r.fechamento);
+      if(r.assunto) S.saida.assunto = limpa(r.assunto);
+      if(r.titulo) S.saida.titulo = limpa(r.titulo);
+      preencher();
+    }else{
+      if(!r.titulo && !r.secoes) throw {code:"invalid_json"};
+      aplicarNoticiaJSON(r); preencher();
+    }
+    st.className="status ok"; st.textContent="Ajuste aplicado. Confira na prévia.";
+    $("btnDesfazer").hidden=false;
+  }catch(e){
+    const c=e&&e.code; st.className="status err";
+    st.textContent = c==="not_granted"||c==="sampling_disabled" ? "O uso da IA não foi liberado." :
+      c==="rate_limited" ? "Muitos pedidos seguidos. Espere um pouco e tente de novo." :
+      c==="refused" ? "A IA não aceitou esse pedido. Tente escrever de outro jeito." :
+      c==="invalid_json" ? "A resposta veio fora do formato. Tente de novo." : "Não deu certo desta vez. Tente de novo.";
+  }finally{ $("btnAjuste").disabled=false; atualizarPadrao(); }
+};
+$("btnDesfazer").onclick = ()=>{
+  if(!antes) return;
+  if(antes.alvo==="wpp") aplicarWpp(antes.dados);
+  else { S = antes.dados; preencher(); }
+  antes=null; $("btnDesfazer").hidden=true;
+  $("stAjuste").className="status"; $("stAjuste").textContent="Ajuste desfeito.";
+  atualizarPadrao();
+};
+function atualizarPadrao(){ $("btnPadrao").hidden = !(S.tipo==="saida" && (S.saida.corpo || typeof S.saida.fechamento==="string")); }
+$("btnPadrao").onclick = ()=>{ delete S.saida.corpo; delete S.saida.fechamento; atualizar(); atualizarPadrao(); $("stAjuste").className="status"; $("stAjuste").textContent="Texto padrão de volta."; };
+document.querySelectorAll('input[name="tipo"]').forEach(r=>r.addEventListener("change",atualizarPadrao));
+atualizarPadrao();
+
+/* ---------- matéria no ResilconNews ---------- */
+const NEWS_ADMIN = "https://news.resilcon.com.br/admin";
+const RE_LINK_NEWS = /\n*[^\n]*https:\/\/news\.resilcon\.com\.br\/artigo\/[^\s]*[^\n]*/g;
+function linkNoWpp(t){
+  t = String(t||"");
+  if(!t.trim()) return t;
+  t = t.replace(RE_LINK_NEWS, "").replace(/\n{3,}/g,"\n\n").trim();
+  if(!(S.blog && S.blog.url && S.blog.wpp!==false)) return t;
+  const linha = `Leia a matéria completa: ${S.blog.url}`;
+  const ls = t.split("\n");
+  const ult = ls[ls.length-1] || "";
+  const assina = /^equipe resilcon\.?$/i.test(ult.trim());
+  let corpo = assina ? ls.slice(0,-1).join("\n").trim() : t;
+  const extra = linha.length + (assina ? ult.length + 3 : 2);
+  if(corpo.length + extra > LIM) corpo = cortar(corpo.slice(0, LIM - extra));
+  return assina ? `${corpo}\n\n${linha}\n${ult.trim()}` : `${corpo}\n\n${linha}`;
+}
+function reaplicarLinkWpp(){
+  if(!(S.wpp && (S.wpp.texto||"").trim())) return;
+  S.wpp.texto = linkNoWpp(S.wpp.texto); $("w_texto").value = S.wpp.texto; contar(); salvar();
+}
+const semAst = t => String(t||"").replace(/\*\*(.+?)\*\*/g,"$1");
+function textoComunicado(){
+  const sec = S.secoes.map(x=>[x.titulo, semAst(x.paragrafos), linhas(x.itens).map(l=>"- "+semAst(l)).join("\n")].filter(Boolean).join("\n")).join("\n\n");
+  let t = `Assunto: ${S.assunto}\nTítulo: ${S.titulo}\n\n${semAst(S.abertura)}`;
+  if(S.valor) t += `\n\nDestaque: ${S.valor}${S.valorDestaque||""} ${semAst(S.legenda)}`;
+  t += `\n\n${sec}\n\n${semAst(S.ctaTexto)}`;
+  if(S.fonte) t += `\n\nFonte: ${S.fonte}`;
+  return t.slice(0, 58000);
+}
+function materialOriginal(){ return ($("bruto").value.trim() || S.base || "").slice(0, 80000); }
+function erroBlog(e){
+  if(e && e.code==="not_granted") return e.message || "Seu usuário não tem acesso ao Eros.";
+  return (e && e.message) || "Não deu certo desta vez. Tente de novo.";
+}
+function mostrarBlog(){
+  const b = S.blog;
+  $("blogBox").hidden = !(b && b.url);
+  $("btnBlogStatus").hidden = !(b && b.url && b.estado!=="publicada" && b.estado!=="manual");
+  $("btnBlogDeNovo").hidden = !(b && b.estado==="erro");
+  $("btnBlog").textContent = b && b.url ? "Gerar outra matéria" : "Gerar matéria e link";
+  if(!(b && b.url)) return;
+  $("blogUrl").value = b.url;
+  $("blogEmail").checked = b.email!==false; $("blogWpp").checked = b.wpp!==false;
+  const av = $("blogAviso"); av.textContent = "";
+  const add = (txt, link, rot) => { av.append(txt); if(link){ const a=document.createElement("a"); a.href=link; a.target="_blank"; a.rel="noopener"; a.textContent=rot; av.append(a); } };
+  if(b.estado==="preparando") add(b.publicar ? "A IA está escrevendo a matéria e a capa. Ela vai ao ar sozinha quando ficar pronta, em 2 a 5 minutos. Até lá, o link ainda não abre." : "A IA está escrevendo a matéria completa e a capa, leva de 2 a 5 minutos. Depois ela aparece como rascunho no ", b.publicar?null:NEWS_ADMIN, "admin do News");
+  else if(b.estado==="rascunho") { add(`Matéria pronta como rascunho${b.capa?", com capa":""}: "${b.titulo||""}". Revise e publique no `, NEWS_ADMIN, "admin do News"); av.append(" antes de enviar o comunicado, porque o link só abre depois de publicada."); }
+  else if(b.estado==="publicada") add(`Matéria no ar: "${b.titulo||""}". O link já pode ir para os clientes.`);
+  else if(b.estado==="erro") add("A geração da matéria falhou" + (b.erro?`: ${b.erro}`:".") + " Clique em Tentar de novo.");
+  else if(b.estado==="nao_encontrada") add("Essa matéria não está mais no News. Gere de novo se precisar.");
+  else if(b.estado==="manual") add("Link colocado no email e na mensagem de WhatsApp. Confira se a matéria já está publicada antes de enviar.");
+}
+let tmrBlog = null, tentativasBlog = 0;
+async function checarBlog(auto){
+  const b = S.blog; if(!(b && b.slug)) return;
+  clearTimeout(tmrBlog);
+  if(!auto){ $("stBlog").className="status"; $("stBlog").textContent="Consultando o News..."; }
+  try{
+    const s = await rtFn("news-materia", {acao:"status", slug:b.slug});
+    if(s){ b.estado = s.estado; b.titulo = s.titulo || b.titulo; b.capa = !!s.capa; b.erro = s.erro || null; }
+    $("stBlog").className = "status" + (b.estado==="erro"?" err":b.estado==="preparando"?"":" ok");
+    $("stBlog").textContent = b.estado==="preparando" ? "Escrevendo a matéria..." : b.estado==="erro" ? "Falhou." : "Matéria pronta.";
+    if(b.estado==="preparando" && (s && s.minutos>8)){ b.estado="erro"; b.erro="passou de 8 minutos sem resposta"; }
+  }catch(e){ $("stBlog").className="status err"; $("stBlog").textContent = erroBlog(e); }
+  salvar(); mostrarBlog();
+  if(S.blog && S.blog.estado==="preparando" && tentativasBlog < 12){ tentativasBlog++; tmrBlog = setTimeout(()=>checarBlog(true), 30000); }
+}
+async function pedirBlog(deNovo){
+  if(S.tipo==="saida") return;
+  const st = $("stBlog");
+  if(!deNovo && (!S.titulo || paras(S.abertura).length<1 || textoComunicado().length<200)){ st.className="status err"; st.textContent="Monte o comunicado primeiro (título, abertura e seções)."; return; }
+  if(!deNovo && S.blog && S.blog.url && !confirmarNovo){ confirmarNovo = true; st.className="status"; st.textContent="Já existe uma matéria para este comunicado. Clique de novo para gerar outra."; return; }
+  confirmarNovo = false;
+  const publicar = $("blog_publicar").checked;
+  const pedido = {titulo: S.titulo, texto: textoComunicado(), material: materialOriginal(), publicar, link: /^https?:\/\//i.test($("link").value.trim()) ? $("link").value.trim() : ""};
+  if(deNovo) pedido.slug = S.blog.slug;
+  $("btnBlog").disabled = $("btnBlogDeNovo").disabled = true; st.className="status"; st.textContent="Reservando o link no News...";
+  try{
+    const r = await rtFn("news-materia", {acao:"reservar", canal:"montador", titulo:pedido.titulo, texto:pedido.texto, material:pedido.material, publicar, link_original:pedido.link, slug:pedido.slug});
+    if(!r || !r.url) throw {code:"formato"};
+    const ant = S.blog || {};
+    S.blog = {slug:r.slug, url:r.url, publicar, estado:"preparando", email: ant.email!==false, wpp: ant.wpp!==false, titulo:S.titulo};
+    st.className="status ok"; st.textContent="Link pronto. A matéria está sendo escrita.";
+    atualizar(); reaplicarLinkWpp(); mostrarBlog();
+    tentativasBlog = 0; clearTimeout(tmrBlog); tmrBlog = setTimeout(()=>checarBlog(true), 70000);
+  }catch(e){ st.className="status err"; st.textContent = erroBlog(e); }
+  finally{ $("btnBlog").disabled = $("btnBlogDeNovo").disabled = false; }
+}
+let confirmarNovo = false;
+$("btnBlog").onclick = ()=>pedirBlog(false);
+$("btnBlogDeNovo").onclick = ()=>pedirBlog(true);
+$("btnBlogStatus").onclick = ()=>checarBlog(false);
+$("btnBlogManual").onclick = ()=>{
+  const u = $("blogUrlManual").value.trim();
+  const m = u.match(/^https:\/\/news\.resilcon\.com\.br\/artigo\/([a-z0-9-]+)\/?$/i);
+  if(!m){ $("stBlog").className="status err"; $("stBlog").textContent="Cole um link do tipo https://news.resilcon.com.br/artigo/..."; return; }
+  const ant = S.blog || {};
+  S.blog = {slug:m[1].toLowerCase(), url:`https://news.resilcon.com.br/artigo/${m[1].toLowerCase()}`, pedido:null, publicar:true, estado:"manual", email: ant.email!==false, wpp: ant.wpp!==false};
+  $("stBlog").className="status ok"; $("stBlog").textContent="Link aplicado.";
+  $("blogManual").open = false; $("blogUrlManual").value = "";
+  atualizar(); reaplicarLinkWpp(); mostrarBlog(); salvar();
+};
+$("blogEmail").addEventListener("change",e=>{ if(!S.blog) return; S.blog.email = e.target.checked; atualizar(); });
+$("blogWpp").addEventListener("change",e=>{ if(!S.blog) return; S.blog.wpp = e.target.checked; reaplicarLinkWpp(); });
+$("btnCopBlog").onclick = ()=>{
+  const u = (S.blog&&S.blog.url)||"";
+  try{ navigator.clipboard.writeText(u).then(()=>{ $("stBlog").className="status ok"; $("stBlog").textContent="Link copiado."; },()=>{ $("blogUrl").select(); $("stBlog").textContent="Link selecionado. Use Ctrl+C."; }); }
+  catch(e){ $("blogUrl").select(); }
+};
+if(S.blog && S.blog.publicar) $("blog_publicar").checked = true;
+mostrarBlog();
+if(S.blog && S.blog.estado==="preparando") tmrBlog = setTimeout(()=>checarBlog(true), 4000);
+
+/* ---------- histórico de comunicados (Resiltrack: RPC eros_comunicados, compartilhado por quem usa o Eros) ---------- */
+var indiceH = [], indiceCarregado = false, ultimoSalvo = "", tmrHist = null, gravandoH = false, pendenteH = false, apagarH = null, filtroH = "", semAcessoH = false;
+const ehUuid = v => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v||""));
+function novoId(){ try{ return crypto.randomUUID(); }catch(e){ return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c=>(c ^ Math.random()*16 >> c/4).toString(16)); } }
+function nomeDe(s){ return s.tipo==="saida" ? `Saída: ${(s.saida && s.saida.nome) || "sem nome"}` : (s.titulo || s.assunto || "Sem título"); }
+function temConteudo(s){ return !s.exemplo && (s.tipo==="saida" ? !!(s.saida && (s.saida.nome||"").trim()) : !!((s.titulo||"").trim() || paras(s.abertura).length>1)); }
+function stH(msg, cls){ $("stHist").className = "status" + (cls ? " "+cls : ""); $("stHist").textContent = msg; }
+const hora = ms => new Date(ms).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
+const dataCurta = ms => new Date(ms).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"2-digit",hour:"2-digit",minute:"2-digit"});
+const pessoa = e => { const n = String(e||"").split("@")[0].split(/[._-]/).filter(Boolean); return n.length ? n.slice(0,2).map(x=>x[0].toUpperCase()+x.slice(1)).join(" ") : ""; };
+function agendarHist(){ clearTimeout(tmrHist); tmrHist = setTimeout(salvarHistorico, 2500); }
+function salvarHistoricoJa(){ clearTimeout(tmrHist); salvarHistorico(); }
+async function salvarHistorico(){
+  if(semAcessoH || !temConteudo(S)) return;
+  if(!indiceCarregado){ pendenteH = true; return; }
+  if(!ehUuid(S.id)) S.id = novoId();
+  const copia = JSON.parse(JSON.stringify(S));
+  if(copia.base && copia.base.length > 60000) copia.base = copia.base.slice(0, 60000);
+  const json = JSON.stringify(copia);
+  if(json === ultimoSalvo) return;
+  if(gravandoH){ pendenteH = true; return; }
+  gravandoH = true;
+  const e = {id:copia.id, titulo:nomeDe(copia), assunto: copia.tipo==="saida" ? ((copia.saida && copia.saida.assunto)||"") : (copia.assunto||""), tipo:copia.tipo, blog:(copia.blog && copia.blog.url)||""};
+  try{
+    const r = await rtRpc("salvar", {...e, estado:copia});
+    const antigo = indiceH.find(x=>x.id===e.id) || {};
+    e.atualizado = (r && r.atualizado) || Date.now();
+    e.criado_por = antigo.criado_por || "eu"; e.atualizado_por = "eu";
+    indiceH = [e, ...indiceH.filter(x=>x.id!==e.id)];
+    ultimoSalvo = json; stH(`Salvo no histórico às ${hora(e.atualizado)}.`, "ok"); desenharHist();
+  }catch(err){
+    if(err && err.code==="not_granted"){ semAcessoH = true; stH("Seu usuário não tem acesso ao histórico do Eros.", "err"); }
+    else stH("Não consegui salvar no histórico agora. Tento de novo na próxima alteração.", "err");
+  }finally{ gravandoH = false; if(pendenteH){ pendenteH = false; agendarHist(); } }
+}
+async function abrirHist(id){
+  if(id===S.id) { stH("Este já é o comunicado aberto.", ""); return; }
+  stH("Abrindo...", "");
+  try{
+    const s = await rtRpc("abrir", {id});
+    if(!s || typeof s!=="object"){ stH("Esse comunicado não foi encontrado.", "err"); listarHist(); return; }
+    salvarHistoricoJa();
+    S = JSON.parse(JSON.stringify(s));
+    S.id = id;
+    ultimoSalvo = JSON.stringify(S);
+    $("bruto").value = S.base || ""; $("link").value = S.linkMat || "";
+    $("blog_rascunho").checked = !(S.blog && S.blog.publicar); $("blog_publicar").checked = !!(S.blog && S.blog.publicar);
+    clearTimeout(tmrBlog); antes = null; $("btnDesfazer").hidden = true;
+    preencher(); mostrarBlog(); atualizarPadrao();
+    if(S.blog && S.blog.estado==="preparando") checarBlog(true);
+    stH(`Editando: ${nomeDe(S)}`, "ok"); desenharHist();
+    try{ $("cardHist").scrollIntoView({behavior:"smooth", block:"start"}); }catch(e){}
+  }catch(e){ stH("Não consegui abrir agora. Tente de novo.", "err"); }
+}
+async function excluirHist(id){
+  if(apagarH !== id){ apagarH = id; desenharHist(); setTimeout(()=>{ if(apagarH===id){ apagarH = null; desenharHist(); } }, 5000); return; }
+  apagarH = null;
+  try{
+    await rtRpc("excluir", {id});
+    indiceH = indiceH.filter(x=>x.id!==id);
+    if(S.id===id){ delete S.id; ultimoSalvo = ""; }
+    stH("Comunicado excluído do histórico. A matéria do blog, se houver, continua no News.", "ok"); desenharHist();
+  }catch(e){ stH("Não consegui excluir agora. Tente de novo.", "err"); }
+}
+function desenharHist(){
+  const box = $("histLista"); box.textContent = "";
+  $("histQtd").textContent = indiceH.length ? `(${indiceH.length})` : "";
+  const f = filtroH.trim().toLowerCase();
+  const lista = indiceH.filter(x=>!f || `${x.titulo||""} ${x.assunto||""} ${x.criado_por||""}`.toLowerCase().includes(f));
+  if(!lista.length){
+    const p = document.createElement("p"); p.className = "hint";
+    p.textContent = indiceH.length ? "Nada encontrado com essa busca." : (!indiceCarregado ? "Carregando o histórico..." : "Os comunicados montados pela equipe aparecem aqui.");
+    box.append(p); return;
+  }
+  lista.forEach(x=>{
+    const li = document.createElement("div"); li.className = "hist-item" + (x.id===S.id ? " atual" : "");
+    const b = document.createElement("button"); b.type = "button"; b.className = "hist-abrir";
+    const t = document.createElement("b"); t.textContent = x.titulo || "Sem título";
+    const quem = x.atualizado_por==="eu" ? "você" : pessoa(x.atualizado_por || x.criado_por);
+    const m = document.createElement("span"); m.textContent = [x.tipo==="saida" ? "Saída de colaborador" : "Notícia", x.atualizado ? dataCurta(x.atualizado) : "", quem ? `por ${quem}` : "", x.blog ? "com link do blog" : "", x.id===S.id ? "aberto agora" : ""].filter(Boolean).join(" · ");
+    b.title = x.assunto ? `Assunto: ${x.assunto}` : "";
+    b.append(t, m); b.onclick = ()=>abrirHist(x.id);
+    const d = document.createElement("button"); d.type = "button"; d.className = "danger";
+    d.textContent = apagarH===x.id ? "Confirmar exclusão" : "Excluir"; d.setAttribute("aria-label", `Excluir ${x.titulo||"comunicado"}`);
+    d.onclick = ()=>excluirHist(x.id);
+    li.append(b, d); box.append(li);
+  });
+}
+async function listarHist(){
+  try{
+    const l = await rtRpc("listar", {});
+    indiceH = Array.isArray(l) ? l : [];
+    const primeira = !indiceCarregado; indiceCarregado = true;
+    desenharHist();
+    if(primeira){ stH("", ""); agendarHist(); }
+  }catch(e){
+    if(e && e.code==="not_granted"){ semAcessoH = true; indiceCarregado = true; stH("Seu usuário não tem acesso ao histórico do Eros.", "err"); }
+    else stH("Não consegui carregar o histórico. Ele tenta de novo quando você voltar para esta tela.", "err");
+    desenharHist();
+  }
+}
+$("histBusca").addEventListener("input", e=>{ filtroH = e.target.value; desenharHist(); });
+$("btnHistNovo").onclick = ()=>$("btnNovo").click();
+window.addEventListener("focus", ()=>{ if(indiceCarregado && !semAcessoH) listarHist(); });
+document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="visible" && indiceCarregado && !semAcessoH) listarHist(); });
+desenharHist(); listarHist();
+
+/* ---------- arquivo de base ---------- */
+const LIBS = {
+  pdf:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js",
+  pdfw:"https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js",
+  docx:"https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"
+};
+const libsCarregadas = {};
+function carregar(src){
+  if(!libsCarregadas[src]) libsCarregadas[src] = new Promise((ok,erro)=>{
+    const sc=document.createElement("script"); sc.src=src; sc.onload=()=>ok();
+    sc.onerror=()=>{ delete libsCarregadas[src]; erro(new Error("lib")); };
+    document.head.appendChild(sc);
+  });
+  return libsCarregadas[src];
+}
+async function lerPDF(buf){
+  await carregar(LIBS.pdfw); await carregar(LIBS.pdf);
+  const lib = window.pdfjsLib; lib.GlobalWorkerOptions.workerSrc = LIBS.pdfw;
+  const doc = await lib.getDocument({data:buf, isEvalSupported:false}).promise;
+  const out=[];
+  for(let i=1;i<=Math.min(doc.numPages,40);i++){
+    const pg = await doc.getPage(i); const tc = await pg.getTextContent();
+    out.push(tc.items.map(it=>(it.str||"")+(it.hasEOL?"\n":" ")).join("").replace(/[ \t]+\n/g,"\n"));
+  }
+  return out.join("\n\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+async function lerDOCX(buf){ await carregar(LIBS.docx); const r = await window.mammoth.extractRawText({arrayBuffer:buf}); return (r.value||"").trim(); }
+function lerHTMLTexto(t){
+  const d = new DOMParser().parseFromString(t,"text/html");
+  d.querySelectorAll("script,style,noscript,nav,footer,header").forEach(n=>n.remove());
+  return (d.body?.textContent||"").replace(/[ \t]+/g," ").replace(/\n\s*\n\s*/g,"\n\n").trim();
+}
+let imagensBase = [], lendoArq = false;
+function infoArquivos(msg, erro){
+  $("arqInfo").hidden = false; $("stArq").textContent = msg; $("stArq").className = "status" + (erro?" err":" ok");
+}
+$("arquivo").addEventListener("change", async e=>{
+  const files = [...(e.target.files||[])]; if(!files.length) return;
+  lendoArq = true; $("btnIA").disabled = true; infoArquivos("Lendo arquivo...");
+  const textos=[], nomes=[], falhas=[];
+  let maxImg = 0;
+  try{ maxImg = (await sample?.limits?.())?.images?.maxCount || 0; }catch(_){ maxImg = 0; }
+  for(const fl of files){
+    const nome = fl.name, ext = (nome.split(".").pop()||"").toLowerCase();
+    try{
+      if(/^image\//.test(fl.type)){
+        if(!maxImg){ falhas.push(`${nome} (imagem não pode ser lida aqui)`); continue; }
+        if(imagensBase.length >= maxImg){ falhas.push(`${nome} (limite de ${maxImg} imagens)`); continue; }
+        imagensBase.push(fl); nomes.push(nome); continue;
+      }
+      let t = "";
+      if(ext==="pdf") t = await lerPDF(await fl.arrayBuffer());
+      else if(ext==="docx") t = await lerDOCX(await fl.arrayBuffer());
+      else if(ext==="html"||ext==="htm") t = lerHTMLTexto(await fl.text());
+      else if(["txt","md","csv"].includes(ext)) t = (await fl.text()).trim();
+      else { falhas.push(`${nome} (formato não aceito)`); continue; }
+      if(t.length < 40){ falhas.push(`${nome} (sem texto legível; se for PDF escaneado, envie como foto)`); continue; }
+      textos.push(`--- Arquivo: ${nome} ---\n${t}`); nomes.push(nome);
+    }catch(err){ falhas.push(`${nome} (não consegui abrir)`); }
+  }
+  if(textos.length){
+    const atual = $("bruto").value.trim();
+    $("bruto").value = (brutoDoLink||!atual ? "" : atual+"\n\n") + textos.join("\n\n");
+    brutoDoLink = false;
+  }
+  lendoArq = false; $("btnIA").disabled = !sample; e.target.value = "";
+  const ok = nomes.length ? `Pronto para usar: ${nomes.join(", ")}.` : "";
+  const ruim = falhas.length ? ` Não usei: ${falhas.join("; ")}.` : "";
+  infoArquivos((ok+ruim).trim() || "Nenhum arquivo lido.", !nomes.length);
+});
+$("btnLimpaArq").onclick = ()=>{
+  imagensBase = []; $("bruto").value = ""; $("arqInfo").hidden = true; $("arquivo").value = "";
+};
+
+preencher();
+</script>
+
+</body></html>

@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Central do Cliente · Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{
+  --bg:#E9EEF0; --tela:#F3F6F7; --card:#EDF2F3; --card2:#F7FAFA; --linha:#DCE5E8;
+  --t1:#1C1C1C; --t2:#3D3D3D; --t3:#7C8A90; --t4:#A7B4B9;
+  --azul:#066789; --petroleo:#044B64; --agua:#269A9E; --claro:#DCEAEF;
+  --dest:#7FD3CC; --grad:linear-gradient(135deg,#006789,#269A9E);
+  --alerta:#E0A23B; --ruim:#D9735B; --raio:20px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--t1);font-family:"DM Sans",system-ui,sans-serif;font-size:14px}
+body.dentro{background:transparent}
+h1,h2,h3,.num{font-family:Urbanist,system-ui,sans-serif}
+button{font-family:inherit;cursor:pointer}
+.tela{background:var(--tela);border-radius:28px;padding:18px 20px 22px;min-width:0;max-width:1600px;margin:16px auto}
+body.dentro .tela{margin:0;border-radius:18px}
+.topo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.topo h1{font-size:22px;font-weight:600;margin:0 8px 0 4px;letter-spacing:-.2px}
+.topo h1 small{font:400 12px "DM Sans";color:var(--t3);display:block;letter-spacing:0}
+.pilulas{display:flex;gap:6px;margin:0 auto;flex-wrap:wrap}
+.pilulas button{border:0;background:var(--card);color:var(--t2);padding:9px 14px;border-radius:12px;font-size:13px}
+.pilulas button.on{background:#0f3a55;color:#fff;font-weight:600}
+.pilulas button b{display:inline-block;min-width:18px;padding:0 6px;margin-left:6px;border-radius:9px;background:var(--alerta);color:#fff;font-size:11px;line-height:18px}
+.filtros{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.seg{display:flex;background:var(--card);border-radius:12px;padding:3px}
+.seg button{border:0;background:transparent;padding:7px 12px;border-radius:9px;font-size:12.5px;color:var(--t2)}
+.seg button.on{background:#fff;color:var(--azul);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+input[type=search],input[type=text],select,textarea{border:0;background:var(--card);border-radius:12px;padding:9px 12px;font:inherit;color:var(--t1)}
+input[type=search]{min-width:240px}
+.btn{border:0;background:var(--card);color:var(--t1);padding:9px 14px;border-radius:12px;font-size:13px;font-weight:500}
+.btn:hover{background:#E1E9EC}
+.btn-dest{border:0;background:var(--grad);color:#fff;padding:9px 16px;border-radius:12px;font-weight:600;font-size:13px}
+.btn-perigo{background:#F5D9D1;color:#8f3b26}
+.btn:disabled,.btn-dest:disabled{opacity:.55;cursor:default}
+.grade{display:grid;grid-template-columns:repeat(12,1fr);gap:14px}
+.card{background:var(--card);border-radius:var(--raio);padding:18px 20px;min-width:0}
+.card h3{margin:0 0 10px;font-size:15.5px;font-weight:500}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:var(--card);border-radius:18px;padding:14px 16px;border:1.5px solid transparent}
+.kpi.clic{cursor:pointer} .kpi.clic:hover{border-color:var(--dest)}
+.kpi .rot{font-size:12px;color:var(--t3)}
+.kpi .num{font-size:30px;margin-top:4px;line-height:1.05}
+.kpi.al{background:#F8EFD9} .kpi.ru{background:#F7E3DC}
+.tabela{width:100%;border-collapse:collapse;font-size:13px}
+.tabela th{font-weight:500;color:var(--t3);text-align:left;padding:8px 10px;font-size:12px;border-bottom:1px solid var(--linha);white-space:nowrap;position:sticky;top:0;background:var(--card)}
+.tabela td{padding:9px 10px;border-bottom:1px solid var(--linha);vertical-align:top}
+.tabela tr.clic{cursor:pointer} .tabela tr.clic:hover td{background:#E6EDEF}
+.rolar{overflow:auto;max-height:calc(100vh - 260px);min-height:200px;border-radius:12px}
+.chip{display:inline-block;padding:3px 9px;border-radius:20px;font-size:11.5px;background:var(--card2);color:var(--t2);white-space:nowrap}
+.chip.ok{background:#D6EFEC;color:#1d6f6a} .chip.al{background:#F6E7C9;color:#8a5d12} .chip.ru{background:#F5D9D1;color:#8f3b26} .chip.ci{background:#E3E9EB;color:var(--t3)} .chip.az{background:#DCEAEF;color:var(--azul)}
+.sub{font-size:12px;color:var(--t3)}
+.vazio{color:var(--t3);padding:28px;text-align:center}
+.aviso{background:#FFF7E6;color:#7a5410;border-radius:12px;padding:10px 14px;font-size:12.5px;margin-bottom:12px}
+.info{background:#E4F1F0;color:#1d5b57;border-radius:12px;padding:10px 14px;font-size:12.5px;margin-bottom:12px}
+.lista-ev{list-style:none;margin:0;padding:0}
+.lista-ev li{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--linha);align-items:flex-start}
+.lista-ev li:last-child{border-bottom:0}
+.pt{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--agua)}
+.pt.al{background:var(--alerta)} .pt.ru{background:var(--ruim)} .pt.ci{background:var(--t4)} .pt.az{background:var(--azul)}
+.barras{display:flex;align-items:flex-end;gap:3px;height:120px;margin-top:6px}
+.barras div{flex:1;display:flex;flex-direction:column-reverse;gap:1px;min-width:3px;height:100%}
+.barras span{display:block;border-radius:4px 4px 2px 2px}
+.barras .l{background:#9EDDD7} .barras .a{background:#066789}
+.eixo{display:flex;justify-content:space-between;font-size:10.5px;color:var(--t3);margin-top:6px}
+.leg{font-size:11.5px;color:var(--t3);display:flex;gap:12px}
+.leg i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:5px}
+.modal-fundo{position:fixed;inset:0;background:rgba(28,40,45,.28);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
+.modal-card{background:var(--tela);border-radius:26px;width:min(980px,100%);max-height:calc(100vh - 40px);display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(4,75,100,.18);overflow:hidden}
+.modal-topo{padding:20px 22px 14px;background:linear-gradient(150deg,#C9ECE8 0%,#E3F1F1 45%,var(--tela) 100%);display:flex;justify-content:space-between;gap:14px;align-items:flex-start}
+.modal-topo.ru{background:linear-gradient(150deg,#F5D9D1 0%,#F6ECE8 45%,var(--tela) 100%)}
+.modal-topo.al{background:linear-gradient(150deg,#F6E7C9 0%,#F5EFE3 45%,var(--tela) 100%)}
+.modal-topo h2{margin:2px 0;font-size:22px;font-weight:600}
+.modal-corpo{padding:8px 22px 22px;overflow:auto}
+.fechar{border:0;background:rgba(255,255,255,.7);width:34px;height:34px;border-radius:10px;font-size:18px;color:var(--t2)}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.dados{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:10px 0 4px}
+.dados div{background:var(--card);border-radius:12px;padding:9px 12px}
+.dados b{display:block;font-size:11.5px;color:var(--t3);font-weight:500;margin-bottom:2px}
+.duas{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
+.login{max-width:360px;margin:12vh auto;background:var(--tela);border-radius:24px;padding:28px}
+.login input{width:100%;margin:6px 0 12px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f3a55;color:#fff;padding:11px 18px;border-radius:12px;font-size:13px;z-index:80;box-shadow:0 8px 24px rgba(0,0,0,.18);max-width:90vw}
+.carregando{opacity:.55;pointer-events:none}
+.barra-prog{height:6px;border-radius:4px;background:#DCE5E8;overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-right:6px}
+.barra-prog i{display:block;height:100%;background:var(--grad)}
+.copiar{display:flex;gap:8px;margin-top:8px}
+.copiar input{flex:1;min-width:0}
+@media (max-width:1100px){.grade>*{grid-column:span 12 !important}.duas{grid-template-columns:1fr}}
+@media (max-width:720px){.tela{padding:14px}input[type=search]{min-width:0;flex:1}.modal-fundo{padding:8px}.modal-topo,.modal-corpo{padding-left:14px;padding-right:14px}.tabela .esc{display:none}}
+</style>
+</head>
+<body>
+<div id="raiz"></div>
+<script>
+(function(){
+"use strict";
+const SB_URL = "https://aumfhrqrnudmprvmvesb.supabase.co";
+const SB_KEY = "sb_publishable_bDvvjpuVzD54iAlAHXMhmw_asJ0XMKF";
+let sb = null;
+try { sb = (window.parent && window.parent !== window && window.parent.__RT_SB) || window.__RT_SB || null; } catch (e) { sb = null; }
+const dentro = !!sb;
+if (dentro) document.body.classList.add("dentro");
+if (!sb && window.supabase) sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+const $ = (s, el) => (el || document).querySelector(s);
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const num = (v) => (Number(v) || 0).toLocaleString("pt-BR");
+const cnpjF = (c) => { c = String(c || "").replace(/\D/g, ""); return c.length === 14 ? c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : c; };
+const zapF = (z) => { z = String(z || "").replace(/\D/g, ""); if (z.length >= 12 && z.startsWith("55")) z = z.slice(2); return z.length === 11 ? `(${z.slice(0,2)}) ${z.slice(2,7)}-${z.slice(7)}` : z.length === 10 ? `(${z.slice(0,2)}) ${z.slice(2,6)}-${z.slice(6)}` : z; };
+const dataH = (iso) => { if (!iso) return ""; const d = new Date(iso); if (isNaN(d)) return ""; return d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }); };
+const quando = (iso) => { if (!iso) return "nunca"; const d = new Date(iso), s = (Date.now() - d) / 1000; if (s < 60) return "agora"; if (s < 3600) return `há ${Math.floor(s/60)} min`; if (s < 86400) return `há ${Math.floor(s/3600)} h`; if (s < 86400*30) return `há ${Math.floor(s/86400)} ${Math.floor(s/86400) === 1 ? "dia" : "dias"}`; return d.toLocaleDateString("pt-BR"); };
+const navegador = (ua) => { ua = String(ua || ""); if (!ua) return ""; const so = /Android/i.test(ua) ? "Android" : /iPhone|iPad/i.test(ua) ? "iPhone" : /Windows/i.test(ua) ? "Windows" : /Mac OS/i.test(ua) ? "Mac" : /Linux/i.test(ua) ? "Linux" : ""; const nv = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : ""; return [nv, so].filter(Boolean).join(" · ") || ua.slice(0, 40); };
+
+const PAPEL = { cliente: "Cliente", cliente_pendente: "Cliente", medico_reforma: "Médico" };
+const STATUS = { ativo: ["ok", "Ativa"], aguardando: ["al", "Aguardando liberação"], confirmar_email: ["ci", "E-mail não confirmado"], bloqueado: ["ru", "Bloqueada"] };
+const TIPO = {
+  login: ["ok", "Entrou"], login_falha: ["al", "Senha errada"], login_bloqueado: ["ru", "Tentou entrar bloqueada"], cadastro: ["az", "Criou a conta"],
+  solicitacao: ["az", "Abriu solicitação"], envio_docs: ["az", "Enviou documentos"], download: ["ok", "Baixou documento"], ciencia: ["ok", "Confirmou leitura"],
+  acesso: ["ci", "Acessou a Central"], diagnostico: ["az", "Concluiu o diagnóstico"], admin_acao: ["ci", "Ação da equipe"]
+};
+const ACAO_EQ = { liberar: "liberou o acesso", bloquear: "bloqueou a conta", desbloquear: "desbloqueou a conta", encerrar: "encerrou as sessões", senha_email: "mandou link de nova senha por e-mail", senha_link: "gerou link de nova senha", reenviar_confirmacao: "reenviou a confirmação de e-mail", editar: "editou os dados" };
+const SETOR = { fiscal: "Fiscal", contabil: "Contábil", pessoal: "Departamento pessoal" };
+function descEvento(e) {
+  const d = e.detalhe || {};
+  if (e.tipo === "admin_acao") return `${esc(d.por || "Equipe")} ${esc(ACAO_EQ[d.acao] || d.acao || "")}${d.motivo ? `: ${esc(d.motivo)}` : ""}`;
+  if (e.tipo === "envio_docs") return `${esc(SETOR[d.setor] || d.setor || "")}${d.competencia ? " · " + esc(d.competencia) : ""} · ${num(d.qtd)} arquivo(s)${d.protocolo ? ` · protocolo ${esc(d.protocolo)}` : ""}`;
+  if (e.tipo === "solicitacao") return `${esc(d.assunto || "")}${d.departamento ? " · " + esc(d.departamento) : ""}`;
+  if (e.tipo === "download") return esc(e.arquivo || "") + (e.tarefa_id ? ` <span class="sub">tarefa ${esc(e.tarefa_id)}</span>` : "");
+  if (e.tipo === "ciencia") return esc(e.comunicado || "");
+  if (e.tipo === "login" || e.tipo === "cadastro") return esc(d.onde || "");
+  if (e.tipo === "diagnostico") return d.respostas && d.respostas.regime ? "Regime: " + esc(d.respostas.regime) : "";
+  return "";
+}
+
+const S = { aba: "geral", dias: 30, perm: { ver: false, gerir: false }, resumo: null, contas: null, filtroPapel: "", filtroStatus: "", q: "", evQ: "", evTipo: "", };
+let raiz = $("#raiz");
+
+function toast(m) { const t = document.createElement("div"); t.className = "toast"; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 4200); }
+async function rpc(p) { const { data, error } = await sb.rpc("central_admin", { p }); if (error) throw new Error(error.message.includes("sem_permissao") ? "Você não tem acesso ao painel da Central do Cliente. Peça a permissão no Admin do Resiltrack." : error.message); return data; }
+async function fn(corpo) {
+  const { data, error } = await sb.functions.invoke("central-admin", { body: corpo });
+  if (error) { let m = error.message; try { const c = await error.context.json(); m = c.erro || m; } catch (e) {} throw new Error(m); }
+  if (data && data.erro) throw new Error(data.erro);
+  return data;
+}
+function csv(nome, linhas) {
+  const t = linhas.map(l => l.map(c => `"${String(c == null ? "" : c).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + t], { type: "text/csv;charset=utf-8" })); a.download = nome; a.click();
+}
+
+/* ---------- Estrutura ---------- */
+const ABAS = [["geral", "Visão geral"], ["contas", "Contas"], ["acessos", "Acessos"], ["pedidos", "Solicitações e envios"], ["ferramentas", "Ferramentas do site"], ["guias", "Guias e comunicados"]];
+function moldura() {
+  const ag = S.resumo ? S.resumo.aguardando : 0;
+  raiz.innerHTML = `<div class="tela">
+    <div class="topo"><h1>Central do Cliente<small>Contas, acessos e pedidos feitos pelo site resilcon.com.br</small></h1>
+      <div class="pilulas">${ABAS.map(([k, t]) => `<button data-aba="${k}" class="${S.aba === k ? "on" : ""}">${t}${k === "contas" && ag ? `<b>${ag}</b>` : ""}</button>`).join("")}</div>
+      <div class="filtros" style="margin:0">
+        <div class="seg">${[7, 30, 90].map(d => `<button data-dias="${d}" class="${S.dias === d ? "on" : ""}">${d} dias</button>`).join("")}</div>
+        <button class="btn" id="sinc" title="Busca agora todas as contas do site">Sincronizar contas</button>
+      </div></div>
+    <div id="corpo"><div class="vazio">Carregando…</div></div></div>`;
+  raiz.querySelectorAll("[data-aba]").forEach(b => b.onclick = () => { S.aba = b.dataset.aba; render(); });
+  raiz.querySelectorAll("[data-dias]").forEach(b => b.onclick = () => { S.dias = +b.dataset.dias; S.resumo = null; render(); });
+  $("#sinc").onclick = sincronizar;
+}
+async function sincronizar() {
+  const b = $("#sinc"); b.disabled = true; b.textContent = "Sincronizando…";
+  try { const r = await fn({ acao: "sincronizar" }); toast(`${num(r.contas)} contas atualizadas a partir do site.`); S.contas = null; S.resumo = null; render(); }
+  catch (e) { toast(e.message); b.disabled = false; b.textContent = "Sincronizar contas"; }
+}
+async function render() {
+  moldura();
+  const c = $("#corpo");
+  try {
+    if (!S.resumo) { S.resumo = await rpc({ acao: "resumo", dias: S.dias }); S.perm.gerir = !!S.resumo.gerir; moldura(); }
+    const corpo = $("#corpo");
+    if (S.aba === "geral") return geral(corpo);
+    if (S.aba === "contas") return contas(corpo);
+    if (S.aba === "acessos") return eventos(corpo, ["login", "login_falha", "login_bloqueado", "cadastro", "admin_acao", "acesso"], "Acessos", "Entradas, senhas erradas, cadastros e o que a equipe fez em cada conta.");
+    if (S.aba === "pedidos") return eventos(corpo, ["solicitacao", "envio_docs", "download", "ciencia"], "Solicitações e envios", "Tudo o que os clientes pediram, enviaram e baixaram pela Central.");
+    if (S.aba === "ferramentas") return ferramentas(corpo);
+    if (S.aba === "guias") return guias(corpo);
+  } catch (e) { ($("#corpo") || c).innerHTML = `<div class="aviso">${esc(e.message)}</div>`; }
+}
+
+/* ---------- Visão geral ---------- */
+function geral(c) {
+  const r = S.resumo, dias = r.por_dia || [];
+  const max = Math.max(1, ...dias.map(d => (d.logins || 0) + (d.acoes || 0)));
+  const k = (rot, v, cls, alvo) => `<div class="kpi ${cls || ""} ${alvo ? "clic" : ""}" ${alvo ? `data-ir="${alvo}"` : ""}><div class="rot">${rot}</div><div class="num">${num(v)}</div></div>`;
+  c.innerHTML = `
+    ${!r.contas ? `<div class="info">Ainda não há contas copiadas do site. Clique em "Sincronizar contas" para trazer todas agora. Depois disso a cópia se atualiza sozinha a cada mudança e de hora em hora.</div>` : ""}
+    <div class="kpis">
+      ${k("Contas no site", r.contas, "", "contas")}
+      ${k("Clientes", r.clientes, "", "contas:cliente")}
+      ${k("Médicos (ferramenta)", r.medicos, "", "ferramentas")}
+      ${k("Aguardando liberação", r.aguardando, r.aguardando ? "al" : "", "contas::aguardando")}
+      ${k("Bloqueadas", r.bloqueadas, r.bloqueadas ? "ru" : "", "contas::bloqueado")}
+      ${k(`Contas que entraram (${S.dias} dias)`, r.ativas_periodo, "", "acessos")}
+      ${k("Empresas que usaram", r.empresas_ativas)}
+      ${k("Entradas", r.logins, "", "acessos")}
+      ${k("Senhas erradas", r.falhas, r.falhas ? "al" : "", "acessos")}
+      ${k("Documentos enviados", r.envios, "", "pedidos")}
+      ${k("Solicitações", r.solicitacoes, "", "pedidos")}
+      ${k("Downloads", r.downloads, "", "pedidos")}
+      ${k("Diagnósticos (médicos)", r.diagnosticos, "", "ferramentas")}
+    </div>
+    <div class="grade">
+      <div class="card" style="grid-column:span 7">
+        <div style="display:flex;justify-content:space-between;align-items:center"><h3>Uso por dia</h3><div class="leg"><span><i style="background:#9EDDD7"></i>Entradas</span><span><i style="background:#066789"></i>Pedidos, envios e downloads</span></div></div>
+        <div class="barras">${dias.map(d => `<div title="${new Date(d.dia + "T12:00").toLocaleDateString("pt-BR")}: ${d.logins} entradas, ${d.acoes} ações"><span class="l" style="height:${(d.logins / max) * 100}%"></span><span class="a" style="height:${(d.acoes / max) * 100}%"></span></div>`).join("")}</div>
+        <div class="eixo"><span>${dias[0] ? new Date(dias[0].dia + "T12:00").toLocaleDateString("pt-BR") : ""}</span><span>hoje</span></div>
+        <div class="sub" style="margin-top:10px">Cópia das contas atualizada ${quando(r.sincronizado_em)}.</div>
+      </div>
+      <div class="card" style="grid-column:span 5"><h3>Últimos movimentos</h3>
+        <ul class="lista-ev">${(r.recentes || []).map(e => { const t = TIPO[e.tipo] || ["ci", e.tipo]; return `<li><span class="pt ${t[0]}"></span><div><b>${esc(e.nome || e.email || "")}</b> <span class="sub">${esc(e.empresa || "")}</span><div>${t[1]}${descEvento(e) ? " · " + descEvento(e) : ""}</div><div class="sub">${quando(e.criado_em)}</div></div></li>`; }).join("") || `<li class="vazio">Nada registrado ainda.</li>`}</ul>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px"><h3>Aguardando liberação</h3><div id="pend"><div class="vazio">Carregando…</div></div></div>`;
+  c.querySelectorAll("[data-ir]").forEach(x => x.onclick = () => { const [aba, papel, st] = x.dataset.ir.split(":"); S.aba = aba; if (aba === "contas") { S.filtroPapel = papel || ""; S.filtroStatus = st || ""; } render(); });
+  carregarContas().then(L => {
+    const p = L.filter(x => x.status === "aguardando" || x.status === "confirmar_email");
+    const box = $("#pend"); if (!box) return;
+    box.innerHTML = p.length ? tabelaContas(p) : `<div class="vazio">Ninguém esperando. Cadastros com e-mail de cliente ativo são liberados sozinhos.</div>`;
+    ligarTabela(box, p);
+  }).catch(e => { const b = $("#pend"); if (b) b.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; });
+}
+
+/* ---------- Contas ---------- */
+async function carregarContas(forcar) { if (!S.contas || forcar) S.contas = await rpc({ acao: "contas" }); return S.contas; }
+function statusChip(s) { const x = STATUS[s] || ["ci", s || "?"]; return `<span class="chip ${x[0]}">${x[1]}</span>`; }
+function tabelaContas(L) {
+  return `<div class="rolar"><table class="tabela"><thead><tr><th>Conta</th><th>Empresa</th><th>Tipo</th><th>Situação</th><th>Último acesso</th><th class="esc">Entradas</th><th class="esc">Ações</th></tr></thead><tbody>
+    ${L.map(x => `<tr class="clic" data-id="${x.wp_id}"><td><b>${esc(x.nome || "")}</b><div class="sub">${esc(x.email || "")}</div></td>
+      <td>${esc(x.empresa_crm || x.empresa || "")}<div class="sub">${cnpjF(x.cnpj)}${x.cnpj ? (x.cliente_crm ? ` <span class="chip ok">no CRM</span>` : ` <span class="chip al">CNPJ fora do CRM</span>`) : ""}</div></td>
+      <td>${PAPEL[x.papel] || ""}</td><td>${statusChip(x.status)}${x.falhas >= 3 ? `<div class="sub" style="color:#8a5d12">${x.falhas} senhas erradas seguidas</div>` : ""}</td>
+      <td>${quando(x.ultimo_login)}<div class="sub">${x.ultimo_login ? dataH(x.ultimo_login) : "criada " + dataH(x.criado_em)}</div></td>
+      <td class="esc">${num(x.logins)}</td><td class="esc">${num(x.acoes)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function ligarTabela(box) { box.querySelectorAll("tr[data-id]").forEach(tr => tr.onclick = () => ficha(+tr.dataset.id)); }
+async function contas(c) {
+  c.innerHTML = `<div class="filtros">
+      <input type="search" id="q" placeholder="Buscar nome, e-mail, empresa ou CNPJ" value="${esc(S.q)}">
+      <div class="seg">${[["", "Todas"], ["cliente", "Clientes"], ["medico_reforma", "Médicos"]].map(([k, t]) => `<button data-p="${k}" class="${S.filtroPapel === k ? "on" : ""}">${t}</button>`).join("")}</div>
+      <select id="st"><option value="">Qualquer situação</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${S.filtroStatus === k ? "selected" : ""}>${v[1]}</option>`).join("")}</select>
+      <button class="btn" id="csvC">Baixar planilha</button></div><div id="lista"><div class="vazio">Carregando…</div></div>`;
+  const L = await carregarContas();
+  const pintar = () => {
+    const q = S.q.trim().toLowerCase();
+    const F = L.filter(x => (!S.filtroPapel || (S.filtroPapel === "cliente" ? x.papel !== "medico_reforma" : x.papel === S.filtroPapel)) && (!S.filtroStatus || x.status === S.filtroStatus)
+      && (!q || [x.nome, x.email, x.empresa, x.empresa_crm, x.cnpj, cnpjF(x.cnpj)].join(" ").toLowerCase().includes(q)));
+    const box = $("#lista"); box.innerHTML = F.length ? `<div class="sub" style="margin-bottom:6px">${num(F.length)} ${F.length === 1 ? "conta" : "contas"}</div>` + tabelaContas(F) : `<div class="vazio">Nenhuma conta com esses filtros.</div>`;
+    ligarTabela(box);
+    $("#csvC").onclick = () => csv("central-contas.csv", [["Nome", "E-mail", "Empresa", "CNPJ", "Tipo", "Situação", "Criada em", "Último acesso", "Entradas", "Ações", "WhatsApp"]].concat(F.map(x => [x.nome, x.email, x.empresa_crm || x.empresa, cnpjF(x.cnpj), PAPEL[x.papel], (STATUS[x.status] || [])[1], dataH(x.criado_em), dataH(x.ultimo_login), x.logins, x.acoes, zapF(x.whatsapp)])));
+  };
+  $("#q").oninput = (e) => { S.q = e.target.value; pintar(); };
+  $("#st").onchange = (e) => { S.filtroStatus = e.target.value; pintar(); };
+  c.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { S.filtroPapel = b.dataset.p; c.querySelectorAll("[data-p]").forEach(z => z.classList.toggle("on", z === b)); pintar(); });
+  pintar();
+}
+
+/* ---------- Ficha da conta (pop-up) ---------- */
+async function ficha(id) {
+  const fundo = document.createElement("div"); fundo.className = "modal-fundo";
+  fundo.innerHTML = `<div class="modal-card"><div class="vazio">Carregando…</div></div>`;
+  document.body.appendChild(fundo);
+  const fechar = () => fundo.remove();
+  fundo.onclick = (e) => { if (e.target === fundo) fechar(); };
+  const pintar = async () => {
+    const d = await rpc({ acao: "conta", wp_id: id });
+    const x = d.conta || {}, ev = d.eventos || [], g = S.perm.gerir, med = x.papel === "medico_reforma", ex = x.extra || {};
+    const tom = x.status === "bloqueado" ? "ru" : (x.status === "aguardando" || x.status === "confirmar_email") ? "al" : "";
+    const zap = String(x.whatsapp || "").replace(/\D/g, "");
+    fundo.querySelector(".modal-card").innerHTML = `
+      <div class="modal-topo ${tom}"><div><span class="chip">${PAPEL[x.papel] || ""} · ${esc(x.origem || "")}</span> ${statusChip(x.status)}
+        <h2>${esc(x.nome || x.email || "Conta")}</h2><div class="sub">${esc(x.email || "")}${x.empresa_crm || x.empresa ? " · " + esc(x.empresa_crm || x.empresa) : ""}</div></div>
+        <button class="fechar" aria-label="Fechar">×</button></div>
+      <div class="modal-corpo">
+        ${x.status === "bloqueado" ? `<div class="aviso">Conta bloqueada${x.bloqueado_motivo ? ": " + esc(x.bloqueado_motivo) : ""}. Ela não consegue entrar até alguém desbloquear.</div>` : ""}
+        ${x.status === "confirmar_email" ? `<div class="aviso">A pessoa ainda não clicou no link de confirmação que foi para o e-mail dela.</div>` : ""}
+        ${g ? `<div class="acoes">
+          ${x.status === "aguardando" ? `<button class="btn-dest" data-a="liberar">Liberar acesso</button>` : ""}
+          ${x.status === "confirmar_email" ? `<button class="btn" data-a="reenviar_confirmacao">Reenviar confirmação</button>` : ""}
+          ${x.status === "bloqueado" ? `<button class="btn-dest" data-a="desbloquear">Desbloquear</button>` : `<button class="btn btn-perigo" data-a="bloquear">Bloquear</button>`}
+          <button class="btn" data-a="encerrar" title="Desconecta a pessoa de todos os aparelhos">Encerrar sessões</button>
+          <button class="btn" data-a="senha_email">Mandar nova senha por e-mail</button>
+          <button class="btn" data-a="senha_link" title="Gera um link de uso único, válido por 24 horas, para mandar pelo WhatsApp">Link de nova senha para WhatsApp</button>
+          <button class="btn" data-a="editar">Editar dados</button></div><div id="saida"></div>`
+          : `<div class="info">Você pode ver esta conta. Para liberar, bloquear ou mandar nova senha, peça a permissão "Central do Cliente: gerir" no Admin.</div>`}
+        <div class="dados">
+          <div><b>CNPJ</b>${cnpjF(x.cnpj) || "não informado"}${x.cnpj && !x.empresa_crm ? ` <span class="chip al">fora do CRM</span>` : ""}</div>
+          <div><b>Criada em</b>${dataH(x.criado_em)}</div>
+          <div><b>Último acesso</b>${x.ultimo_login ? dataH(x.ultimo_login) : "nunca entrou"}</div>
+          <div><b>Entradas</b>${num(x.logins)}${x.falhas ? ` · ${x.falhas} senha(s) errada(s) seguidas` : ""}</div>
+          ${zap ? `<div><b>WhatsApp</b><a href="https://wa.me/${zap.length <= 11 ? "55" + zap : zap}" target="_blank" rel="noopener">${zapF(zap)}</a></div>` : ""}
+          ${med ? `<div><b>Diagnóstico</b>${ex.diag_concluido ? "concluído " + dataH(ex.diag_atualizado) : ex.diag_atualizado ? "começou, não terminou" : "não começou"}${ex.diag_regime ? " · " + esc(ex.diag_regime) : ""}</div>
+                   <div><b>Quadro de ações</b><span class="barra-prog"><i style="width:${ex.quadro_total ? Math.round(100 * ex.quadro_feitas / ex.quadro_total) : 0}%"></i></span>${num(ex.quadro_feitas)} de ${num(ex.quadro_total)}</div>`
+               : `<div><b>Liberação</b>${ex.auto_liberado ? "automática pelo cadastro do cliente" : "pela equipe"}</div><div><b>Documentos abertos</b>${num(ex.docs_lidos)}</div>`}
+        </div>
+        ${(d.mesma_empresa || []).length ? `<div class="card" style="margin-top:12px"><h3>Outras contas da mesma empresa</h3>${d.mesma_empresa.map(o => `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0"><a href="#" data-outra="${o.wp_id}">${esc(o.nome || o.email)}</a><span class="sub">${esc(o.email)} · ${quando(o.ultimo_login)}</span></div>`).join("")}</div>` : ""}
+        <div class="card" style="margin-top:12px"><h3>Histórico</h3>
+          <ul class="lista-ev">${ev.map(e => { const t = TIPO[e.tipo] || ["ci", e.tipo]; return `<li><span class="pt ${t[0]}"></span><div style="flex:1"><b>${t[1]}</b>${descEvento(e) ? " · " + descEvento(e) : ""}<div class="sub">${dataH(e.criado_em)}${e.ip ? " · IP " + esc(e.ip) : ""}${e.navegador ? " · " + esc(navegador(e.navegador)) : ""}</div></div></li>`; }).join("") || `<li class="vazio">Nada registrado ainda. O histórico começa a contar a partir da versão 1.0.25 do site.</li>`}</ul></div>
+      </div>`;
+    fundo.querySelector(".fechar").onclick = fechar;
+    fundo.querySelectorAll("[data-outra]").forEach(a => a.onclick = (e) => { e.preventDefault(); fechar(); ficha(+a.dataset.outra); });
+    fundo.querySelectorAll("[data-a]").forEach(b => b.onclick = () => agir(b.dataset.a, x, b, pintar));
+  };
+  try { await pintar(); } catch (e) { fundo.querySelector(".modal-card").innerHTML = `<div class="modal-corpo"><div class="aviso" style="margin-top:20px">${esc(e.message)}</div></div>`; }
+}
+async function agir(acao, x, botao, repintar) {
+  const corpo = { acao, wp_id: x.wp_id };
+  const nome = x.nome || x.email;
+  if (acao === "bloquear") { const m = prompt(`Bloquear o acesso de ${nome}? A pessoa sai de todos os aparelhos e não entra até alguém desbloquear.\n\nMotivo (aparece só para a equipe):`, ""); if (m === null) return; corpo.motivo = m; }
+  if (acao === "liberar" && !confirm(`Liberar o acesso de ${nome} à Central do Cliente? A pessoa recebe um e-mail avisando.`)) return;
+  if (acao === "encerrar" && !confirm(`Desconectar ${nome} de todos os aparelhos agora?`)) return;
+  if (acao === "senha_email" && !confirm(`Mandar para ${x.email} um e-mail com o link para criar uma senha nova?`)) return;
+  if (acao === "editar") {
+    const cn = prompt("CNPJ da empresa (14 números, deixe vazio para tirar):", cnpjF(x.cnpj)); if (cn === null) return;
+    const em = prompt("Nome da empresa:", x.empresa || ""); if (em === null) return;
+    corpo.cnpj = cn; corpo.empresa = em;
+    if (x.papel === "medico_reforma") { const z = prompt("WhatsApp com DDD:", zapF(x.whatsapp)); if (z === null) return; corpo.whatsapp = z; }
+  }
+  const txt = botao.textContent; botao.disabled = true; botao.textContent = "Aguarde…";
+  try {
+    const r = await fn(corpo);
+    S.contas = null; S.resumo = null;
+    if (acao === "senha_link" && r.link) {
+      await repintar();
+      const s = $("#saida"); if (s) s.innerHTML = `<div class="info">Link de uso único, vale por 24 horas. Mande só para ${esc(nome)}.<div class="copiar"><input type="text" readonly value="${esc(r.link)}"><button class="btn-dest" id="cop">Copiar</button></div></div>`;
+      const cop = $("#cop"); if (cop) cop.onclick = async () => { try { await navigator.clipboard.writeText(r.link); toast("Link copiado."); } catch (e) { $("#saida input").select(); } };
+      return;
+    }
+    toast({ liberar: "Acesso liberado. A pessoa recebe um e-mail.", bloquear: "Conta bloqueada.", desbloquear: "Conta desbloqueada.", encerrar: "Sessões encerradas.", senha_email: "E-mail de nova senha enviado.", reenviar_confirmacao: "Confirmação reenviada.", editar: "Dados atualizados." }[acao] || "Feito.");
+    await repintar();
+  } catch (e) { toast(e.message); botao.disabled = false; botao.textContent = txt; }
+}
+
+/* ---------- Acessos / Solicitações e envios ---------- */
+async function eventos(c, tipos, titulo, sub) {
+  c.innerHTML = `<div class="filtros"><input type="search" id="eq" placeholder="Buscar nome, e-mail, empresa, CNPJ ou arquivo" value="${esc(S.evQ)}">
+    <select id="et"><option value="">Todos os tipos</option>${tipos.map(t => `<option value="${t}" ${S.evTipo === t ? "selected" : ""}>${(TIPO[t] || [0, t])[1]}</option>`).join("")}</select>
+    <button class="btn" id="csvE">Baixar planilha</button><span class="sub">${sub} Últimos ${S.dias} dias.</span></div><div class="card" style="padding:8px 10px"><div id="evl"><div class="vazio">Carregando…</div></div></div>`;
+  if (!tipos.includes(S.evTipo)) S.evTipo = "";
+  let L = [];
+  const buscar = async () => {
+    $("#evl").classList.add("carregando");
+    try { L = await rpc({ acao: "eventos", dias: S.dias, tipos: S.evTipo ? [S.evTipo] : tipos, q: S.evQ, limite: 1500 }); pintar(); }
+    catch (e) { $("#evl").innerHTML = `<div class="aviso">${esc(e.message)}</div>`; }
+    $("#evl").classList.remove("carregando");
+  };
+  const pintar = () => {
+    const box = $("#evl");
+    box.innerHTML = L.length ? `<div class="rolar"><table class="tabela"><thead><tr><th>Quando</th><th>Quem</th><th>Empresa</th><th>O que</th><th class="esc">Onde</th></tr></thead><tbody>
+      ${L.map(e => { const t = TIPO[e.tipo] || ["ci", e.tipo]; return `<tr class="${e.conta_wp_id ? "clic" : ""}" data-id="${e.conta_wp_id || ""}"><td>${dataH(e.criado_em)}</td><td><b>${esc(e.nome || "")}</b><div class="sub">${esc(e.email || "")}</div></td>
+        <td>${esc(e.empresa || "")}<div class="sub">${cnpjF(e.cnpj)}</div></td><td><span class="chip ${t[0]}">${t[1]}</span> ${descEvento(e)}</td>
+        <td class="esc sub">${e.ip ? "IP " + esc(e.ip) : ""}<div>${esc(navegador(e.navegador))}</div></td></tr>`; }).join("")}</tbody></table></div>`
+      : `<div class="vazio">Nada registrado nesse período. O registro de entradas, senhas erradas e envios começa a partir da versão 1.0.25 do site.</div>`;
+    box.querySelectorAll("tr[data-id]").forEach(tr => { if (tr.dataset.id) tr.onclick = () => ficha(+tr.dataset.id); });
+    $("#csvE").onclick = () => csv(`central-${titulo.toLowerCase().replace(/\W+/g, "-")}.csv`, [["Quando", "Nome", "E-mail", "Empresa", "CNPJ", "Tipo", "Detalhe", "IP", "Navegador"]].concat(L.map(e => [dataH(e.criado_em), e.nome, e.email, e.empresa, cnpjF(e.cnpj), (TIPO[e.tipo] || [0, e.tipo])[1], descEvento(e).replace(/<[^>]+>/g, ""), e.ip, navegador(e.navegador)])));
+  };
+  let t; $("#eq").oninput = (e) => { S.evQ = e.target.value; clearTimeout(t); t = setTimeout(buscar, 350); };
+  $("#et").onchange = (e) => { S.evTipo = e.target.value; buscar(); };
+  buscar();
+}
+
+/* ---------- Ferramentas do site ---------- */
+async function ferramentas(c) {
+  c.innerHTML = `<div class="info">Aqui ficam as ferramentas do site que pedem login. Hoje é a Ferramenta da Reforma para médicos. As calculadoras públicas (Simulador da Reforma, Jornada 5x2, CalculAí) não pedem login, então o uso delas aparece no Google Analytics, não por pessoa.</div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h3 style="margin:0">Ferramenta da Reforma para médicos</h3><button class="btn" id="csvM">Baixar planilha</button></div><div id="ml" style="margin-top:10px"><div class="vazio">Carregando…</div></div></div>`;
+  const L = await rpc({ acao: "medicos" });
+  const fe = L.filter(x => x.extra && x.extra.diag_concluido).length;
+  const box = $("#ml");
+  box.innerHTML = L.length ? `<div class="sub" style="margin-bottom:8px">${num(L.length)} médicos com conta · ${num(fe)} concluíram o diagnóstico</div><div class="rolar"><table class="tabela"><thead><tr><th>Médico</th><th>WhatsApp</th><th>Situação</th><th>Cadastro</th><th>Último acesso</th><th>Diagnóstico</th><th>Quadro</th></tr></thead><tbody>
+    ${L.map(x => { const ex = x.extra || {}, z = String(x.whatsapp || "").replace(/\D/g, ""); const pct = ex.quadro_total ? Math.round(100 * ex.quadro_feitas / ex.quadro_total) : 0;
+      return `<tr class="clic" data-id="${x.wp_id}"><td><b>${esc(x.nome)}</b><div class="sub">${esc(x.email)}</div></td><td>${z ? `<a href="https://wa.me/${z.length <= 11 ? "55" + z : z}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${zapF(z)}</a>` : ""}</td>
+        <td>${statusChip(x.status)}</td><td>${dataH(x.criado_em)}</td><td>${quando(x.ultimo_login)}</td>
+        <td>${ex.diag_concluido ? `<span class="chip ok">Concluído</span>` : ex.diag_atualizado ? `<span class="chip al">Começou</span>` : `<span class="chip ci">Não começou</span>`}${ex.diag_regime ? `<div class="sub">${esc(ex.diag_regime)}</div>` : ""}</td>
+        <td><span class="barra-prog"><i style="width:${pct}%"></i></span><span class="sub">${num(ex.quadro_feitas)}/${num(ex.quadro_total)}</span></td></tr>`; }).join("")}</tbody></table></div>`
+    : `<div class="vazio">Nenhum médico cadastrado ainda.</div>`;
+  ligarTabela(box);
+  $("#csvM").onclick = () => csv("ferramenta-medicos.csv", [["Nome", "E-mail", "WhatsApp", "Situação", "Cadastro", "Último acesso", "Diagnóstico", "Regime", "Ações feitas", "Ações no quadro"]].concat(L.map(x => { const ex = x.extra || {}; return [x.nome, x.email, zapF(x.whatsapp), (STATUS[x.status] || [])[1], dataH(x.criado_em), dataH(x.ultimo_login), ex.diag_concluido ? "Concluído" : ex.diag_atualizado ? "Começou" : "Não começou", ex.diag_regime || "", ex.quadro_feitas, ex.quadro_total]; })));
+}
+
+/* ---------- Guias e comunicados (mesma regra da aba do Hermes CRM) ---------- */
+async function guias(c) {
+  c.innerHTML = `<div class="duas"><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0">Guias que vencem e o cliente não abriu</h3>
+      <div class="seg">${[5, 10, 15].map(d => `<button data-gd="${d}" class="${(S.gd || 5) === d ? "on" : ""}">${d} dias</button>`).join("")}</div></div>
+      <label class="sub" style="display:block;margin:8px 0"><input type="checkbox" id="soCentral" ${S.soCentral !== false ? "checked" : ""}> Só empresas que usam a Central</label><div id="gl"><div class="vazio">Carregando…</div></div></div>
+    <div class="card"><h3>Comunicados de leitura obrigatória</h3><div id="cl"><div class="vazio">Carregando…</div></div></div></div>`;
+  c.querySelectorAll("[data-gd]").forEach(b => b.onclick = () => { S.gd = +b.dataset.gd; guias(c); });
+  $("#soCentral").onchange = (e) => { S.soCentral = e.target.checked; guias(c); };
+  const erro = (e) => `<div class="aviso">${esc(String(e.message || e).includes("sem_permissao") ? "Esta parte usa os dados do Hermes CRM. Peça a permissão do Hermes CRM no Admin." : e.message || e)}</div>`;
+  sb.rpc("crm_central", { p: { acao: "guias", dias: S.gd || 5 } }).then(({ data, error }) => {
+    if (error) throw error;
+    const G = (data.guias || []).filter(g => S.soCentral === false || g.usa_central), box = $("#gl");
+    box.innerHTML = G.length ? `<div class="sub" style="margin-bottom:6px">${num(G.filter(g => !g.baixou_em).length)} sem abrir de ${num(G.length)}</div><div class="rolar" style="max-height:480px"><table class="tabela"><thead><tr><th>Vence</th><th>Guia</th><th>Empresa</th><th>Aberta?</th></tr></thead><tbody>
+      ${G.map(g => `<tr><td>${new Date(g.vencimento + "T12:00").toLocaleDateString("pt-BR")}</td><td>${esc(g.guia)}</td><td>${esc(g.empresa)}<div class="sub">${cnpjF(g.cnpj)}</div></td><td>${g.baixou_em ? `<span class="chip ok">${dataH(g.baixou_em)}</span>` : `<span class="chip al">Não</span>`}</td></tr>`).join("")}</tbody></table></div>`
+      : `<div class="vazio">Nenhuma guia nesse prazo${S.soCentral !== false ? " entre as empresas que usam a Central" : ""}.</div>`;
+  }).catch(e => { $("#gl").innerHTML = erro(e); });
+  sb.rpc("crm_central", { p: { acao: "ciencias" } }).then(({ data, error }) => {
+    if (error) throw error;
+    const I = data.itens || [], box = $("#cl");
+    box.innerHTML = I.length ? I.map(i => `<div style="padding:8px 0;border-bottom:1px dashed var(--linha)"><b>${esc(i.comunicado)}</b><div class="sub">${num(i.empresas)} empresas confirmaram · última ${quando(i.ultima)}</div></div>`).join("")
+      : `<div class="vazio">Nenhuma confirmação de leitura registrada.</div>`;
+  }).catch(e => { $("#cl").innerHTML = erro(e); });
+}
+
+/* ---------- Início ---------- */
+async function iniciar() {
+  if (!sb) { raiz.innerHTML = `<div class="login"><div class="aviso">Não foi possível carregar a conexão com o Resiltrack.</div></div>`; return; }
+  if (!dentro) {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) {
+      raiz.innerHTML = `<div class="login"><h2 style="margin-top:0">Central do Cliente · Admin</h2><p class="sub">Entre com o seu login do Resiltrack.</p>
+        <input type="email" id="le" placeholder="E-mail" autocomplete="username"><input type="password" id="ls" placeholder="Senha" autocomplete="current-password">
+        <button class="btn-dest" id="lb" style="width:100%">Entrar</button><div id="lm" class="sub" style="margin-top:10px"></div></div>`;
+      $("#lb").onclick = async () => { const { error } = await sb.auth.signInWithPassword({ email: $("#le").value.trim(), password: $("#ls").value }); if (error) $("#lm").textContent = "E-mail ou senha não conferem."; else iniciar(); };
+      return;
+    }
+  }
+  render();
+}
+iniciar();
+})();
+</script>
+</body>
+</html>

@@ -992,7 +992,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.85 (Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.88 (resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -1011,7 +1011,7 @@ const DEPARTAMENTOS=["Departamento Pessoal","Departamento Fiscal","Departamento 
 const MODULOS=[["financeiro","Mida$ Bank (ver)"],["financeiro_editar","Mida$ Bank (decidir cobrança)"],["comercial","Comercial (Hermes CRM)"],["comercial_gestor","Comercial: gestor (vê toda a equipe)"],["emails","Central de E-mails"],["iris","Íris TV (gestão das TVs)"],["notas","Notas fiscais (emissão de NFS-e)"]];
 let TAB="dashboard";
 let MODE="atendimentos"; // atendimentos | gestor
-try{ const _m=localStorage.getItem("resiltrack_mode"); if(_m==="gestor"||_m==="atendimentos"||_m==="escritorio"||_m==="argos"||_m==="notas"||_m==="whatsapp"||_m==="financeiro"||_m==="crm"||(_m&&(_m.startsWith("ce_")||_m.startsWith("crm_")))) MODE=_m; }catch(e){}
+try{ const _m=localStorage.getItem("resiltrack_mode"); if(_m==="gestor"||_m==="atendimentos"||_m==="escritorio"||_m==="argos"||_m==="central_admin"||_m==="notas"||_m==="whatsapp"||_m==="financeiro"||_m==="crm"||(_m&&(_m.startsWith("ce_")||_m.startsWith("crm_")))) MODE=_m; }catch(e){}
 let REVDEP=""; // departamento selecionado na revisão diária (admin)
 let REVMES=null; // mês (YYYY-MM) selecionado no wallboard da revisão diária
 let DSUB="colab"; // colab | health | setores | servico
@@ -1311,10 +1311,12 @@ function render(){ renderSide(); const v=document.getElementById("view"); const 
   if(MODE==="escritorio" && podeEscritorio()){ tabsEl.classList.add("hidden"); escView(v); return; }
   if(MODE==="escritorio"){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
   if(MODE==="argos" && podeArgos()){ tabsEl.classList.add("hidden"); argosView(v); return; }
+  if(MODE==="central_admin" && podeCentralAdm()){ tabsEl.classList.add("hidden"); centralAdmView(v); return; }
+  if(MODE==="central_admin"){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
   if(MODE==="argos"){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
   if(MODE==="notas" && podeNotas()){ tabsEl.classList.add("hidden"); notasView(v); return; }
   if(MODE==="notas"){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
-  if(MODE==="whatsapp" && podeEmails()){ tabsEl.classList.add("hidden"); waView(v); return; }
+  if(MODE==="whatsapp" && podeEmails()){ erosTabs(tabsEl); waView(v); return; }
   if(MODE==="whatsapp"){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
   if(MODE==="iris" && podeModulo("iris")){ tabsEl.classList.add("hidden"); irisView(v); return; }
   if(MODE==="iris"){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
@@ -1323,7 +1325,7 @@ function render(){ renderSide(); const v=document.getElementById("view"); const 
   if(MODE.startsWith("crm_") && crmSecaoPode(MODE)){ tabsEl.classList.add("hidden"); crmView(v); return; }
   if(MODE.startsWith("crm_")){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} return render(); }
   if(MODE==="crm" && podeCRM()){ tabsEl.classList.add("hidden"); viewClientes(v); bindActions(); return; }
-  if(MODE.startsWith("ce_") && (MODE==="ce_funil"?podeFunilCE():podeEmails())){ tabsEl.classList.add("hidden"); ceView(v); return; }
+  if(MODE.startsWith("ce_") && (MODE==="ce_funil"?podeFunilCE():podeEmails())){ erosTabs(tabsEl); ceView(v); return; }
   if(MODE.startsWith("ce_")){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
   if(MODE==="crm" && !podeCRM()){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
   if(MODE==="financeiro" && !podeModulo("financeiro")){ MODE="atendimentos"; try{localStorage.setItem("resiltrack_mode","atendimentos");}catch(e){} }
@@ -1361,6 +1363,7 @@ function renderSide(){
     if(temSub) h+=`<div class="srl-sub srl-dobra ${ab?'':'fech'}" data-dobra-box="atend"><div>`+ks.map(k=>`<button data-atab="${k}" class="${k===TAB?'on':''}">${TABS_ALL[k]||k}</button>`).join("")+`</div></div>`; }
   if(podeEscritorio()) h+=`<button class="srl-item ${MODE==='escritorio'?'on':''}" data-mode="escritorio">${_ICO_ESC}Escritório Virtual</button>`;
   if(podeArgos()) h+=`<button class="srl-item ${MODE==='argos'?'on':''}" data-mode="argos">${_ICO_ARGOS}Argos</button>`;
+  if(podeCentralAdm()) h+=`<button class="srl-item ${MODE==='central_admin'?'on':''}" data-mode="central_admin">${_ICO_CENTRAL_ADM}Central do Cliente</button>`;
   if(podeGestorMod()){ const no=MODE==='gestor', ab=srlAberto("gestor");
     h+=`<button class="srl-item ${no?'on':''}" data-mode="gestor" ${no?`data-dobra="gestor" aria-expanded="${ab}"`:""}>${_ICO_GESTOR}Painel do Gestor${no?`<span class="srl-seta ${ab?'':'fech'}" aria-hidden="true"></span>`:""}</button>`;
     if(no) h+=`<div class="srl-sub srl-dobra ${ab?'':'fech'}" data-dobra-box="gestor"><div>`+
@@ -1380,7 +1383,9 @@ function renderSide(){
     if(mp){ const ab=srlAberto("crm");
       h+=`<button class="srl-item ${noCRM?'on':''}" data-mode="${mp}" ${noCRM?`data-dobra="crm" aria-expanded="${ab}"`:""}>${_ICO_CRM}Hermes CRM${!noCRM&&CRM_TAR&&CRM_TAR.atrasadas?` <span class="crm-badge" title="Tarefas atrasadas">${CRM_TAR.atrasadas}</span>`:""}${noCRM?`<span class="srl-seta ${ab?'':'fech'}" aria-hidden="true"></span>`:""}</button>`;
       if(noCRM) h+=`<div class="srl-sub srl-dobra ${ab?'':'fech'}" data-dobra-box="crm"><div>`+CRM_SECOES.filter(([m])=>crmSecaoPode(m)&&m!=="crm_precos").map(([m,t])=>`<button data-mode="${m}" class="${MODE===m||(m==="crm_simulacoes"&&MODE==="crm_precos")?'on':''}">${crmSecLabel(m,t)}</button>`).join("")+`</div></div>`; } }
-  if(podeEmails()){ h+=`<div class="srl-title">Eros</div>`; CE_SECOES.forEach(([m,t,i])=>{ if(m!=="ce_funil"&&!podeEmails()) return; h+=`<button class="srl-item ${MODE===m?'on':''}" data-mode="${m}">${CE_ICO[i]}${t}</button>`; }); h+=`<button class="srl-item ${MODE==='whatsapp'?'on':''}" data-mode="whatsapp">${_ICO_WA}WhatsApp</button>`; }
+  if(podeEmails()){ const no=erosModo(MODE), ab=srlAberto("eros");
+    h+=`<button class="srl-item ${no?'on':''}" data-mode="ce_geral" ${no?`data-dobra="eros" aria-expanded="${ab}"`:""}>${CE_ICO.mega}Eros${no?`<span class="srl-seta ${ab?'':'fech'}" aria-hidden="true"></span>`:""}</button>`;
+    if(no) h+=`<div class="srl-sub srl-dobra ${ab?'':'fech'}" data-dobra-box="eros"><div>`+EROS_MENU.map(([m,t])=>`<button data-mode="${m}" class="${MODE===m?'on':''}">${t}</button>`).join("")+`</div></div>`; }
   if(isAdmin()){ const no=MODE.startsWith('adm_'), ab=srlAberto("adm");
     h+=`<div class="srl-title">Administração</div><button class="srl-item ${no?'on':''}" data-mode="adm_acessos" ${no?`data-dobra="adm" aria-expanded="${ab}"`:""}>${_ICO_ADM}Admin${no?`<span class="srl-seta ${ab?'':'fech'}" aria-hidden="true"></span>`:""}</button>`;
     if(no) h+=`<div class="srl-sub srl-dobra ${ab?'':'fech'}" data-dobra-box="adm"><div>`+ADM_SECOES.map(([m,t])=>`<button data-mode="${m}" class="${MODE===m?'on':''}">${t}</button>`).join("")+`</div></div>`; }
@@ -1388,7 +1393,7 @@ function renderSide(){
   s.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.dobra; if(k){ const sub=s.querySelector(`[data-dobra-box="${k}"]`); if(!sub) return; const ab=sub.classList.toggle("fech")===false;
       srlAberto(k,ab); b.setAttribute("aria-expanded",ab); const st=b.querySelector(".srl-seta"); if(st) st.classList.toggle("fech",!ab); return; }
-    if(b.classList.contains("srl-item")) srlAberto({atendimentos:"atend",gestor:"gestor"}[b.dataset.mode]||(String(b.dataset.mode).startsWith("crm")?"crm":String(b.dataset.mode).startsWith("rh_")?"rh":String(b.dataset.mode).startsWith("kr_")?"kr":String(b.dataset.mode).startsWith("adm_")?"adm":""),true);
+    if(b.classList.contains("srl-item")) srlAberto({atendimentos:"atend",gestor:"gestor"}[b.dataset.mode]||(String(b.dataset.mode).startsWith("crm")?"crm":String(b.dataset.mode).startsWith("rh_")?"rh":String(b.dataset.mode).startsWith("kr_")?"kr":String(b.dataset.mode).startsWith("adm_")?"adm":erosModo(String(b.dataset.mode))?"eros":""),true);
     setMode(b.dataset.mode); });
   s.querySelectorAll("[data-atab]").forEach(b=>b.onclick=()=>{ TAB=b.dataset.atab; window.scrollTo(0,0); render(); });
   s.querySelectorAll("[data-gsec]").forEach(b=>b.onclick=()=>{ const t=document.getElementById("g-"+b.dataset.gsec); if(t) t.scrollIntoView({behavior:"smooth",block:"start"}); });
@@ -4023,6 +4028,22 @@ const CE_ST_REGUA={ativa:["good","Ativa"],pausada:["warn","Pausada"],rascunho:["
 const CE_ST_ENVIO={fila:["neutral","Na fila"],enviado:["neutral","Enviado"],entregue:["good","Entregue"],devolvido:["crit","Devolvido"],reclamado:["crit","Spam"],rejeitado:["crit","Rejeitado"],atrasado:["warn","Atrasado"],falhou:["crit","Falhou"],suprimido:["neutral","Bloqueado"]};
 const CE_ST_CONT={ativo:["good","Ativo"],descadastrado:["neutral","Descadastrado"],devolvido:["crit","Devolvido"],reclamou:["crit","Marcou spam"],inativo:["warn","Inativo"]};
 const CE_SECOES=[["ce_campanhas","Campanhas","mega"],["ce_news","Comunicado no News","send"],["ce_geral","Visão geral","mail"],["ce_reguas","Réguas","flow"],["ce_envios","Envios","send"],["ce_contatos","Contatos","users"]];
+// Eros: comunicações externas com clientes. Tudo numa aba só, com estas ferramentas (menu lateral no computador, abas no celular).
+const EROS_MENU=[["ce_geral","Visão geral"],["ce_montador","Montar comunicado"],["ce_campanhas","Campanhas"],["ce_news","Comunicado no News"],["ce_reguas","Réguas"],["ce_envios","Envios"],["ce_contatos","Contatos"],["whatsapp","WhatsApp"]];
+function erosModo(m){ m=String(m||""); return (m.startsWith("ce_")&&m!=="ce_funil")||m==="whatsapp"; }
+function erosTabs(tabsEl){
+ tabsEl.classList.remove("hidden"); tabsEl.classList.add("tabs-lateral");
+ tabsEl.innerHTML=EROS_MENU.map(([m,t])=>`<button type="button" class="${MODE===m?'on':''}" data-eros-aba="${m}">${t}</button>`).join("");
+ tabsEl.querySelectorAll("[data-eros-aba]").forEach(b=>b.onclick=()=>setMode(b.dataset.erosAba));
+ const on=tabsEl.querySelector(".on"); if(on) try{ on.scrollIntoView({block:"nearest",inline:"center"}); }catch(e){}
+}
+// Montador de Comunicados (montador.html, na raiz do repositório): email do G-Click, WhatsApp, matéria no ResilconNews e histórico da equipe.
+function erosMontador(v){
+ try{ window.__RT_SB=sb; }catch(e){}
+ if(v.querySelector("iframe.mont-frame")) return;
+ v.innerHTML=`<div class="page-head ce-head"><div><h2>Eros · Montar comunicado</h2><p>Email marketing, mensagem e imagem de WhatsApp e matéria no ResilconNews, com histórico da equipe</p></div><a class="view-btn" href="montador.html" target="_blank" rel="noopener">Abrir em tela cheia</a></div>
+  <iframe class="mont-frame" src="montador.html" title="Montador de comunicados" style="width:100%;height:calc(100vh - 170px);min-height:640px;border:1px solid var(--border);border-radius:12px;background:#E9F1F4;display:block"></iframe>`;
+}
 const CE_CACHE={};let ceCatFiltro="todas",ceReguaAberta=null,ceBuscaEnv="",ceBuscaCont="",ceTipoCont="todos",ceOpAberta=null,ceOcupado=false;
 
 function podeEmails(){ return isAdmin() || !!(ACCESS && (ACCESS.permissoes||[]).includes("emails")); }
@@ -4355,10 +4376,11 @@ async function newsGerar(){
 }
 function ceView(v){
  const secao=MODE.slice(3);
+ if(secao==="montador"){ erosMontador(v); return; }
  if(secao==="news"){ v.innerHTML=ceHead("Eros · Comunicado no News","Transforme o comunicado enviado aos clientes numa matéria completa no news.resilcon.com.br")+ceNews(); return; }
  if(secao==="campanhas"){ v.innerHTML=ceHead("Eros · Campanhas","Materiais prontos para copiar e enviar por e-mail, WhatsApp e vídeo")+ceCampanhas(); return; }
- const titulo={geral:["Central de E-mails","Envios, réguas e base de contatos dos últimos 30 dias"],reguas:["Réguas de automação","Sequências de e-mails que rodam sozinhas a partir de um gatilho"],envios:["Envios","Tudo o que saiu pela Central, com status de entrega"],funil:["Funil comercial","Oportunidades criadas pelas réguas e pelo comercial"],contatos:["Contatos","Base de e-mail da Resilcon"]}[secao]||["Central de E-mails",""];
- v.innerHTML=ceHead(titulo[0],titulo[1])+(["geral","reguas"].includes(secao)?ceAviso:"")+`<div id="ce-box"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+ const titulo={geral:["Visão geral dos e-mails","Envios, réguas e base de contatos dos últimos 30 dias"],reguas:["Réguas de automação","Sequências de e-mails que rodam sozinhas a partir de um gatilho"],envios:["Envios","Tudo o que saiu pela Central, com status de entrega"],funil:["Funil comercial","Oportunidades criadas pelas réguas e pelo comercial"],contatos:["Contatos","Base de e-mail da Resilcon"]}[secao]||["Central de E-mails",""];
+ v.innerHTML=ceHead((secao==="funil"?"":"Eros · ")+titulo[0],titulo[1])+(["geral","reguas"].includes(secao)?ceAviso:"")+`<div id="ce-box"><div class="card"><div class="empty">Carregando…</div></div></div>`;
  const pinta=(d)=>{const b=document.getElementById("ce-box");if(!b||MODE!=="ce_"+secao) return;b.innerHTML=({geral:ceGeral,reguas:ceReguas,envios:ceEnvios,funil:ceFunil,contatos:ceContatos})[secao](d)};
  if(CE_CACHE[secao]) pinta(CE_CACHE[secao]);
  ceCarregar(secao,true).then(pinta).catch(e=>{const b=document.getElementById("ce-box");if(b&&!CE_CACHE[secao]) b.innerHTML=`<div class="card"><div class="empty">${esc(ceErroTxt(e))}<div style="margin-top:14px"><button class="txt-btn" data-ce-atualizar>Tentar de novo</button></div></div></div>`});
@@ -11390,9 +11412,11 @@ const ADM_MODS=[
  ["escritorio_editar","Escritório Virtual: editar","Editar projetos, ferramentas, colaboradores e lançamentos do escritório"],
  ["argos","Argos","Ver tempo por cliente e produtividade da equipe"],
  ["argos_editar","Argos: editar","Classificar programas e sites e ajustar regras do Argos"],
- ["notas","Notas fiscais","Emitir e acompanhar notas fiscais de serviço dos clientes, habilitar empresas e guardar certificados. Não dá acesso ao Mida$ Bank"]];
-const ADM_CURTO={painel_gestor:"Usar",rh:"Ver",rh_editar:"Gerenciar",kronos:"Usar",comercial:"Usar",comercial_gestor:"Gestor",financeiro:"Ver",financeiro_editar:"Decidir",emails:"E-mails",iris:"Íris TV",escritorio:"Ver",escritorio_editar:"Editar",argos:"Ver",argos_editar:"Editar",notas:"Usar"};
-const ADM_MOD_GRUPOS=[["Gestão",["painel_gestor"]],["Themis RH",["rh","rh_editar"]],["Kronos ID",["kronos"]],["Hermes CRM",["comercial","comercial_gestor"]],["Mida$ Bank",["financeiro","financeiro_editar"]],["Comunicação",["emails","iris"]],["Escritório Virtual",["escritorio","escritorio_editar"]],["Argos",["argos","argos_editar"]],["Notas fiscais",["notas"]]];
+ ["notas","Notas fiscais","Emitir e acompanhar notas fiscais de serviço dos clientes, habilitar empresas e guardar certificados. Não dá acesso ao Mida$ Bank"],
+ ["central","Central do Cliente","Ver contas, acessos, solicitações e envios dos clientes no site"],
+ ["central_gerir","Central do Cliente: gerir","Liberar, bloquear e desbloquear contas, encerrar sessões e mandar nova senha"]];
+const ADM_CURTO={painel_gestor:"Usar",rh:"Ver",rh_editar:"Gerenciar",kronos:"Usar",comercial:"Usar",comercial_gestor:"Gestor",financeiro:"Ver",financeiro_editar:"Decidir",emails:"E-mails",iris:"Íris TV",escritorio:"Ver",escritorio_editar:"Editar",argos:"Ver",argos_editar:"Editar",central:"Ver",central_gerir:"Gerir",notas:"Usar"};
+const ADM_MOD_GRUPOS=[["Gestão",["painel_gestor"]],["Themis RH",["rh","rh_editar"]],["Kronos ID",["kronos"]],["Hermes CRM",["comercial","comercial_gestor"]],["Mida$ Bank",["financeiro","financeiro_editar"]],["Comunicação",["emails","iris"]],["Escritório Virtual",["escritorio","escritorio_editar"]],["Argos",["argos","argos_editar"]],["Central do Cliente",["central","central_gerir"]],["Notas fiscais",["notas"]]];
 // mantém a lista usada no modal antigo igual à nova
 MODULOS.splice(0,MODULOS.length,...ADM_MODS.map(([k,t])=>[k,t]));
 const ADM_SECOES=[["adm_acessos","Usuários e acessos"],["adm_deps","Departamentos e atendentes"]];
@@ -13312,7 +13336,7 @@ function waView(v){
   try{ window.__RT_SB=sb; }catch(e){}
   const ja=v.querySelector("iframe.wa-frame"); if(ja) return;
   v.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0 10px;flex-wrap:wrap">
-      <div><h2 style="margin:0;font-size:20px">WhatsApp</h2><div style="color:var(--muted);font-size:13px">Campanhas e mensagens automáticas pelo Digisac, no número do Seu Renato.</div></div>
+      <div><h2 style="margin:0;font-size:20px">Eros · WhatsApp</h2><div style="color:var(--muted);font-size:13px">Campanhas e mensagens automáticas pelo Digisac, no número do Seu Renato.</div></div>
       <a class="view-btn" href="whatsapp.html" target="_blank" rel="noopener">Abrir em tela cheia</a></div>
     <iframe class="wa-frame" src="whatsapp.html" title="WhatsApp" style="width:100%;height:calc(100vh - 150px);min-height:560px;border:1px solid var(--border);border-radius:12px;background:#eef5f7;display:block"></iframe>`;
 }
@@ -13678,6 +13702,17 @@ viewFinanceiro=function(v){
   if(!box || !v.querySelector(".midas-barra")){ v.innerHTML=barra()+`<div class="midas-cobranca"></div>`; box=v.querySelector(".midas-cobranca"); ligar(); }
   _viewFinanceiroCobranca(box);
 };
+// ================= CENTRAL DO CLIENTE · ADMIN (contas, acessos e pedidos do site) =================
+// Painel em central-admin.html (raiz do repositório). Dados em comercial.central_contas e comercial.central_eventos (RPC public.central_admin).
+// Ações nas contas pela função central-admin, que fala com o site. Permissões: "central" (ver) e "central_gerir" (liberar, bloquear, nova senha).
+const _ICO_CENTRAL_ADM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/><circle cx="12" cy="10" r="2.5"/><path d="M8 15c.8-1.6 2.3-2.4 4-2.4s3.2.8 4 2.4"/></svg>';
+function podeCentralAdm(){ return isAdmin() || podeModulo("central") || podeModulo("central_gerir"); }
+function centralAdmView(v){
+  try{ window.__RT_SB=sb; }catch(e){}
+  const ja=v.querySelector("iframe.central-adm-frame"); if(ja) return;
+  v.innerHTML=`<iframe class="central-adm-frame" src="central-admin.html" title="Central do Cliente" style="width:100%;height:calc(100vh - 90px);min-height:560px;border:0;border-radius:18px;background:#F3F6F7;display:block"></iframe>`;
+}
+
 (async function init(){
   if(!window.supabase){ document.getElementById("loginErr").textContent="Falha ao carregar Supabase."; return; }
   sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
