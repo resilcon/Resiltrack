@@ -92,6 +92,15 @@ input[type=search]{min-width:240px}
 .barra-prog{height:6px;border-radius:4px;background:#DCE5E8;overflow:hidden;width:90px;display:inline-block;vertical-align:middle;margin-right:6px}
 .barra-prog i{display:block;height:100%;background:var(--grad)}
 .copiar{display:flex;gap:8px;margin-top:8px}
+.form-grade{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.form-grade label{display:grid;gap:5px;font-size:12.5px;color:var(--t3)}
+.form-grade .todo{grid-column:1/-1}
+.form-grade input{width:100%}
+.sug{background:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.08);margin-top:4px;max-height:220px;overflow:auto}
+.sug button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;font-size:13px}
+.sug button:hover{background:var(--card)}
+.senha-box{font:600 22px Urbanist,system-ui;letter-spacing:.5px;background:#fff;border-radius:12px;padding:10px 14px;display:inline-block;margin:6px 0}
+@media (max-width:720px){.form-grade{grid-template-columns:1fr}}
 .copiar input{flex:1;min-width:0}
 @media (max-width:1100px){.grade>*{grid-column:span 12 !important}.duas{grid-template-columns:1fr}}
 @media (max-width:720px){.tela{padding:14px}input[type=search]{min-width:0;flex:1}.modal-fundo{padding:8px}.modal-topo,.modal-corpo{padding-left:14px;padding-right:14px}.tabela .esc{display:none}}
@@ -126,7 +135,7 @@ const TIPO = {
   solicitacao: ["az", "Abriu solicitação"], envio_docs: ["az", "Enviou documentos"], download: ["ok", "Baixou documento"], ciencia: ["ok", "Confirmou leitura"],
   acesso: ["ci", "Acessou a Central"], diagnostico: ["az", "Concluiu o diagnóstico"], admin_acao: ["ci", "Ação da equipe"]
 };
-const ACAO_EQ = { liberar: "liberou o acesso", bloquear: "bloqueou a conta", desbloquear: "desbloqueou a conta", encerrar: "encerrou as sessões", senha_email: "mandou link de nova senha por e-mail", senha_link: "gerou link de nova senha", reenviar_confirmacao: "reenviou a confirmação de e-mail", editar: "editou os dados" };
+const ACAO_EQ = { liberar: "liberou o acesso", bloquear: "bloqueou a conta", desbloquear: "desbloqueou a conta", encerrar: "encerrou as sessões", senha_email: "mandou link de nova senha por e-mail", senha_link: "gerou link de nova senha", reenviar_confirmacao: "reenviou a confirmação de e-mail", editar: "editou os dados", criar: "criou o acesso com senha provisória", senha_provisoria: "gerou senha provisória", senha_criada: "criou a própria senha no primeiro acesso" };
 const SETOR = { fiscal: "Fiscal", contabil: "Contábil", pessoal: "Departamento pessoal" };
 function descEvento(e) {
   const d = e.detalhe || {};
@@ -237,12 +246,12 @@ function geral(c) {
 
 /* ---------- Contas ---------- */
 async function carregarContas(forcar) { if (!S.contas || forcar) S.contas = await rpc({ acao: "contas" }); return S.contas; }
-function statusChip(s) { const x = STATUS[s] || ["ci", s || "?"]; return `<span class="chip ${x[0]}">${x[1]}</span>`; }
+function statusChip(s, ex) { if (s === "ativo" && ex && ex.senha_provisoria) return `<span class="chip az">Aguardando 1º acesso</span>`; const x = STATUS[s] || ["ci", s || "?"]; return `<span class="chip ${x[0]}">${x[1]}</span>`; }
 function tabelaContas(L) {
   return `<div class="rolar"><table class="tabela"><thead><tr><th>Conta</th><th>Empresa</th><th>Tipo</th><th>Situação</th><th>Último acesso</th><th class="esc">Entradas</th><th class="esc">Ações</th></tr></thead><tbody>
     ${L.map(x => `<tr class="clic" data-id="${x.wp_id}"><td><b>${esc(x.nome || "")}</b><div class="sub">${esc(x.email || "")}</div></td>
       <td>${esc(x.empresa_crm || x.empresa || "")}<div class="sub">${cnpjF(x.cnpj)}${x.cnpj ? (x.cliente_crm ? ` <span class="chip ok">no CRM</span>` : ` <span class="chip al">CNPJ fora do CRM</span>`) : ""}</div></td>
-      <td>${PAPEL[x.papel] || ""}</td><td>${statusChip(x.status)}${x.falhas >= 3 ? `<div class="sub" style="color:#8a5d12">${x.falhas} senhas erradas seguidas</div>` : ""}</td>
+      <td>${PAPEL[x.papel] || ""}</td><td>${statusChip(x.status, x.extra)}${x.falhas >= 3 ? `<div class="sub" style="color:#8a5d12">${x.falhas} senhas erradas seguidas</div>` : ""}</td>
       <td>${quando(x.ultimo_login)}<div class="sub">${x.ultimo_login ? dataH(x.ultimo_login) : "criada " + dataH(x.criado_em)}</div></td>
       <td class="esc">${num(x.logins)}</td><td class="esc">${num(x.acoes)}</td></tr>`).join("")}</tbody></table></div>`;
 }
@@ -252,7 +261,7 @@ async function contas(c) {
       <input type="search" id="q" placeholder="Buscar nome, e-mail, empresa ou CNPJ" value="${esc(S.q)}">
       <div class="seg">${[["", "Todas"], ["cliente", "Clientes"], ["medico_reforma", "Médicos"]].map(([k, t]) => `<button data-p="${k}" class="${S.filtroPapel === k ? "on" : ""}">${t}</button>`).join("")}</div>
       <select id="st"><option value="">Qualquer situação</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${S.filtroStatus === k ? "selected" : ""}>${v[1]}</option>`).join("")}</select>
-      <button class="btn" id="csvC">Baixar planilha</button></div><div id="lista"><div class="vazio">Carregando…</div></div>`;
+      <button class="btn" id="csvC">Baixar planilha</button>${S.perm.gerir ? `<button class="btn-dest" id="novoAcesso">+ Criar acesso</button>` : ""}</div><div id="lista"><div class="vazio">Carregando…</div></div>`;
   const L = await carregarContas();
   const pintar = () => {
     const q = S.q.trim().toLowerCase();
@@ -262,6 +271,7 @@ async function contas(c) {
     ligarTabela(box);
     $("#csvC").onclick = () => csv("central-contas.csv", [["Nome", "E-mail", "Empresa", "CNPJ", "Tipo", "Situação", "Criada em", "Último acesso", "Entradas", "Ações", "WhatsApp"]].concat(F.map(x => [x.nome, x.email, x.empresa_crm || x.empresa, cnpjF(x.cnpj), PAPEL[x.papel], (STATUS[x.status] || [])[1], dataH(x.criado_em), dataH(x.ultimo_login), x.logins, x.acoes, zapF(x.whatsapp)])));
   };
+  if ($("#novoAcesso")) $("#novoAcesso").onclick = criarAcesso;
   $("#q").oninput = (e) => { S.q = e.target.value; pintar(); };
   $("#st").onchange = (e) => { S.filtroStatus = e.target.value; pintar(); };
   c.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { S.filtroPapel = b.dataset.p; c.querySelectorAll("[data-p]").forEach(z => z.classList.toggle("on", z === b)); pintar(); });
@@ -281,17 +291,19 @@ async function ficha(id) {
     const tom = x.status === "bloqueado" ? "ru" : (x.status === "aguardando" || x.status === "confirmar_email") ? "al" : "";
     const zap = String(x.whatsapp || "").replace(/\D/g, "");
     fundo.querySelector(".modal-card").innerHTML = `
-      <div class="modal-topo ${tom}"><div><span class="chip">${PAPEL[x.papel] || ""} · ${esc(x.origem || "")}</span> ${statusChip(x.status)}
+      <div class="modal-topo ${tom}"><div><span class="chip">${PAPEL[x.papel] || ""} · ${esc(x.origem || "")}</span> ${statusChip(x.status, x.extra)}
         <h2>${esc(x.nome || x.email || "Conta")}</h2><div class="sub">${esc(x.email || "")}${x.empresa_crm || x.empresa ? " · " + esc(x.empresa_crm || x.empresa) : ""}</div></div>
         <button class="fechar" aria-label="Fechar">×</button></div>
       <div class="modal-corpo">
         ${x.status === "bloqueado" ? `<div class="aviso">Conta bloqueada${x.bloqueado_motivo ? ": " + esc(x.bloqueado_motivo) : ""}. Ela não consegue entrar até alguém desbloquear.</div>` : ""}
+        ${ex.senha_provisoria ? `<div class="info">Conta com senha provisória${ex.provisoria_ate ? " (vale até " + dataH(ex.provisoria_ate) + ")" : ""}. No primeiro acesso a pessoa cria a própria senha.</div>` : ""}
         ${x.status === "confirmar_email" ? `<div class="aviso">A pessoa ainda não clicou no link de confirmação que foi para o e-mail dela.</div>` : ""}
         ${g ? `<div class="acoes">
           ${x.status === "aguardando" ? `<button class="btn-dest" data-a="liberar">Liberar acesso</button>` : ""}
           ${x.status === "confirmar_email" ? `<button class="btn" data-a="reenviar_confirmacao">Reenviar confirmação</button>` : ""}
           ${x.status === "bloqueado" ? `<button class="btn-dest" data-a="desbloquear">Desbloquear</button>` : `<button class="btn btn-perigo" data-a="bloquear">Bloquear</button>`}
           <button class="btn" data-a="encerrar" title="Desconecta a pessoa de todos os aparelhos">Encerrar sessões</button>
+          <button class="btn" data-a="senha_provisoria" title="Cria uma senha provisória; no próximo acesso a pessoa escolhe a dela">Gerar senha provisória</button>
           <button class="btn" data-a="senha_email">Mandar nova senha por e-mail</button>
           <button class="btn" data-a="senha_link" title="Gera um link de uso único, válido por 24 horas, para mandar pelo WhatsApp">Link de nova senha para WhatsApp</button>
           <button class="btn" data-a="editar">Editar dados</button></div><div id="saida"></div>`
@@ -322,6 +334,7 @@ async function agir(acao, x, botao, repintar) {
   if (acao === "bloquear") { const m = prompt(`Bloquear o acesso de ${nome}? A pessoa sai de todos os aparelhos e não entra até alguém desbloquear.\n\nMotivo (aparece só para a equipe):`, ""); if (m === null) return; corpo.motivo = m; }
   if (acao === "liberar" && !confirm(`Liberar o acesso de ${nome} à Central do Cliente? A pessoa recebe um e-mail avisando.`)) return;
   if (acao === "encerrar" && !confirm(`Desconectar ${nome} de todos os aparelhos agora?`)) return;
+  if (acao === "senha_provisoria") { const m = confirm(`Gerar uma senha provisória para ${nome}? A senha atual deixa de valer e a pessoa sai dos aparelhos conectados. No próximo acesso ela cria a senha dela.`); if (!m) return; corpo.enviar_email = confirm("Mandar a senha provisória também para o e-mail " + x.email + "?\n\nOK = mandar por e-mail\nCancelar = só mostrar aqui"); }
   if (acao === "senha_email" && !confirm(`Mandar para ${x.email} um e-mail com o link para criar uma senha nova?`)) return;
   if (acao === "editar") {
     const cn = prompt("CNPJ da empresa (14 números, deixe vazio para tirar):", cnpjF(x.cnpj)); if (cn === null) return;
@@ -333,6 +346,12 @@ async function agir(acao, x, botao, repintar) {
   try {
     const r = await fn(corpo);
     S.contas = null; S.resumo = null;
+    if (acao === "senha_provisoria" && r.senha) {
+      await repintar();
+      const s = $("#saida"); if (s) s.innerHTML = blocoSenha(x.nome || "", x.email, r.senha, r.email_enviado);
+      ligarCopiar(s);
+      return;
+    }
     if (acao === "senha_link" && r.link) {
       await repintar();
       const s = $("#saida"); if (s) s.innerHTML = `<div class="info">Link de uso único, vale por 24 horas. Mande só para ${esc(nome)}.<div class="copiar"><input type="text" readonly value="${esc(r.link)}"><button class="btn-dest" id="cop">Copiar</button></div></div>`;
@@ -342,6 +361,63 @@ async function agir(acao, x, botao, repintar) {
     toast({ liberar: "Acesso liberado. A pessoa recebe um e-mail.", bloquear: "Conta bloqueada.", desbloquear: "Conta desbloqueada.", encerrar: "Sessões encerradas.", senha_email: "E-mail de nova senha enviado.", reenviar_confirmacao: "Confirmação reenviada.", editar: "Dados atualizados." }[acao] || "Feito.");
     await repintar();
   } catch (e) { toast(e.message); botao.disabled = false; botao.textContent = txt; }
+}
+
+/* ---------- Criar acesso com senha provisória ---------- */
+const CENTRAL_URL = "https://resilcon.com.br/central/";
+function msgWhats(nome, email, senha) {
+  return `Olá${nome ? ", " + nome.split(" ")[0] : ""}! Seu acesso à Central do Cliente Resilcon está pronto.\n\nEntre em: ${CENTRAL_URL}\nE-mail: ${email}\nSenha provisória: ${senha}\n\nNo primeiro acesso a Central pede para você criar a sua senha. A senha provisória vale por 7 dias.`;
+}
+function blocoSenha(nome, email, senha, enviado) {
+  return `<div class="info"><b>Acesso pronto para ${esc(email)}</b>
+    <div>Senha provisória (vale 7 dias):</div><div class="senha-box">${esc(senha)}</div>
+    <div class="sub">${enviado === true ? "Também mandamos um e-mail com o acesso." : enviado === false ? "O e-mail não saiu. Passe o acesso pelo WhatsApp." : "Não mandamos e-mail. Passe o acesso pelo WhatsApp ou por telefone."} Esta senha aparece só agora.</div>
+    <div class="copiar"><button class="btn" data-copiar="${esc(senha)}">Copiar senha</button><button class="btn-dest" data-copiar="${esc(msgWhats(nome, email, senha))}">Copiar mensagem para WhatsApp</button></div></div>`;
+}
+function ligarCopiar(box) {
+  if (!box) return;
+  box.querySelectorAll("[data-copiar]").forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copiar); toast("Copiado."); } catch (e) { prompt("Copie:", b.dataset.copiar); } });
+}
+function criarAcesso() {
+  const fundo = document.createElement("div"); fundo.className = "modal-fundo";
+  fundo.innerHTML = `<div class="modal-card" style="width:min(640px,100%)"><div class="modal-topo"><div><span class="chip">Central do Cliente</span><h2>Criar acesso</h2><div class="sub">A Central gera uma senha provisória. No primeiro acesso o cliente cria a dele.</div></div><button class="fechar" aria-label="Fechar">×</button></div>
+    <div class="modal-corpo"><form id="fa" autocomplete="off">
+      <div class="form-grade">
+        <label class="todo">Empresa (busque pelo nome ou CNPJ)<input type="text" id="faBusca" placeholder="Ex.: Farmácia, 12.345.678"><div class="sug" id="faSug" hidden></div></label>
+        <label>CNPJ<input type="text" id="faCnpj" inputmode="numeric" placeholder="00.000.000/0000-00"></label>
+        <label>Nome da empresa<input type="text" id="faEmp"></label>
+        <label>Nome de quem vai acessar<input type="text" id="faNome" required></label>
+        <label>E-mail de acesso<input type="email" id="faEmail" required></label>
+        <label class="todo" style="display:flex;gap:8px;align-items:center;color:var(--t2)"><input type="checkbox" id="faEnv" checked style="width:auto"> Mandar e-mail para o cliente com o acesso e a senha provisória</label>
+      </div>
+      <div id="faMsg" style="margin-top:10px"></div>
+      <div class="acoes"><button type="submit" class="btn-dest" id="faOk">Criar acesso</button><button type="button" class="btn" data-fechar>Cancelar</button></div>
+    </form></div></div>`;
+  document.body.appendChild(fundo);
+  const fechar = () => fundo.remove();
+  fundo.onclick = (e) => { if (e.target === fundo) fechar(); };
+  fundo.querySelector(".fechar").onclick = fechar; fundo.querySelector("[data-fechar]").onclick = fechar;
+  const busca = $("#faBusca", fundo), sug = $("#faSug", fundo); let t;
+  busca.oninput = () => { clearTimeout(t); const q = busca.value.trim(); if (q.length < 2) { sug.hidden = true; return; }
+    t = setTimeout(async () => { try { const L = await rpc({ acao: "empresas", q }); sug.innerHTML = L.length ? L.map(m => `<button type="button" data-c="${esc(m.cnpj)}" data-n="${esc(m.nome)}"><b>${esc(m.nome)}</b> <span class="sub">${cnpjF(m.cnpj)}</span></button>`).join("") : `<div class="sub" style="padding:9px 12px">Nenhuma empresa no CRM com esse nome. Preencha CNPJ e nome à mão.</div>`; sug.hidden = false;
+      sug.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { $("#faCnpj", fundo).value = cnpjF(b.dataset.c); $("#faEmp", fundo).value = b.dataset.n; busca.value = b.dataset.n; sug.hidden = true; $("#faNome", fundo).focus(); }); } catch (e) { sug.hidden = true; } }, 300); };
+  busca.focus();
+  $("#fa", fundo).onsubmit = async (ev) => {
+    ev.preventDefault();
+    const email = $("#faEmail", fundo).value.trim(), nome = $("#faNome", fundo).value.trim(), cnpj = $("#faCnpj", fundo).value.replace(/\D/g, "");
+    const msg = $("#faMsg", fundo);
+    if (!nome || !/^\S+@\S+\.\S+$/.test(email)) { msg.innerHTML = `<div class="aviso">Preencha o nome e um e-mail válido.</div>`; return; }
+    if (cnpj && cnpj.length !== 14) { msg.innerHTML = `<div class="aviso">O CNPJ precisa ter 14 números (ou deixe vazio).</div>`; return; }
+    const ok = $("#faOk", fundo); ok.disabled = true; ok.textContent = "Criando…";
+    try {
+      const r = await fn({ acao: "criar", email, nome, cnpj, empresa: $("#faEmp", fundo).value.trim(), enviar_email: $("#faEnv", fundo).checked });
+      S.contas = null; S.resumo = null;
+      fundo.querySelector(".modal-corpo").innerHTML = blocoSenha(nome, email, r.senha, r.email_enviado) + `<div class="acoes"><button class="btn" data-fechar>Fechar</button>${r.conta ? `<button class="btn" data-abrir="${r.conta.wp_id}">Abrir a conta</button>` : ""}</div>`;
+      ligarCopiar(fundo);
+      fundo.querySelector("[data-fechar]").onclick = () => { fechar(); render(); };
+      const ab = fundo.querySelector("[data-abrir]"); if (ab) ab.onclick = () => { fechar(); render(); ficha(+ab.dataset.abrir); };
+    } catch (e) { msg.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; ok.disabled = false; ok.textContent = "Criar acesso"; }
+  };
 }
 
 /* ---------- Acessos / Solicitações e envios ---------- */
