@@ -99,6 +99,10 @@ input[type=search]{min-width:240px}
 .sug{background:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.08);margin-top:4px;max-height:220px;overflow:auto}
 .sug button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:9px 12px;font-size:13px}
 .sug button:hover{background:var(--card)}
+.ct-op{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;width:100%;text-align:left;border:1.5px solid transparent;background:#fff;border-radius:12px;padding:9px 12px;margin-bottom:6px;font-size:13px}
+.ct-op span{color:var(--t3);font-size:12px}
+.ct-op em{font-style:normal;font-size:11px;background:#F6E7C9;color:#8a5d12;border-radius:20px;padding:1px 8px}
+.ct-op:hover{border-color:var(--dest)} .ct-op.on{border-color:var(--agua);background:#E4F1F0}
 .senha-box{font:600 22px Urbanist,system-ui;letter-spacing:.5px;background:#fff;border-radius:12px;padding:10px 14px;display:inline-block;margin:6px 0}
 @media (max-width:720px){.form-grade{grid-template-columns:1fr}}
 .copiar input{flex:1;min-width:0}
@@ -386,6 +390,7 @@ function criarAcesso() {
         <label class="todo">Empresa (busque pelo nome ou CNPJ)<input type="text" id="faBusca" placeholder="Ex.: Farmácia, 12.345.678"><div class="sug" id="faSug" hidden></div></label>
         <label>CNPJ<input type="text" id="faCnpj" inputmode="numeric" placeholder="00.000.000/0000-00"></label>
         <label>Nome da empresa<input type="text" id="faEmp"></label>
+        <div class="todo" id="faCont"></div>
         <label>Nome de quem vai acessar<input type="text" id="faNome" required></label>
         <label>E-mail de acesso<input type="email" id="faEmail" required></label>
         <label class="todo" style="display:flex;gap:8px;align-items:center;color:var(--t2)"><input type="checkbox" id="faEnv" checked style="width:auto"> Mandar e-mail para o cliente com o acesso e a senha provisória</label>
@@ -399,8 +404,19 @@ function criarAcesso() {
   fundo.querySelector(".fechar").onclick = fechar; fundo.querySelector("[data-fechar]").onclick = fechar;
   const busca = $("#faBusca", fundo), sug = $("#faSug", fundo); let t;
   busca.oninput = () => { clearTimeout(t); const q = busca.value.trim(); if (q.length < 2) { sug.hidden = true; return; }
-    t = setTimeout(async () => { try { const L = await rpc({ acao: "empresas", q }); sug.innerHTML = L.length ? L.map(m => `<button type="button" data-c="${esc(m.cnpj)}" data-n="${esc(m.nome)}"><b>${esc(m.nome)}</b> <span class="sub">${cnpjF(m.cnpj)}</span></button>`).join("") : `<div class="sub" style="padding:9px 12px">Nenhuma empresa no CRM com esse nome. Preencha CNPJ e nome à mão.</div>`; sug.hidden = false;
-      sug.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { $("#faCnpj", fundo).value = cnpjF(b.dataset.c); $("#faEmp", fundo).value = b.dataset.n; busca.value = b.dataset.n; sug.hidden = true; $("#faNome", fundo).focus(); }); } catch (e) { sug.hidden = true; } }, 300); };
+    t = setTimeout(async () => { try { const L = await rpc({ acao: "empresas", q }); sug.innerHTML = L.length ? L.map((m, i) => `<button type="button" data-i="${i}"><b>${esc(m.nome)}</b> <span class="sub">${cnpjF(m.cnpj)}${(m.contatos || []).length ? " · " + m.contatos.length + ((m.contatos || []).length === 1 ? " contato" : " contatos") : ""}</span></button>`).join("") : `<div class="sub" style="padding:9px 12px">Nenhuma empresa no CRM com esse nome. Preencha CNPJ e nome à mão.</div>`; sug.hidden = false;
+      sug.querySelectorAll("[data-i]").forEach(b => b.onclick = () => escolherEmpresa(L[+b.dataset.i])); } catch (e) { sug.hidden = true; } }, 300); };
+  // Empresa escolhida: preenche CNPJ e nome e mostra os contatos do CRM para escolher quem vai acessar.
+  const escolherEmpresa = (m) => {
+    $("#faCnpj", fundo).value = cnpjF(m.cnpj); $("#faEmp", fundo).value = m.nome; busca.value = m.nome; sug.hidden = true;
+    const C = m.contatos || [], box = $("#faCont", fundo);
+    const usar = (c) => { $("#faNome", fundo).value = c.nome || ""; $("#faEmail", fundo).value = c.email || ""; box.querySelectorAll("[data-ct]").forEach(x => x.classList.toggle("on", x.dataset.ct === c.email)); };
+    if (!C.length) { box.innerHTML = `<div class="sub">Essa empresa não tem contato com e-mail no CRM. Preencha nome e e-mail à mão.</div>`; $("#faNome", fundo).focus(); return; }
+    box.innerHTML = `<div class="sub" style="margin-bottom:6px">Contatos dessa empresa no CRM. Clique em quem vai acessar:</div>` + C.map(c => `<button type="button" class="ct-op" data-ct="${esc(c.email)}"><b>${esc(c.nome || c.email)}</b><span>${esc(c.email)}${c.cargo ? " · " + esc(c.cargo) : ""}</span>${c.tem_conta ? `<em>já tem acesso</em>` : ""}</button>`).join("");
+    box.querySelectorAll("[data-ct]").forEach(b => b.onclick = () => usar(C.find(c => c.email === b.dataset.ct)));
+    const livres = C.filter(c => !c.tem_conta);
+    if (livres.length === 1 || C.length === 1) usar(livres[0] || C[0]);
+  };
   busca.focus();
   $("#fa", fundo).onsubmit = async (ev) => {
     ev.preventDefault();
@@ -416,7 +432,34 @@ function criarAcesso() {
       ligarCopiar(fundo);
       fundo.querySelector("[data-fechar]").onclick = () => { fechar(); render(); };
       const ab = fundo.querySelector("[data-abrir]"); if (ab) ab.onclick = () => { fechar(); render(); ficha(+ab.dataset.abrir); };
-    } catch (e) { msg.innerHTML = `<div class="aviso">${esc(e.message)}</div>`; ok.disabled = false; ok.textContent = "Criar acesso"; }
+    } catch (e) {
+      ok.disabled = false; ok.textContent = "Criar acesso";
+      const m = String(e.message || e);
+      if (/já tem conta/i.test(m)) {
+        // Conta de cliente que já existe: oferece gerar outra senha provisória ali mesmo.
+        let conta = null;
+        try { conta = (await carregarContas(true)).find(c => String(c.email || "").toLowerCase() === email.toLowerCase()); } catch (x) {}
+        msg.innerHTML = `<div class="info"><b>Esse e-mail já tem conta na Central.</b> Gere uma senha provisória nova: a senha atual deixa de valer e, no próximo acesso, o cliente cria a dele.
+          <div class="acoes" style="margin-bottom:0"><button type="button" class="btn-dest" id="faProv" ${conta ? "" : "disabled"}>Gerar senha provisória para ${esc(email)}</button></div>${conta ? "" : `<div class="sub">Clique em "Sincronizar contas" e tente de novo.</div>`}</div>`;
+        const bp = $("#faProv", fundo);
+        if (bp && conta) bp.onclick = async () => {
+          bp.disabled = true; bp.textContent = "Gerando…";
+          try {
+            const r = await fn({ acao: "senha_provisoria", wp_id: conta.wp_id, enviar_email: $("#faEnv", fundo).checked });
+            S.contas = null; S.resumo = null;
+            fundo.querySelector(".modal-corpo").innerHTML = blocoSenha(conta.nome || nome, email, r.senha, r.email_enviado) + `<div class="acoes"><button class="btn" data-fechar>Fechar</button><button class="btn" data-abrir="${conta.wp_id}">Abrir a conta</button></div>`;
+            ligarCopiar(fundo);
+            fundo.querySelector("[data-fechar]").onclick = () => { fechar(); render(); };
+            fundo.querySelector("[data-abrir]").onclick = () => { fechar(); render(); ficha(conta.wp_id); };
+          } catch (x) { msg.innerHTML = `<div class="aviso">${esc(x.message)}</div>`; }
+        };
+      } else if (/conta da equipe/i.test(m)) {
+        msg.innerHTML = `<div class="aviso"><b>Esse e-mail é de uma conta da equipe no site</b> (administrador do WordPress). Por segurança, o Resiltrack não troca senha de conta da equipe.
+          <div style="margin-top:6px">Para ver a Central como um cliente vê, entre no site com a sua conta da equipe e abra <a href="https://resilcon.com.br/central/?ver_cnpj=${encodeURIComponent(cnpj || "64018658000103")}" target="_blank" rel="noopener">a Central com o CNPJ ${cnpjF(cnpj || "64018658000103")}</a>. Para testar o acesso de cliente, use outro e-mail.</div></div>`;
+      } else {
+        msg.innerHTML = `<div class="aviso">${esc(m)}</div>`;
+      }
+    }
   };
 }
 
