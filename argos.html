@@ -315,7 +315,12 @@ async function pintar() {
 }
 
 // ---------- componentes ----------
-function kpi(rot, val, det) { return `<div class="card kpi"><div class="acoes-c"><span class="circ">${IC.seta}</span></div><div class="rot">${rot}</div><div class="val">${val}</div><div class="det">${det || '&nbsp;'}</div></div>`; }
+function kpi(rot, val, det, act) { return `<div class="card kpi${act ? ' acao' : ''}"${act ? ` data-act="${act}" style="cursor:pointer"` : ''}>${act ? `<div class="acoes-c"><span class="circ">${IC.seta}</span></div>` : ''}<div class="rot">${rot}</div><div class="val">${val}</div><div class="det">${det || '&nbsp;'}</div></div>`; }
+function gavetaTabela(titulo, sub, cols, linhas, op) {
+  abrirGaveta(`<div class="cab"><h2>${esc(titulo)}${sub ? ` <small class="ajuda">${esc(sub)}</small>` : ''}</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div><div class="card">${tabela(cols, linhas || [], op || {})}</div>`);
+}
+const _norm = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+function acharColab(nome) { return ((S.filtros && S.filtros.colaboradores) || []).find(c => _norm(c.nome) === _norm(nome)); }
 function pbar(partes, total) { total = total || partes.reduce((a, p) => a + (p[0] || 0), 0) || 1;
   return `<div class="pbar">${partes.map(([v, c]) => `<i style="width:${(v || 0) / total * 100}%;background:${c === 'var(--azul)' ? 'var(--lima)' : c}"></i>`).join('')}</div>`; }
 function donut(itens, centro, sub) {
@@ -547,7 +552,7 @@ function explicarScore() {
 TELAS.vivo = async c => {
   const l = await rpc('aovivo', params());
   const cont = s => l.filter(x => x.estado === s).length;
-  c.innerHTML = `<div class="grid g4">${kpi('Todos', N(l.length))}${kpi('<span class="est online"></span>Online', N(cont('online')))}${kpi('<span class="est ocioso"></span>Parado', N(cont('ocioso')))}${kpi('<span class="est offline"></span>Desligado ou sem sinal', N(cont('offline')))}</div>
+  c.innerHTML = `<div class="grid g4">${kpi('Todos', N(l.length), '&nbsp;', 'todos')}${kpi('<span class="est online"></span>Online', N(cont('online')), '&nbsp;', 'online')}${kpi('<span class="est ocioso"></span>Parado', N(cont('ocioso')), '&nbsp;', 'ocioso')}${kpi('<span class="est offline"></span>Desligado ou sem sinal', N(cont('offline')), '&nbsp;', 'offline')}</div>
   <div class="vivo" style="margin-top:14px">${l.map(x => `<div class="card cl" data-id="${x.colaborador_id}" style="cursor:pointer">
     <div class="nm"><span class="est ${x.estado}"></span>${esc(x.nome)}</div><div class="ajuda">${esc(x.depto || '')}</div>
     <div class="rc">${x.estado === 'offline' ? 'Último sinal ' + dataHoraBR(x.ultimo_contato) : (x.estado === 'ocioso' ? 'Parado desde ' : 'Desde ') + horaBR(x.desde)}</div>
@@ -555,6 +560,18 @@ TELAS.vivo = async c => {
     ${x.estado !== 'offline' && x.cliente ? `<div class="rc">Cliente: <b>${esc(x.cliente)}</b></div>` : ''}</div>`).join('') || '<div class="vazio">Nenhum computador com o Argos ainda.</div>'}</div>
   <p class="ajuda">Atualiza sozinho a cada 30 segundos. Ver tela, Acessar e Bloquear aparecem para quem tem permissão, nos computadores com o Argos Controle. A tela não é gravada.</p>`;
   c.querySelectorAll('[data-id]').forEach(el => el.onclick = () => abrirPessoa(el.dataset.id, l.find(x => x.colaborador_id === el.dataset.id).nome));
+  const estados = {todos: 'Todos', online: 'Online agora', ocioso: 'Parados agora', offline: 'Desligados ou sem sinal'};
+  c.querySelectorAll('[data-act]').forEach(el => el.onclick = () => {
+    const f = el.dataset.act, linhas = f === 'todos' ? l : l.filter(x => x.estado === f);
+    const colsV = [
+      {t:'Colaborador', f: x => `<b>${esc(x.nome)}</b>`, v: x => x.nome, x: x => x.nome},
+      {t:'Departamento', f: x => esc(x.depto || ''), v: x => x.depto},
+      {t:'Situação', f: x => `<span class="chip ${x.estado === 'online' ? 'produtivo' : x.estado === 'ocioso' ? 'atencao' : ''}">${x.estado === 'online' ? 'online' : x.estado === 'ocioso' ? 'parado' : 'desligado'}</span>`, v: x => x.estado},
+      {t:'Último sinal', f: x => x.estado === 'offline' ? dataHoraBR(x.ultimo_contato) : (x.estado === 'ocioso' ? 'parado desde ' : 'desde ') + horaBR(x.desde), v: x => x.ultimo_contato || x.desde},
+      {t:'Em quê', f: x => x.estado !== 'offline' && x.recurso ? esc(x.recurso) : '-', v: x => x.recurso || ''},
+      {t:'Cliente', f: x => x.cliente ? esc(x.cliente) : '-', v: x => x.cliente || ''}];
+    gavetaTabela(estados[f], `${N(linhas.length)} · ${dataBR(S.de)}`, colsV, linhas, {clique: x => abrirPessoa(x.colaborador_id, x.nome)});
+  });
   clearTimeout(TELAS.vivo.t); TELAS.vivo.t = setTimeout(() => { if (S.aba === 'vivo' && !$('#gaveta').classList.contains('on')) pintar(); }, 30000);
 };
 
@@ -756,9 +773,10 @@ TELAS.config = async c => {
 // ---------- gavetas de detalhe ----------
 function abrirGaveta(html) { $('#gpn').innerHTML = html; $('#gaveta').classList.add('on'); $('#gpn').scrollTop = 0; }
 function fecharGaveta() { $('#gaveta').classList.remove('on'); }
-async function abrirUsoDetalhe(rec, colId, colNome) {
+async function abrirUsoDetalhe(rec, colId, colNome, extra) {
   if (!rec) return;
   const ehTeams = /teams/i.test(rec);
+  extra = extra || {};
   // contexto de colaborador: o passado (clique numa pessoa) ou o do filtro da tela
   const alvo = colId || S.colaborador || '';
   const col = ((S.filtros && S.filtros.colaboradores) || []).find(c => c.id === alvo);
@@ -766,7 +784,7 @@ async function abrirUsoDetalhe(rec, colId, colNome) {
   const umaPessoa = !!alvo;
   abrirGaveta(`<div class="cab"><h2>${esc(rec)}</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div><div class="vazio">Carregando...</div>`);
   let d;
-  try { d = await rpc('detalhe', params({recurso: rec, colaborador: alvo}), 'argos_uso_detalhe'); }
+  try { d = await rpc('detalhe', params(Object.assign({recurso: rec, colaborador: alvo}, extra)), 'argos_uso_detalhe'); }
   catch (e) { $('#gpn').innerHTML = `<div class="cab"><h2>${esc(rec)}</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div><div class="vazio">Não foi possível carregar: ${esc(e.message)}</div>`; return; }
   const pessoas = (d && d.pessoas) || [], det = (d && d.detalhe) || [];
   const tot = det.reduce((a, x) => a + (x.segundos || 0), 0);
@@ -781,7 +799,7 @@ async function abrirUsoDetalhe(rec, colId, colNome) {
       {t:'Colaborador', f: x => `<b>${esc(x.nome)}</b>`, v: x => x.nome, x: x => x.nome},
       {t:'Tempo', n:1, f: x => H(x.segundos), v: x => x.segundos, x: x => x.segundos},
       {t:'% do total', n:1, f: x => P(x.segundos / (pessoas.reduce((a, y) => a + y.segundos, 0) || 1) * 100), v: x => x.segundos}];
-    blocoPessoas = `<div class="card" style="margin-top:14px"><h3>Quem mais usou <small>clique numa pessoa para ver o detalhe dela</small></h3>${tabela(colsP, pessoas, {clique: x => abrirUsoDetalhe(rec, x.colaborador_id, x.nome)})}</div>`;
+    blocoPessoas = `<div class="card" style="margin-top:14px"><h3>Quem mais usou <small>clique numa pessoa para ver o detalhe dela</small></h3>${tabela(colsP, pessoas, {clique: x => abrirUsoDetalhe(rec, x.colaborador_id, x.nome, extra)})}</div>`;
   }
   const cols = [
     {t: tit, f: x => `<b>${esc(x.rotulo)}</b>`, v: x => x.rotulo, x: x => x.rotulo},
@@ -840,14 +858,43 @@ async function abrirCliente(emp) {
   const tot = (d.pessoas || []).reduce((a, x) => a + x.seg, 0), custo = (d.pessoas || []).reduce((a, x) => a + (x.custo || 0), 0);
   const lst = (itens, nomeF) => itens.length ? itens.map(i => `<div class="alerta"><div style="flex:1;min-width:0"><div>${nomeF(i)}</div>${pbar([[i.seg, 'var(--azul)']], itens[0].seg)}</div><b>${H(i.seg)}</b></div>`).join('') : '<div class="vazio">Nada.</div>';
   $('#gpn').innerHTML = `<div class="cab"><h2>${esc(e.nome || emp)} <small class="ajuda">${esc(e.cnpj || '')} ${esc(e.ramo || '')}</small></h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div>
-  <div class="grid g4">${kpi('Tempo da equipe', H(tot))}${kpi('Pessoas', N((d.pessoas || []).length))}${kpi('Arquivos abertos', N((d.arquivos || []).length))}${S.filtros.admin ? kpi('Custo da equipe', R$(custo), 'pela folha do Themis RH') : kpi('Reuniões e ligações', H((d.extras || []).filter(x => x.status === 'aprovado').reduce((a, x) => a + x.seg, 0)))}</div>
+  <div class="grid g4">${kpi('Tempo da equipe', H(tot))}${kpi('Pessoas', N((d.pessoas || []).length), '&nbsp;', 'pessoas')}${kpi('Arquivos abertos', N((d.arquivos || []).length), '&nbsp;', 'arquivos')}${S.filtros.admin ? kpi('Custo da equipe', R$(custo), 'pela folha do Themis RH') : kpi('Reuniões e ligações', H((d.extras || []).filter(x => x.status === 'aprovado').reduce((a, x) => a + x.seg, 0)))}</div>
   <div class="card" style="margin-top:14px"><h3>Tempo por dia</h3>${barrasEmpilhadas(d.por_dia || [], [['seg', 'var(--azul)']], {rot: x => dataBR(x.dia), fmt: v => H(v), h: 130})}</div>
   <div class="grid g3" style="margin-top:14px">
-    <div class="card"><h3>Quem trabalhou</h3>${lst(d.pessoas || [], i => `${esc(i.nome)} <span class="ajuda">${esc(i.depto)}</span>${i.custo != null ? ` <span class="ajuda">${R$(i.custo)}</span>` : ''}`)}</div>
-    <div class="card"><h3>Por departamento</h3>${lst(d.deptos || [], i => esc(i.depto))}</div>
-    <div class="card"><h3>Programas e sites</h3>${lst(d.recursos || [], i => esc(i.recurso))}</div>
+    <div class="card"><h3>Quem trabalhou <small>clique para ver a pessoa</small></h3>${(d.pessoas || []).length ? d.pessoas.map(i => `<div class="alerta p-row" data-nome="${esc(i.nome)}" style="cursor:pointer" title="Abrir ${esc(i.nome)}"><div style="flex:1;min-width:0"><div>${esc(i.nome)} <span class="ajuda">${esc(i.depto)}</span>${i.custo != null ? ` <span class="ajuda">${R$(i.custo)}</span>` : ''}</div>${pbar([[i.seg, 'var(--azul)']], d.pessoas[0].seg)}</div><b>${H(i.seg)}</b></div>`).join('') : '<div class="vazio">Nada.</div>'}</div>
+    <div class="card"><h3>Por departamento <small>clique para ver quem</small></h3>${(d.deptos || []).length ? d.deptos.map(i => `<div class="alerta dep-row" data-dep="${esc(i.depto)}" style="cursor:pointer" title="Ver ${esc(i.depto)}"><div style="flex:1;min-width:0"><div>${esc(i.depto)}</div>${pbar([[i.seg, 'var(--azul)']], d.deptos[0].seg)}</div><b>${H(i.seg)}</b></div>`).join('') : '<div class="vazio">Nada.</div>'}</div>
+    <div class="card"><h3>Programas e sites <small>clique para o detalhe</small></h3>${(d.recursos || []).length ? d.recursos.map(i => `<div class="alerta rec-row" data-rec="${esc(i.recurso || '')}" style="cursor:pointer" title="Ver detalhe de ${esc(i.recurso || '')}"><div style="flex:1;min-width:0"><div>${esc(i.recurso)}</div>${pbar([[i.seg, 'var(--azul)']], d.recursos[0].seg)}</div><b>${H(i.seg)}</b></div>`).join('') : '<div class="vazio">Nada.</div>'}</div>
   </div>
   <div class="card" style="margin-top:14px"><h3>Arquivos do cliente abertos no período</h3>${tabela([{t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando}, {t:'Quem', f:x => esc(x.pessoa), v:x => x.pessoa}, {t:'Arquivo', f:x => `<b>${esc(x.nome)}</b><div class="ajuda" style="word-break:break-all">${esc(x.caminho)}</div>`, v:x => x.nome}], d.arquivos || [], {vazio: 'Nenhum arquivo registrado.'})}</div>`;
+  const nomeCli = e.nome || emp;
+  // tiles clicáveis
+  $('#gpn').querySelectorAll('[data-act]').forEach(el => el.onclick = () => {
+    if (el.dataset.act === 'pessoas') {
+      gavetaTabela('Pessoas no cliente', nomeCli, [
+        {t:'Colaborador', f: x => `<b>${esc(x.nome)}</b>`, v: x => x.nome, x: x => x.nome},
+        {t:'Departamento', f: x => esc(x.depto || ''), v: x => x.depto},
+        {t:'Tempo', n:1, f: x => H(x.seg), v: x => x.seg, x: x => x.seg},
+        ...(S.filtros.admin ? [{t:'Custo', n:1, f: x => x.custo != null ? R$(x.custo) : '-', v: x => x.custo}] : [])],
+        d.pessoas || [], {clique: x => { const c = acharColab(x.nome); if (c) abrirPessoa(c.id, x.nome); }});
+    } else if (el.dataset.act === 'arquivos') {
+      gavetaTabela('Arquivos abertos', nomeCli, [
+        {t:'Quando', f: x => dataHoraBR(x.quando), v: x => x.quando},
+        {t:'Quem', f: x => esc(x.pessoa), v: x => x.pessoa},
+        {t:'Arquivo', f: x => `<b>${esc(x.nome)}</b><div class="ajuda" style="word-break:break-all">${esc(x.caminho)}</div>`, v: x => x.nome}],
+        d.arquivos || [], {vazio: 'Nenhum arquivo registrado.'});
+    }
+  });
+  // listas clicáveis
+  $('#gpn').querySelectorAll('.p-row[data-nome]').forEach(el => el.onclick = () => { const c = acharColab(el.dataset.nome); if (c) abrirPessoa(c.id, el.dataset.nome); else aviso('Não encontrei o cadastro dessa pessoa para abrir o detalhe.'); });
+  $('#gpn').querySelectorAll('.rec-row[data-rec]').forEach(el => el.onclick = () => abrirUsoDetalhe(el.dataset.rec, '', '', {empresa: emp}));
+  $('#gpn').querySelectorAll('.dep-row[data-dep]').forEach(el => el.onclick = () => {
+    const dep = el.dataset.dep, linhas = (d.pessoas || []).filter(x => (x.depto || '') === dep);
+    gavetaTabela(dep, nomeCli + ' · quem trabalhou', [
+      {t:'Colaborador', f: x => `<b>${esc(x.nome)}</b>`, v: x => x.nome, x: x => x.nome},
+      {t:'Tempo', n:1, f: x => H(x.seg), v: x => x.seg, x: x => x.seg}],
+      linhas, {clique: x => { const c = acharColab(x.nome); if (c) abrirPessoa(c.id, x.nome); }});
+  });
+  $('#gpn').querySelectorAll('[data-emp]').forEach(a => a.onclick = e => { e.preventDefault(); abrirCliente(a.dataset.emp); });
 }
 
 // ================= ARGOS v0.6 · classificação, bloqueio, tela ao vivo, acesso remoto e tarefas =================
