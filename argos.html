@@ -756,21 +756,33 @@ TELAS.config = async c => {
 // ---------- gavetas de detalhe ----------
 function abrirGaveta(html) { $('#gpn').innerHTML = html; $('#gaveta').classList.add('on'); $('#gpn').scrollTop = 0; }
 function fecharGaveta() { $('#gaveta').classList.remove('on'); }
-async function abrirUsoDetalhe(rec) {
+async function abrirUsoDetalhe(rec, colId, colNome) {
   if (!rec) return;
   const ehTeams = /teams/i.test(rec);
-  const col = ((S.filtros && S.filtros.colaboradores) || []).find(c => c.id === S.colaborador);
-  const quem = col ? esc(col.nome) : 'toda a equipe';
+  // contexto de colaborador: o passado (clique numa pessoa) ou o do filtro da tela
+  const alvo = colId || S.colaborador || '';
+  const col = ((S.filtros && S.filtros.colaboradores) || []).find(c => c.id === alvo);
+  const quem = colNome ? esc(colNome) : (col ? esc(col.nome) : 'toda a equipe');
+  const umaPessoa = !!alvo;
   abrirGaveta(`<div class="cab"><h2>${esc(rec)}</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div><div class="vazio">Carregando...</div>`);
-  let l;
-  try { l = await rpc('detalhe', params({recurso: rec}), 'argos_uso_detalhe'); }
+  let d;
+  try { d = await rpc('detalhe', params({recurso: rec, colaborador: alvo}), 'argos_uso_detalhe'); }
   catch (e) { $('#gpn').innerHTML = `<div class="cab"><h2>${esc(rec)}</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div><div class="vazio">Não foi possível carregar: ${esc(e.message)}</div>`; return; }
-  l = l || [];
-  const tot = l.reduce((a, x) => a + (x.segundos || 0), 0);
+  const pessoas = (d && d.pessoas) || [], det = (d && d.detalhe) || [];
+  const tot = det.reduce((a, x) => a + (x.segundos || 0), 0);
   const tit = ehTeams ? 'Pessoa ou grupo' : 'Página ou janela';
   const legenda = ehTeams
-    ? `Com quem ${quem === 'toda a equipe' ? 'a equipe falou' : 'falou'} e por quanto tempo. Só o nome e o tempo, nunca o conteúdo da conversa.`
+    ? `Com quem ${umaPessoa ? 'a pessoa falou' : 'a equipe falou'} e por quanto tempo, por pessoa ou grupo. Só o nome e o tempo, nunca o conteúdo da conversa.`
     : 'O que apareceu na tela desse programa ou site, por tempo de uso.';
+  // "Quem mais usou" (só quando há mais de uma pessoa e não estamos presos a uma)
+  let blocoPessoas = '';
+  if (!umaPessoa && pessoas.length > 1) {
+    const colsP = [
+      {t:'Colaborador', f: x => `<b>${esc(x.nome)}</b>`, v: x => x.nome, x: x => x.nome},
+      {t:'Tempo', n:1, f: x => H(x.segundos), v: x => x.segundos, x: x => x.segundos},
+      {t:'% do total', n:1, f: x => P(x.segundos / (pessoas.reduce((a, y) => a + y.segundos, 0) || 1) * 100), v: x => x.segundos}];
+    blocoPessoas = `<div class="card" style="margin-top:14px"><h3>Quem mais usou <small>clique numa pessoa para ver o detalhe dela</small></h3>${tabela(colsP, pessoas, {clique: x => abrirUsoDetalhe(rec, x.colaborador_id, x.nome)})}</div>`;
+  }
   const cols = [
     {t: tit, f: x => `<b>${esc(x.rotulo)}</b>`, v: x => x.rotulo, x: x => x.rotulo},
     {t:'Tempo', n:1, f: x => H(x.segundos), v: x => x.segundos, x: x => x.segundos},
@@ -778,9 +790,11 @@ async function abrirUsoDetalhe(rec) {
     {t:'Trechos', n:1, d:'Quantas vezes essa janela apareceu', f: x => N(x.sessoes), v: x => x.sessoes},
     {t:'Última vez', n:1, f: x => x.ultima ? dataBR(x.ultima.slice(0, 10)) + ' ' + x.ultima.slice(11, 16) : '-', v: x => x.ultima}];
   $('#gpn').innerHTML = `<div class="cab"><h2>${esc(rec)} <small class="ajuda">${quem} · ${dataBR(S.de)} a ${dataBR(S.ate)}</small></h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div>
-  <div class="grid g3">${kpi('Tempo total', H(tot))}${kpi(ehTeams ? 'Pessoas e grupos' : 'Itens', N(l.length))}${kpi('Período', dataBR(S.de) === dataBR(S.ate) ? dataBR(S.de) : dataBR(S.de) + ' a ' + dataBR(S.ate))}</div>
-  <p class="ajuda" style="margin:10px 2px">${legenda}</p>
-  <div class="card">${tabela(cols, l, {vazio: 'Sem detalhe para esse programa no período. O detalhe aparece conforme o Argos capta as janelas abertas.'})}</div>`;
+  <div class="grid g3">${kpi('Tempo total', H(tot))}${kpi('Pessoas', N(pessoas.length))}${kpi(ehTeams ? 'Pessoas e grupos' : 'Itens', N(det.length))}</div>
+  ${blocoPessoas}
+  <div class="card" style="margin-top:14px"><h3>${ehTeams ? 'Com quem falou' : 'O que acessou'}${umaPessoa ? ' · ' + quem : ''}</h3>
+  <p class="ajuda" style="margin:2px 2px 10px">${legenda}</p>
+  ${tabela(cols, det, {vazio: 'Sem detalhe para esse programa no período. O detalhe aparece conforme o Argos capta as janelas abertas.'})}</div>`;
 }
 $('#gaveta').onclick = e => { if (e.target.id === 'gaveta') fecharGaveta(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') fecharGaveta(); });
@@ -807,7 +821,7 @@ async function abrirPessoa(id, nome) {
   <div class="card" style="margin-top:14px"><h3>Por hora do dia <small>tempo e intensidade (teclas + cliques)</small></h3>${barrasEmpilhadas(Array.from({length: 24}, (_, h) => Object.assign({h, pro: 0, neu: 0, dis: 0, oci: 0}, (d.por_hora || []).find(x => x.h === h))).filter(x => x.h >= 6 && x.h <= 22),
     [['pro', COR.produtivo], ['neu', COR.neutro], ['dis', COR.distracao], ['oci', COR.ocioso]], {rot: x => x.h + 'h', fmt: v => H(v), h: 140})}</div>
   <div class="grid g2" style="margin-top:14px">
-    <div class="card"><h3>Programas e sites</h3>${lst(d.recursos || [], i => `${esc(i.recurso)} <span class="chip ${i.categoria}">${CAT[i.categoria] || ''}</span>`, d.recursos?.[0]?.seg)}</div>
+    <div class="card"><h3>Programas e sites <small>clique para ver o detalhe</small></h3>${(d.recursos || []).length ? d.recursos.map(i => `<div class="alerta rec-row" data-rec="${esc(i.recurso || '')}" style="cursor:pointer" title="Ver detalhe de ${esc(i.recurso || '')}"><div style="flex:1;min-width:0"><div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(i.recurso)} <span class="chip ${i.categoria}">${CAT[i.categoria] || ''}</span></div>${pbar([[i.seg, 'var(--azul)']], d.recursos[0].seg)}</div><b>${H(i.seg)}</b></div>`).join('') : '<div class="vazio">Nada no período.</div>'}</div>
     <div class="card"><h3>Clientes</h3>${lst(d.clientes || [], i => `<a href="#" data-emp="${esc(i.empresa_id)}">${esc(i.nome)}</a>`, d.clientes?.[0]?.seg)}</div>
   </div>
   ${um ? '' : `<div class="card" style="margin-top:14px"><h3>Dia a dia</h3>${tabela([{t:'Dia', f:x => dataBR(x.dia), v:x => x.dia}, {t:'Entrada', n:1, f:x => x.entrada}, {t:'Saída', n:1, f:x => x.saida}, {t:'Captadas', n:1, f:x => H(x.cap), v:x => x.cap}, {t:'Produtivas', n:1, f:x => H(x.pro), v:x => x.pro}, {t:'Com clientes', n:1, f:x => H(x.cli), v:x => x.cli}, {t:'Parado', n:1, f:x => H(x.oci), v:x => x.oci}], d.por_dia || [])}</div>`}
@@ -817,6 +831,7 @@ async function abrirPessoa(id, nome) {
   </div>
   <div class="card" style="margin-top:14px"><h3>Arquivos e pastas abertos</h3>${tabela([{t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando}, {t:'Arquivo', f:x => `${x.pasta ? '<span class="chip">pasta</span> ' : ''}<b>${esc(x.nome)}</b><div class="ajuda" style="word-break:break-all">${esc(x.caminho)}</div>`, v:x => x.nome}, {t:'Cliente', f:x => esc(x.cliente || ''), v:x => x.cliente || ''}, {t:'Depto.', f:x => esc(x.depto_pasta || '')}], d.arquivos || [], {vazio: 'Nenhum arquivo registrado.'})}</div>`;
   $('#gpn').querySelectorAll('[data-emp]').forEach(a => a.onclick = e => { e.preventDefault(); abrirCliente(a.dataset.emp); });
+  $('#gpn').querySelectorAll('.rec-row[data-rec]').forEach(el => el.onclick = () => abrirUsoDetalhe(el.dataset.rec, id, nome));
 }
 
 async function abrirCliente(emp) {
