@@ -12824,10 +12824,31 @@ function onbCSS(){ if(document.getElementById("onb-css")) return; const s=docume
  .onb-rec{margin:16px 2px;font-size:12.5px;color:#6b7780}
  .onb-rec>b{display:block;color:#0c3a46;margin-bottom:6px}
  .onb-rec-i{padding:4px 0}
+ .onb-cardinfo{margin:12px 0 2px;border:1px solid var(--line,#e6edf0);border-radius:12px;overflow:hidden}
+ .onb-ci-row{display:flex;gap:10px;align-items:flex-start;padding:9px 12px;border-top:1px solid #f0f3f5}
+ .onb-ci-row:first-child{border-top:none}
+ .onb-ci-lb{flex:none;width:96px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#8793a0;padding-top:3px}
+ .onb-ci-vl{flex:1;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+ .onb-ci-chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;background:#f3f8fa;border:1px solid #e3eef2;border-radius:999px;padding:3px 10px;color:#0c3a46}
+ .onb-ci-chip.vazio{color:#9aa7b0;background:#f7f8f9;border-color:#eef1f3}
+ .onb-ci-chip.link{cursor:pointer}
+ .onb-ci-chip.link:hover{border-color:#0a7790;color:#0a7790}
+ .onb-ci-aberto{color:#1f9d57;font-weight:700}
+ .onb-ci-nao{color:#9aa7b0}
+ .onb-today-line{position:absolute;top:0;bottom:0;width:2px;background:#d6336c;z-index:2;pointer-events:none}
+ .onb-today-line::before{content:"hoje";position:absolute;top:-2px;left:3px;font-size:9.5px;font-weight:700;color:#fff;background:#d6336c;border-radius:4px;padding:1px 5px;white-space:nowrap}
 `; document.head.appendChild(s); }
 
 const ONB_STLB={pendente:"Pendente",fazendo:"Em andamento",feito:"Feito",atrasado:"Atrasado"};
 function onbDMY(s){ if(!s) return ""; const p=String(s).slice(0,10).split("-"); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:crmData(s); }
+function onbMatCat(){ return (ONB.modelo&&ONB.modelo.materiais)||{}; }
+function onbMatUrl(slug){ const m=onbMatCat()[slug]; return m&&m.url?m.url:""; }
+function onbMatView(slug){ const m=onbMatCat()[slug]; if(!m||!m.url){ crmToast("Material ainda não hospedado."); return; }
+  const tipo=(m.tipo||"").toLowerCase();
+  const corpo=tipo==="video"?`<video src="${escAttr(m.url)}" controls style="width:100%;border-radius:10px;background:#000"></video>`
+    :/png|jpg|jpeg|webp|gif|imagem/.test(tipo)?`<img src="${escAttr(m.url)}" style="width:100%;border-radius:10px">`
+    :`<iframe src="${escAttr(m.url)}" style="width:100%;height:60vh;border:1px solid var(--line,#e6edf0);border-radius:10px;background:#fff"></iframe>`;
+  crmModal("Material", esc(m.nome||slug), "", `${corpo}<div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px"><a class="txt-btn" href="${escAttr(m.url)}" target="_blank" rel="noopener">Abrir em nova aba</a><button class="txt-btn" data-close>Fechar</button></div>`); }
 
 async function crmVOnboarding(v){
   onbCSS();
@@ -12951,6 +12972,9 @@ function onbPaint(v){
     });
     tl.appendChild(row);
   });
+  // marca do dia de hoje: em que ponto da trilha o cliente está
+  if(ini){ const t0=new Date(); t0.setHours(0,0,0,0); const todayIdx=Math.round((t0-ini)/86400000);
+    if(todayIdx>=0 && todayIdx<=DIAS){ tl.style.position="relative"; const line=document.createElement("div"); line.className="onb-today-line"; line.style.left=(AW+todayIdx*px)+"px"; tl.appendChild(line); } }
   const bv=box.querySelector("#onbVoltar"); if(bv) bv.onclick=()=>crmVOnboarding(v);
   const zi=box.querySelector("#onbZin"),zo=box.querySelector("#onbZout"),fit=box.querySelector("#onbFit"),sc=box.querySelector("#onbScroll");
   if(zi) zi.onclick=()=>onbZoom(v,1,sc); if(zo) zo.onclick=()=>onbZoom(v,-1,sc);
@@ -12966,6 +12990,16 @@ function onbPaint(v){
 function onbMarcar(v,cliente_id,t,p,area){
   const stOpts=["pendente","fazendo","feito","atrasado"].map(s=>`<option value="${s}" ${s===(p.status||'pendente')?'selected':''}>${ONB_STLB[s]}</option>`).join("");
   const envio=t.envia&&(t.canais||[]).length?`<div class="sub" style="margin-top:8px">Esta etapa envia material ao cliente por ${(t.canais||[]).join(" e ")}. O disparo (fila de aprovação) entra na próxima fase.</div>`:"";
+  const cli=(ONB.cur&&ONB.cur.d&&ONB.cur.d.cliente)||{};
+  const canais=(t.canais||[]), temMat=t.material&&String(t.material).trim();
+  const chip=(txt,cls)=>`<span class="onb-ci-chip ${cls||""}">${txt}</span>`;
+  const bloco=(t.envia||temMat)?`<div class="onb-cardinfo">
+    ${temMat?`<div class="onb-ci-row"><span class="onb-ci-lb">Material</span><span class="onb-ci-vl">${chip("📄 "+esc(t.material))}${onbMatUrl(t.material)?`<span class="onb-ci-chip link" data-matview="${escAttr(t.material)}">👁 ver arquivo</span>`:""}</span></div>`:""}
+    ${t.envia?`<div class="onb-ci-row"><span class="onb-ci-lb">Para onde vai</span><span class="onb-ci-vl">
+      ${canais.includes("email")?chip("✉️ "+esc(cli.contato_email||"sem e-mail"),cli.contato_email?"":"vazio"):""}
+      ${canais.includes("whatsapp")?chip("💬 "+esc(cli.contato_whatsapp||"sem whatsapp"),cli.contato_whatsapp?"":"vazio"):""}
+    </span></div>`:""}
+  </div>`:"";
   const m=crmModal(esc(area.nome),esc(t.titulo),"",`
     <div class="sub" style="margin:-4px 0 12px">S${t.semana+1} · ${esc(t.descricao||"")}</div>
     <div class="crm-form">
@@ -12973,8 +13007,9 @@ function onbMarcar(v,cliente_id,t,p,area){
       <label class="crm-f"><span>Prazo</span><input class="inp" id="omPz" type="date" value="${p.prazo?String(p.prazo).slice(0,10):""}"></label>
       <label class="crm-f crm-w2"><span>Responsável</span><input class="inp" id="omRe" value="${escAttr(p.responsavel||t.responsavel||"")}"></label>
       <label class="crm-f crm-w2"><span>Observação</span><textarea class="inp" id="omOb" rows="2">${esc(p.obs||"")}</textarea></label>
-    </div>${envio}
+    </div>${envio}${bloco}
     <div class="modal-actions" style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="txt-btn" data-close>Cancelar</button>${crmPri('id="omOk">Salvar</button>')}</div>`);
+  m.querySelectorAll("[data-matview]").forEach(b=>b.onclick=()=>onbMatView(b.dataset.matview));
   m.querySelector("#omOk").onclick=async ev=>{ const b=ev.currentTarget; if(!p.id){ crmToast("Progresso não encontrado. Recarregue a página."); return; }
     b.disabled=true; b.textContent="Salvando…";
     try{ await crmRpc("crm_onboarding",{acao:"marcar",p:{id:p.id,status:m.querySelector("#omSt").value,prazo:m.querySelector("#omPz").value,responsavel:m.querySelector("#omRe").value.trim(),obs:m.querySelector("#omOb").value.trim()}});
@@ -13078,7 +13113,7 @@ async function onbFila(v){
     h+=`<div class="onb-ma"><div class="onb-ma-h"><b>${esc(emp)}</b><span class="sub">${its.length} envio(s)</span><span style="flex:1"></span><button class="txt-btn onb-mini onb-add" data-apall="${escAttr(emp)}">Aprovar todos</button></div>`;
     its.forEach(x=>{ const falhou=x.status==='falhou';
       h+=`<div class="onb-env ${falhou?'falhou':''}"><span class="onb-cch onb-cch-${esc(x.canal)}">${x.canal==='whatsapp'?'WhatsApp':'E-mail'}</span>
-        <span class="onb-env-tt"><b>${esc(x.tarefa)}</b><small>${esc(x.destino||'')} · agendado ${onbDMY(x.agendado_para)}</small>${x.canal==='whatsapp'?(x.wa_template?`<small>template ${esc(x.wa_template)}</small>`:`<small class="onb-env-err">sem template aprovado, defina no editor</small>`):""}${falhou&&x.erro?`<small class="onb-env-err">falhou: ${esc(x.erro)}</small>`:""}</span>
+        <span class="onb-env-tt"><b>${esc(x.tarefa)}</b><small>${esc(x.destino||'')} · agendado ${onbDMY(x.agendado_para)}${x.material?` · 📄 ${esc(x.material)}`:''}</small>${x.material&&onbMatUrl(x.material)?`<small><span class="onb-ci-chip link" data-matview="${escAttr(x.material)}" style="margin-top:4px">👁 ver arquivo</span></small>`:''}${x.canal==='whatsapp'?(x.wa_template?`<small>template ${esc(x.wa_template)}</small>`:`<small class="onb-env-err">sem template aprovado, defina no editor</small>`):""}${falhou&&x.erro?`<small class="onb-env-err">falhou: ${esc(x.erro)}</small>`:""}</span>
         <span style="flex:1"></span>
         <button class="txt-btn onb-mini" data-ved="${escAttr(x.id)}">Ver</button>
         <button class="txt-btn onb-mini crm-perigo" data-xca="${escAttr(x.id)}">Cancelar</button>
@@ -13087,6 +13122,7 @@ async function onbFila(v){
   if(recentes.length){ h+=`<div class="onb-rec"><b>Enviados recentes</b>`+recentes.slice(0,12).map(x=>`<div class="onb-rec-i"><span class="onb-cch onb-cch-${esc(x.canal)}">${x.canal==='whatsapp'?'WhatsApp':'E-mail'}</span> ${esc(x.empresa)} · ${esc(x.tarefa)} <span class="sub">· ${esc(x.status)}</span></div>`).join("")+`</div>`; }
   box.innerHTML=h;
   box.querySelector("#onbFVoltar").onclick=()=>crmVOnboarding(v);
+  box.querySelectorAll("[data-matview]").forEach(b=>b.onclick=()=>onbMatView(b.dataset.matview));
   box.querySelectorAll("[data-ved]").forEach(b=>b.onclick=()=>onbEnvModal(v, fila.find(x=>x.id===b.dataset.ved)));
   box.querySelectorAll("[data-apr]").forEach(b=>b.onclick=()=>onbEnvAprovar(v, b.dataset.apr, b));
   box.querySelectorAll("[data-xca]").forEach(b=>b.onclick=()=>onbEnvCancelar(v, b.dataset.xca));
@@ -13098,10 +13134,11 @@ function onbEnvModal(v,x){ if(!x) return;
       <label class="crm-f crm-w2"><span>Para</span><input class="inp" id="eDest" value="${escAttr(x.destino||'')}"></label>
       ${x.canal==='email'?`<label class="crm-f crm-w2"><span>Assunto</span><input class="inp" id="eAss" value="${escAttr(x.assunto||'')}"></label>`:``}
       <label class="crm-f crm-w2"><span>Mensagem</span><textarea class="inp" id="eTxt" rows="5">${esc(x.texto||'')}</textarea></label>
-      ${x.material?`<div class="crm-f crm-w2 sub">Material: ${esc(x.material)}</div>`:``}
+      ${x.material?`<div class="crm-f crm-w2 sub">Material: ${esc(x.material)} ${onbMatUrl(x.material)?`<span class="onb-ci-chip link" data-matview="${escAttr(x.material)}">👁 ver arquivo</span>`:''}</div>`:``}
     </div>
     <div class="modal-actions" style="display:flex;gap:10px;justify-content:space-between;margin-top:14px;flex-wrap:wrap"><button class="txt-btn" id="eSave">Salvar rascunho</button><span style="display:flex;gap:10px"><button class="txt-btn" data-close>Fechar</button>${crmPri('id="eApr">Aprovar e enviar</button>')}</span></div>`);
   const coletar=()=>({id:x.id,destino:m.querySelector("#eDest").value.trim(),assunto:m.querySelector("#eAss")?m.querySelector("#eAss").value.trim():x.assunto,texto:m.querySelector("#eTxt").value.trim()});
+  m.querySelectorAll("[data-matview]").forEach(b=>b.onclick=()=>onbMatView(b.dataset.matview));
   m.querySelector("#eSave").onclick=async ev=>{ const b=ev.currentTarget; b.disabled=true;b.textContent="Salvando…";
     try{ await crmRpc("crm_onboarding",{acao:"envio_salvar",p:coletar()}); closeModal(); crmToast("Rascunho salvo"); onbFila(v); }
     catch(e){ crmToast(crmErro(e)); b.disabled=false;b.textContent="Salvar rascunho"; } };
