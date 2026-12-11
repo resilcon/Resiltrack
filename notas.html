@@ -177,7 +177,10 @@ function montarModal(topoHTML, corpoHTML, cl) {
   const fechar = () => { fundo.remove(); document.removeEventListener("keydown", tecla); };
   const tecla = (ev) => { if (ev.key === "Escape") fechar(); };
   const ligarFechar = () => { const b = fundo.querySelector("[data-fechar]"); if (b) { b.onclick = fechar; b.focus(); } };
-  fundo.onclick = (ev) => { if (ev.target === fundo) fechar(); };
+  // Só fecha pelo fundo quando o clique começou e terminou nele: arrastar a seleção de um campo até o fundo não fecha mais (e não perde o que foi digitado).
+  let inicioNoFundo = false;
+  fundo.onmousedown = (ev) => { inicioNoFundo = ev.target === fundo; };
+  fundo.onclick = (ev) => { if (ev.target === fundo && inicioNoFundo) fechar(); inicioNoFundo = false; };
   document.addEventListener("keydown", tecla);
   document.querySelectorAll(".modal-fundo").forEach((m) => m.remove());
   document.body.appendChild(fundo);
@@ -392,6 +395,8 @@ async function abrirEmpresaNF(cnpj) {
       ${campoNF("eTel", "WhatsApp autorizados a pedir nota (DDI+DDD+número, separados por vírgula)", (e.telefones_autorizados || []).join(", "), "text", 'placeholder="5511999998888"')}
       ${campoNF("eObs", "Observações", e.observacoes)}
       <label class="mini" style="display:flex;gap:8px;align-items:center;margin:6px 0 12px"><input type="checkbox" id="eAtivo" ${e.ativo ? "checked" : ""}> Empresa habilitada para emitir</label>
+      <div id="eMsg" style="display:none;margin:0 0 10px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5"></div>
+      <div id="eConf" style="display:none;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#FFF4E5;color:#7A4A00;font-size:13px;line-height:1.5">A empresa vai emitir em <b>produção</b>: as notas terão validade fiscal. Clique em <b>Salvar empresa</b> de novo para confirmar.</div>
       <button class="btn-dest" id="eSalvar">Salvar empresa</button></div></div>
     ${nova ? '<div class="mini" style="margin-top:10px">Depois de salvar, abra a empresa de novo para cadastrar os serviços.</div>' : `<div class="card" style="margin-top:14px"><div class="cab"><h3>Serviços</h3><button class="ic-btn" id="svNovo" style="width:auto;padding:0 12px;font-size:12.5px">Novo serviço</button></div><div id="svLista">${svLista()}</div></div>
     <div class="card" style="margin-top:14px"><div class="cab"><h3>Certificado A1 (cofre)</h3></div><div id="cfBox"><div class="mini">Carregando…</div></div></div>`}`;
@@ -404,10 +409,15 @@ async function abrirEmpresaNF(cnpj) {
     try { const l = await buscarClientes(q); res.innerHTML = (l || []).slice(0, 8).map((c, i) => `<div class="clic" data-bi="${i}" style="padding:6px 8px;border-radius:8px;cursor:pointer;background:var(--card2);margin-top:4px">${esc(c.nome)} · ${doc(c.cnpj_cpf)}${c.grupo ? " · " + esc(c.grupo) : ""}</div>`).join("") || "Nenhum cliente encontrado.";
       res.querySelectorAll("[data-bi]").forEach((x) => x.onclick = () => { const c = l[+x.dataset.bi]; m.fundo.querySelector("#eCnpj").value = doc(c.cnpj_cpf); m.fundo.querySelector("#eRazao").value = c.razao_social || c.nome || ""; m.fundo.querySelector("#eFant").value = c.nome || ""; res.innerHTML = "Cliente preenchido. Complete os dados fiscais."; });
     } catch (err) { res.textContent = err.message; } }, 300); }; }
+  // Mensagens no próprio formulário (alert e confirm do navegador podem ser bloqueados dentro do Resiltrack e o salvar parecia não fazer nada).
+  const eMsg = m.fundo.querySelector("#eMsg"), eConf = m.fundo.querySelector("#eConf");
+  const aviso = (t, ok) => { eMsg.style.display = t ? "block" : "none"; eMsg.style.background = ok ? "#E7F6EC" : "#FDECEC"; eMsg.style.color = ok ? "#1F6B3A" : "#8A1F1F"; eMsg.textContent = t || ""; if (t) eMsg.scrollIntoView({ block: "nearest" }); };
+  let confirmouProducao = false;
   m.fundo.querySelector("#eSalvar").onclick = async () => {
+    aviso("");
     const cn = (valNF(m, "eCnpj") || "").replace(/\D/g, "");
-    if (cn.length !== 14) { alert("Informe um CNPJ válido."); return; }
-    const ibge = valNF(m, "eIbge"); if (ibge && !/^\d{7}$/.test(ibge)) { alert("O código IBGE do município tem 7 dígitos."); return; }
+    if (cn.length !== 14) { aviso("Informe um CNPJ válido."); return; }
+    const ibge = valNF(m, "eIbge"); if (ibge && !/^\d{7}$/.test(ibge)) { aviso("O código IBGE do município tem 7 dígitos."); return; }
     const dados = { razao_social: valNF(m, "eRazao"), nome_fantasia: valNF(m, "eFant"), inscricao_municipal: valNF(m, "eIm"), municipio_ibge: ibge, uf: (valNF(m, "eUf") || "").toUpperCase(),
       regime: valNF(m, "eReg"), provedor: valNF(m, "eProv"), ambiente: valNF(m, "eAmb"), certificado: valNF(m, "eCert"), procuracao_valida_ate: valNF(m, "eProc"),
       limite_valor_nota: numBR(valNF(m, "eLim")) || 10000, limite_mensal: valNF(m, "eLimM") ? numBR(valNF(m, "eLimM")) : "", telefones_autorizados: valNF(m, "eTel"), observacoes: valNF(m, "eObs"), ativo: valNF(m, "eAtivo"),
@@ -416,16 +426,25 @@ async function abrirEmpresaNF(cnpj) {
       p_tot_trib_est: valNF(m, "ePE") ? numBR(valNF(m, "ePE")) : "", p_tot_trib_mun: valNF(m, "ePM") ? numBR(valNF(m, "ePM")) : "",
       serie_dps: valNF(m, "eSerie") || "70", fone: (valNF(m, "eFone") || "").replace(/\D/g, ""), email_nota: valNF(m, "eMail") };
     if (dados.provedor === "nacional") {
-      if (!dados.op_simp_nac) { alert("Informe a situação da empresa no Simples Nacional."); return; }
-      if (!dados.municipio_ibge) { alert("Informe o código IBGE do município."); return; }
-      if (dados.op_simp_nac === 3 && !(dados.p_tot_trib_sn > 0)) { alert("Informe o percentual aproximado de tributos do Simples."); return; }
-      if (!/^([0-9]{1,4}|[0-8][0-9]{4})$/.test(dados.serie_dps) || dados.serie_dps === "900") { alert("Série inválida. Use números de até 5 dígitos e evite a 900, usada pelo emissor do site do governo."); return; }
+      if (!dados.op_simp_nac) { aviso("Informe a situação da empresa no Simples Nacional."); return; }
+      if (!dados.municipio_ibge) { aviso("Informe o código IBGE do município."); return; }
+      if (dados.op_simp_nac === 3 && !(dados.p_tot_trib_sn > 0)) { aviso("Informe o percentual aproximado de tributos do Simples."); return; }
+      if (!/^([0-9]{1,4}|[0-8][0-9]{4})$/.test(dados.serie_dps) || dados.serie_dps === "900") { aviso("Série inválida. Use números de até 5 dígitos e evite a 900, usada pelo emissor do site do governo."); return; }
     }
-    if (dados.ativo && dados.ambiente === "producao" && dados.provedor === "simulador") { alert("O simulador não emite nota de verdade. Escolha o provedor real para usar produção."); return; }
-    if (dados.ativo && dados.ambiente === "producao" && !confirm("Habilitar em PRODUÇÃO? As notas emitidas terão validade fiscal.")) return;
+    if (dados.ativo && dados.ambiente === "producao" && dados.provedor === "simulador") { aviso("O simulador não emite nota de verdade. Escolha o provedor real para usar produção."); return; }
+    // Pede confirmação só quando a empresa passa a emitir em produção (não a cada vez que salva o cadastro).
+    const passaParaProducao = dados.ativo && dados.ambiente === "producao" && !(e.ativo && e.ambiente === "producao");
+    if (passaParaProducao && !confirmouProducao) { confirmouProducao = true; eConf.style.display = "block"; eConf.scrollIntoView({ block: "nearest" }); return; }
+    eConf.style.display = "none";
     const bt = m.fundo.querySelector("#eSalvar"); bt.disabled = true; bt.textContent = "Salvando…";
-    try { await motor({ acao: "salvar_empresa", cnpj: cn, dados }); m.fechar(); S.nf.vista = "empresas"; S.nf.lista = []; carregarNotas(); if (nova) setTimeout(() => abrirEmpresaNF(cn), 400); }
-    catch (err) { bt.disabled = false; bt.textContent = "Salvar empresa"; alert(err.message); }
+    try {
+      const r = await motor({ acao: "salvar_empresa", cnpj: cn, dados });
+      if (!r || r.ok === false) throw new Error((r && (r.mensagem || r.erro)) || "O motor não confirmou o salvamento.");
+      Object.assign(e, r.empresa || dados); confirmouProducao = false;
+      bt.disabled = false; bt.textContent = "Salvar empresa"; aviso("Cadastro salvo.", true);
+      S.nf.lista = []; if (S.nf.vista === "empresas") carregarNotas();
+      if (nova) setTimeout(() => abrirEmpresaNF(cn), 600);
+    } catch (err) { bt.disabled = false; bt.textContent = "Salvar empresa"; aviso("Não salvou: " + err.message); }
   };
   const ligarSv = () => {
     m.fundo.querySelectorAll("[data-sv]").forEach((r) => r.onclick = () => abrirServico(cnpj, servicos.find((s) => s.id === r.dataset.sv)));
