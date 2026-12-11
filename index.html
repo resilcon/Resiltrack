@@ -723,7 +723,7 @@
   .crm-li{position:relative;padding:0 0 16px 4px}
   .crm-dot{position:absolute;left:-24px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--accent-2)}
   .crm-li.t-ganho .crm-dot{border-color:var(--good);background:var(--good)}.crm-li.t-perda .crm-dot{border-color:var(--crit)}
-  .crm-li.t-email .crm-dot{border-color:#7B5BA6}.crm-li.c-oficial .crm-dot{border-color:#1F9D55;background:#1F9D55}.crm-li.c-relacionamento .crm-dot{border-color:#25A36A}.crm-li.c-email .crm-dot{border-color:#7B5BA6}.crm-li.c-central .crm-dot{border-color:#006789;background:#006789}
+  .crm-li.t-email .crm-dot{border-color:#7B5BA6}.crm-li.c-oficial .crm-dot{border-color:#1F9D55;background:#1F9D55}.crm-li.c-relacionamento .crm-dot{border-color:#25A36A}.crm-li.c-email .crm-dot{border-color:#7B5BA6}.crm-li.c-central .crm-dot{border-color:#006789;background:#006789}.crm-li.c-notas .crm-dot{border-color:#C98A1B;background:#C98A1B}
   .crm-linha-filtro{margin-top:14px;flex-wrap:wrap;max-width:100%}.crm-li.t-etapa .crm-dot,.crm-li.t-criacao .crm-dot,.crm-li.t-fase .crm-dot{border-color:#EE8A2E}.crm-li.t-indicacao .crm-dot{border-color:#E2557A;background:#E2557A}
   .crm-li-h{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;font-size:13px}.crm-li-h .crm-x{margin-left:auto}
   .crm-li-t{font-size:13.5px;margin-top:3px;white-space:pre-wrap;line-height:1.45;color:var(--ink)}
@@ -4771,13 +4771,15 @@ function crmCamposLer(root,base){ const o={...(base||{})}; root.querySelectorAll
 // ---------- linha do tempo ----------
 // Histórico de comunicação (v3.84): itens automáticos do Resiltalk, Digisac, onboarding e Central de E-mails ganham
 // rótulo do canal, filtro por canal e não podem ser apagados (vêm de comercial.historico_cliente).
+// Notas fiscais (motor de NFS-e, espelho em comercial.notas_fiscais via notas-crm-sync) entram no filtro "Notas fiscais".
 const CRM_CANAL_ROT={whatsapp_oficial:"WhatsApp oficial",whatsapp_relacionamento:"WhatsApp de relacionamento",whatsapp_digisac:"WhatsApp automático (Digisac)",email:"E-mail seguro",whatsapp:"WhatsApp"};
-const CRM_LINHA_FILTROS=[["todos","Tudo"],["oficial","WhatsApp oficial"],["relacionamento","Relacionamento"],["central","Central do Cliente"],["email","E-mail"],["registros","Registros da equipe"]];
+const CRM_LINHA_FILTROS=[["todos","Tudo"],["oficial","WhatsApp oficial"],["relacionamento","Relacionamento"],["central","Central do Cliente"],["email","E-mail"],["notas","Notas fiscais"],["registros","Registros da equipe"]];
 let CRM_LINHA_FILTRO="todos";
 function crmCanalLinha(x){ const d=x.dados||{};
  if(x.tipo==="email") return {grupo:"email",rotulo:d.origem==="onboarding"?"Onboarding por e-mail":(CRM_ATIV.email||"E-mail")};
  if(!d.automatico) return {grupo:"registros",rotulo:CRM_ATIV[x.tipo]||x.tipo};
  if(d.canal==="central") return {grupo:"central",rotulo:"Central do Cliente"};
+ if(d.canal==="nota_fiscal") return {grupo:"notas",rotulo:d.papel==="tomador"?"Nota fiscal recebida":"Nota fiscal emitida"};
  if(d.origem==="onboarding") return {grupo:d.canal==="email"?"email":"oficial",rotulo:d.canal==="email"?"Onboarding por e-mail":"Onboarding no WhatsApp"};
  if(d.canal==="email") return {grupo:"email",rotulo:"E-mail seguro (Renato)"};
  if(d.canal==="whatsapp_relacionamento"||d.canal==="whatsapp_digisac") return {grupo:"relacionamento",rotulo:CRM_CANAL_ROT[d.canal]};
@@ -4798,6 +4800,7 @@ function crmLinhaHTML(linha,alvo){
   if(x.tipo==="contrato") txt=`${esc(x.texto||"Contrato")}: <b>${esc(CRM_CT_ST[d.status]||d.status||"")}</b>`;
   if(x.tipo==="tarefa") txt=`${esc(x.texto||"")}${d.resultado?`<div class="sub">${esc(d.resultado)}</div>`:""}`;
   if(x.tipo==="email") extra=`<span class="sub">${esc(d.regua||d.sistema||"")} · ${esc((CE_ST_ENVIO[d.status]||[0,d.status||""])[1])}${d.aberturas?` · abriu ${d.aberturas}x`:""}${d.cliques?` · clicou ${d.cliques}x`:""}</span>`;
+  if(d.canal==="nota_fiscal"&&d.url&&d.status!=="cancelada") extra+=`<a class="view-btn ghost" href="${escAttr(d.url)}" target="_blank" rel="noopener">Consultar no portal da NFS-e</a>`;
   if(x.arquivo_path) extra+=`<button class="view-btn ghost" data-arq="${escAttr(x.arquivo_path)}">${esc(x.arquivo_nome||"Abrir arquivo")}</button>`;
   const apagar=["nota","ligacao","reuniao","whatsapp","email_manual","arquivo"].includes(x.tipo)&&!d.automatico&&(x.autor===meu||isAdmin())?`<button class="crm-x" data-apagar-ativ="${escAttr(x.id)}" title="Apagar registro" aria-label="Apagar registro">✕</button>`:"";
   const cn=crmCanalLinha(x); return `<li class="crm-li t-${x.tipo} c-${cn.grupo}" data-canal="${cn.grupo}"><span class="crm-dot"></span><div class="crm-li-c"><div class="crm-li-h"><b>${esc(cn.rotulo)}</b><span class="sub">${crmDataHora(x.quando)}${x.autor&&x.autor!=="sistema"?" · "+esc(crmNomeResp(x.autor)):""}</span>${apagar}</div>${txt?`<div class="crm-li-t">${txt}</div>`:""}${extra}</div></li>`; }).join("");

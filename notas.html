@@ -377,7 +377,9 @@ async function abrirEmpresaNF(cnpj) {
       <input type="search" id="eBusca" placeholder="Nome ou CNPJ do cliente no Mida$" style="width:100%;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit">
       <div id="eRes" class="mini" style="margin-top:6px">Digite pelo menos 3 letras. Também dá para preencher os campos direto.</div></div>` : "";
   const svLista = () => servicos.length ? `<table class="tabela"><thead><tr><th>Serviço</th><th>Código nacional</th><th class="r">ISS</th><th></th></tr></thead><tbody>${servicos.map((s) => `<tr class="clic" data-sv="${esc(s.id)}"><td>${esc(s.apelido)}${s.padrao ? ' <span class="chip ok">padrão</span>' : ""}${s.ativo ? "" : ' <span class="chip ci">inativo</span>'}<div class="mini">${esc(s.descricao_padrao)}</div></td><td>${esc(s.codigo_tributacao_nacional || "–")}</td><td class="r">${((Number(s.aliquota_iss) || 0) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%${s.iss_retido ? "<div class='mini'>retido</div>" : ""}</td><td class="r"><span class="mini">editar</span></td></tr>`).join("")}</tbody></table>` : '<div class="vazio" style="padding:14px">Nenhum serviço cadastrado. Sem serviço a empresa não emite.</div>';
-  m.corpo.innerHTML = `${busca}<div class="duas" style="margin-top:10px"><div class="card"><div class="cab"><h3>Cadastro</h3></div>
+  // Abas da janela: cadastro da empresa e histórico das notas criadas para ela (só para empresa já habilitada).
+  const abas = nova ? "" : `<div class="seg" id="eAbas" style="display:inline-flex;margin-top:4px">${[["cad", "Cadastro"], ["hist", "Notas emitidas"]].map(([k, n], i) => `<button type="button" class="${i ? "" : "on"}" data-eaba="${k}">${n}</button>`).join("")}</div>`;
+  m.corpo.innerHTML = `${abas}<div id="eTabHist" style="display:none;margin-top:12px"></div><div id="eTabCad">${busca}<div class="duas" style="margin-top:10px"><div class="card"><div class="cab"><h3>Cadastro</h3></div>
       ${campoNF("eCnpj", "CNPJ", e.cnpj ? doc(e.cnpj) : "", "text", nova ? "" : "disabled")}${campoNF("eRazao", "Razão social", e.razao_social)}${campoNF("eFant", "Nome fantasia", e.nome_fantasia)}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("eIm", "Inscrição municipal", e.inscricao_municipal)}${campoNF("eIbge", "Município (código IBGE)", e.municipio_ibge, "text", 'maxlength="7" placeholder="3550308 = São Paulo"')}</div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${campoNF("eUf", "UF", e.uf, "text", 'maxlength="2"')}${seleNF("eReg", "Regime", REGIMES, e.regime)}</div>
@@ -399,7 +401,17 @@ async function abrirEmpresaNF(cnpj) {
       <div id="eConf" style="display:none;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#FFF4E5;color:#7A4A00;font-size:13px;line-height:1.5">A empresa vai emitir em <b>produção</b>: as notas terão validade fiscal. Clique em <b>Salvar empresa</b> de novo para confirmar.</div>
       <button class="btn-dest" id="eSalvar">Salvar empresa</button></div></div>
     ${nova ? '<div class="mini" style="margin-top:10px">Depois de salvar, abra a empresa de novo para cadastrar os serviços.</div>' : `<div class="card" style="margin-top:14px"><div class="cab"><h3>Serviços</h3><button class="ic-btn" id="svNovo" style="width:auto;padding:0 12px;font-size:12.5px">Novo serviço</button></div><div id="svLista">${svLista()}</div></div>
-    <div class="card" style="margin-top:14px"><div class="cab"><h3>Certificado A1 (cofre)</h3></div><div id="cfBox"><div class="mini">Carregando…</div></div></div>`}`;
+    <div class="card" style="margin-top:14px"><div class="cab"><h3>Certificado A1 (cofre)</h3></div><div id="cfBox"><div class="mini">Carregando…</div></div></div>`}</div>`;
+  if (!nova) {
+    let histCarregado = false;
+    m.fundo.querySelectorAll("[data-eaba]").forEach((b) => b.onclick = () => {
+      const k = b.dataset.eaba;
+      m.fundo.querySelectorAll("[data-eaba]").forEach((x) => x.classList.toggle("on", x === b));
+      m.fundo.querySelector("#eTabCad").style.display = k === "cad" ? "" : "none";
+      m.fundo.querySelector("#eTabHist").style.display = k === "hist" ? "" : "none";
+      if (k === "hist" && !histCarregado) { histCarregado = true; historicoEmpresaNF(m, cnpj); }
+    });
+  }
   const opSel = m.fundo.querySelector("#eOp");
   const ajustaOp = () => { const v = opSel.value; m.fundo.querySelector("#eSN").style.display = v === "3" ? "grid" : "none"; m.fundo.querySelector("#eNO").style.display = v === "1" || v === "2" ? "grid" : "none"; };
   opSel.onchange = ajustaOp; ajustaOp();
@@ -452,6 +464,31 @@ async function abrirEmpresaNF(cnpj) {
   };
   ligarSv();
   if (!nova) cofreNF(m, cnpj);
+}
+// Histórico das notas criadas para a empresa (todas as competências, até 300, mais recentes primeiro). Clique abre a nota.
+async function historicoEmpresaNF(m, cnpj) {
+  const box = m.fundo.querySelector("#eTabHist"); if (!box) return;
+  box.innerHTML = '<div class="vazio">Carregando notas…</div>';
+  let itens = [];
+  try { itens = (await motor({ acao: "pedidos", cnpj, status: "", mes: "" })).itens || []; }
+  catch (err) { box.innerHTML = `<div class="aviso">${esc(err.message)}</div>`; return; }
+  const ok = itens.filter((p) => p.status === "autorizada");
+  const total = ok.reduce((a, p) => a + (Number(p.valor) || 0), 0);
+  const canc = itens.filter((p) => p.status === "cancelada").length, prob = itens.filter((p) => ["erro", "rejeitada"].includes(p.status)).length;
+  const mesComp = (c) => { const t = String(c || "").slice(0, 10); return t ? t.slice(5, 7) + "/" + t.slice(0, 4) : "–"; };
+  box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px">
+      <div class="card"><div class="mini">Notas autorizadas</div><div style="font-size:22px;font-weight:600">${ok.length}</div></div>
+      <div class="card"><div class="mini">Valor autorizado</div><div style="font-size:22px;font-weight:600">${brl(total, true)}</div></div>
+      <div class="card"><div class="mini">Canceladas</div><div style="font-size:22px;font-weight:600">${canc}</div></div>
+      <div class="card"><div class="mini">Com problema</div><div style="font-size:22px;font-weight:600">${prob}</div></div></div>
+    <div class="card">${itens.length ? `<table class="tabela"><thead><tr><th>NFS-e</th><th>Tomador</th><th>Competência</th><th>Criada em</th><th class="r">Valor</th><th>Situação</th></tr></thead><tbody>
+      ${itens.map((p) => `<tr class="clic" data-hp="${esc(p.id)}"><td>${p.numero_nfse ? "<b>" + esc(p.numero_nfse) + "</b>" : '<span class="mini">pedido #' + esc(p.numero) + "</span>"}</td>
+        <td>${esc(p.tomador || "–")}<div class="mini">${doc(p.documento || "")}</div></td><td>${mesComp(p.competencia)}</td>
+        <td>${dataBR(String(p.criado_em || "").slice(0, 10))}<div class="mini">${esc(p.solicitante || "")}</div></td>
+        <td class="r">${brl(p.valor, true)}</td><td>${nfChip(p.status)}${p.mensagem && ["erro", "rejeitada"].includes(p.status) ? `<div class="mini" style="max-width:260px">${esc(String(p.mensagem).slice(0, 140))}</div>` : ""}</td></tr>`).join("")}
+      </tbody></table>` : '<div class="vazio" style="padding:14px">Nenhuma nota criada para esta empresa ainda.</div>'}</div>
+    <div class="mini" style="margin-top:8px">Clique numa nota para ver os detalhes, baixar o PDF e o XML ou reenviar ao tomador.</div>`;
+  box.querySelectorAll("[data-hp]").forEach((r) => r.onclick = () => abrirNota(r.dataset.hp));
 }
 // Cofre do certificado A1: o .pfx e a senha vão direto ao motor (função nfse-cofre), cifrados no Vault. Nada fica no navegador.
 async function cofreNF(m, cnpj) {
