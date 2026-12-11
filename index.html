@@ -12841,7 +12841,7 @@ function onbCSS(){ if(document.getElementById("onb-css")) return; const s=docume
 
 const ONB_STLB={pendente:"Pendente",fazendo:"Em andamento",feito:"Feito",atrasado:"Atrasado"};
 function onbDMY(s){ if(!s) return ""; const p=String(s).slice(0,10).split("-"); return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:crmData(s); }
-function onbMatCat(){ return (ONB.modelo&&ONB.modelo.materiais)||{}; }
+function onbMatCat(){ return ONB.materiais||{}; }
 function onbMatUrl(slug){ const m=onbMatCat()[slug]; return m&&m.url?m.url:""; }
 function onbMatView(slug){ const m=onbMatCat()[slug]; if(!m||!m.url){ crmToast("Material ainda não hospedado."); return; }
   const tipo=(m.tipo||"").toLowerCase();
@@ -12858,6 +12858,7 @@ async function crmVOnboarding(v){
   const bf=v.querySelector("#onbFilaBtn"); if(bf) bf.onclick=()=>onbFila(v);
   try{
     if(!ONB.modelo) ONB.modelo=await crmRpc("crm_onboarding",{acao:"modelo"});
+    if(!ONB.materiais){ try{ ONB.materiais=await crmRpc("onb_materiais",{acao:"listar"}); }catch(_){ ONB.materiais={}; } }
     const cls=await crmRpc("crm_onboarding",{acao:"clientes"});
     if(MODE!=="crm_onboarding") return;
     onbLista(v,cls);
