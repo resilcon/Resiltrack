@@ -214,7 +214,7 @@ const NF_ST = {
 };
 const nfChip = (s) => { const x = NF_ST[s] || [s, ""]; return `<span class="chip ${x[1]}">${esc(x[0])}</span>`; };
 const REGIMES = [["mei", "MEI"], ["simples", "Simples Nacional"], ["presumido", "Lucro Presumido"], ["real", "Lucro Real"]];
-const PROVEDORES = [["simulador", "Simulador (teste, sem valor fiscal)"], ["notagateway", "Nota Gateway"], ["focus", "Focus NFe"], ["nuvemfiscal", "Nuvem Fiscal"], ["plugnotas", "PlugNotas"], ["nacional", "Emissor Nacional (direto, pela ponte da Resilcon)"]];
+const PROVEDORES = [["simulador", "Simulador (teste, sem valor fiscal)"], ["notagateway", "Nota Gateway"], ["focus", "Focus NFe"], ["nuvemfiscal", "Nuvem Fiscal"], ["plugnotas", "PlugNotas"], ["nacional", "Emissor Nacional (direto, pela ponte da Resilcon)"], ["sp_paulistana", "Prefeitura de São Paulo (Lucro Presumido e Real na capital)"]];
 const opcoes = (lista, v) => lista.map(([k, n]) => `<option value="${k}" ${String(v) === k ? "selected" : ""}>${esc(n)}</option>`).join("");
 const mesAtual = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
 
