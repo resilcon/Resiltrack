@@ -57,6 +57,10 @@ h1,h2,h3,.num{font-family:'Urbanist','DM Sans',sans-serif}
 .edit input{width:100%;background:var(--bg2);border:1px solid var(--linha);color:var(--txt);border-radius:10px;padding:10px 12px;font-family:inherit;font-size:14px}
 .edit .op{padding:9px 10px;border-radius:10px;cursor:pointer}
 .edit .op:hover{background:var(--card)}
+.edit .rot2{color:var(--sub);font-size:12px;margin:0 0 4px}
+.edit .lista{max-height:180px;overflow:auto;margin-top:4px}
+.edit .sel{margin-top:6px}
+.edit .lnk{color:var(--azul);font-size:12px;text-decoration:none;margin-left:6px}
 .msg{position:fixed;left:50%;transform:translateX(-50%);bottom:20px;background:#12223c;border:1px solid var(--linha);color:var(--txt);padding:12px 18px;border-radius:12px;display:none;z-index:40}
 .vazio{color:var(--sub);font-size:14px;padding:10px 0}
 /* login */
@@ -122,9 +126,9 @@ function render(){
     </div>
 
     <div class="card">
-      <h3>Sem cliente identificado</h3>
-      <p class="ajuda">O Argos já classifica sozinho. Só mexa se alguma janela era de um cliente: aponte o cliente e ele reconhece sozinho das próximas vezes.</p>
-      ${(d.sem_cliente||[]).length? (d.sem_cliente||[]).map((x,i)=>itemSem(x,i)).join('') : '<div class="vazio">Nada pendente. Tudo classificado.</div>'}
+      <h3>O que o Argos não identificou</h3>
+      <p class="ajuda">Blocos que ficaram sem tarefa. Diga em poucos cliques o que você fez e para quem. O Argos aprende e marca sozinho as janelas parecidas das próximas vezes.</p>
+      ${(d.sem_cliente||[]).length? (d.sem_cliente||[]).map((x,i)=>itemSem(x,i)).join('') : '<div class="vazio">Nada pendente. Tudo identificado.</div>'}
     </div>
 
     <div class="grid g2">
@@ -147,9 +151,8 @@ const kpi=(rot,num)=>`<div class="kpi"><div class="rot">${esc(rot)}</div><div cl
 function itemSem(x,i){
   const cls=x.rotulo==='Serviço interno'?'interno':'desc';
   return `<div class="linha-item">
-    <div class="li-nome"><b>${esc(x.recurso||'')}</b><div class="meta">${H(x.seg)}</div></div>
-    <span class="chip ${cls}">${esc(x.rotulo)}</span>
-    <button class="btn ghost" onclick="abrirEdit(${i})">Editar</button>
+    <div class="li-nome"><b>${esc(x.recurso||'')}</b><div class="meta">${H(x.seg)} · palpite: ${esc(x.rotulo)}</div></div>
+    <button class="btn prim" onclick="abrirEdit(${i})">Apontar</button>
   </div>
   <div id="edit${i}"></div>`;
 }
@@ -160,35 +163,66 @@ function barraCli(x,tot){
 }
 const barraPrg=(x,tot)=>`<div class="tempo"><div class="tnome">${esc(x.recurso)}</div><div class="bar"><i style="width:${Math.max(3,x.seg/tot*100)}%"></i></div><div class="tval">${H(x.seg)}</div></div>`;
 
-let buscaT=null;
+let buscaT=null, buscaTT=null;
+const SEL={}; // por bloco: {empresa_id, empresa_nome, tarefa}
+
 function abrirEdit(i){
   const box=$('#edit'+i); if(!box) return;
   if(box.innerHTML){ box.innerHTML=''; return; }
   const rec=(DADOS.sem_cliente||[])[i]?.recurso||'';
+  SEL[i]=SEL[i]||{};
   box.innerHTML=`<div class="edit">
-    <div style="color:var(--sub);font-size:12px;margin-bottom:8px">Aponte o cliente de "${esc(rec)}". Isso vira regra sua e marca as janelas parecidas.</div>
+    <div style="color:var(--sub);font-size:12px;margin-bottom:10px">Diga o que você fez em "${esc(rec)}" e para quem. Vira regra sua e marca sozinho as janelas parecidas.</div>
+    <div class="rot2">Para quem (cliente)</div>
     <input id="bq${i}" placeholder="Buscar cliente pelo nome" autocomplete="off">
-    <div id="bl${i}" style="margin-top:8px"></div>
+    <div id="bl${i}" class="lista"></div>
+    <div id="selc${i}" class="sel"></div>
+    <div class="rot2" style="margin-top:12px">O que você fez (tarefa)</div>
+    <input id="tq${i}" placeholder="Buscar tipo de tarefa (ex.: folha, DAS, SPED)" autocomplete="off">
+    <div id="tl${i}" class="lista"></div>
+    <div id="selt${i}" class="sel"></div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button class="btn prim" id="sv${i}" onclick="salvarApont(${i})">Salvar</button>
+      <button class="btn ghost" onclick="abrirEdit(${i})">Cancelar</button>
+    </div>
   </div>`;
   const inp=$('#bq'+i);
-  inp.focus();
   inp.oninput=()=>{ clearTimeout(buscaT); buscaT=setTimeout(()=>buscarEmp(i,inp.value),250); };
+  const tin=$('#tq'+i);
+  tin.oninput=()=>{ clearTimeout(buscaTT); buscaTT=setTimeout(()=>buscarTarefa(i,tin.value),250); };
+  pintarSel(i);
+  inp.focus();
 }
+function pintarSel(i){
+  const s=SEL[i]||{}, c=$('#selc'+i), t=$('#selt'+i);
+  if(c) c.innerHTML=s.empresa_id?`<span class="chip real">${esc(s.empresa_nome)}</span><a href="#" class="lnk" onclick="limparSel(${i},'c');return false">trocar</a>`:'';
+  if(t) t.innerHTML=s.tarefa?`<span class="chip real">${esc(s.tarefa)}</span><a href="#" class="lnk" onclick="limparSel(${i},'t');return false">trocar</a>`:'';
+}
+function limparSel(i,q){ SEL[i]=SEL[i]||{}; if(q==='c'){SEL[i].empresa_id=null;SEL[i].empresa_nome=null;}else{SEL[i].tarefa=null;} pintarSel(i); }
 async function buscarEmp(i,q){
   if(!q||q.trim().length<2){ $('#bl'+i).innerHTML=''; return; }
   try{
-    const l=await rpc({acao:'empresas',q:q.trim()});
-    $('#bl'+i).innerHTML=(l||[]).map(e=>`<div class="op" onclick="apontar(${i},'${esc(e.id)}',this)">${esc(e.nome)}</div>`).join('')||'<div class="vazio">Nenhum cliente com esse nome.</div>';
+    const l=await rpc({acao:'empresas',q:q.trim()}), bl=$('#bl'+i); if(!bl) return;
+    bl.innerHTML=(l||[]).length?(l||[]).map((e,j)=>`<div class="op" data-j="${j}">${esc(e.nome)}</div>`).join(''):'<div class="vazio">Nenhum cliente com esse nome.</div>';
+    bl.querySelectorAll('.op[data-j]').forEach(el=>el.onclick=()=>{ const e=l[+el.dataset.j]; SEL[i]=SEL[i]||{}; SEL[i].empresa_id=e.id; SEL[i].empresa_nome=e.nome; bl.innerHTML=''; $('#bq'+i).value=''; pintarSel(i); });
   }catch(e){ aviso('Erro ao buscar: '+e.message); }
 }
-async function apontar(i,empId,el){
-  const rec=(DADOS.sem_cliente||[])[i]?.recurso||'';
-  el.style.opacity=.5;
+async function buscarTarefa(i,q){
   try{
-    const r=await rpc({acao:'apontar',empresa_id:empId,padrao:rec});
-    if(r&&r.ok){ aviso('Cliente apontado. Atualizando...'); await carregar(); }
-    else aviso('Não deu: '+((r&&r.erro)||'erro'));
-  }catch(e){ aviso('Erro: '+e.message); el.style.opacity=1; }
+    const l=await rpc({acao:'tarefas',q:(q||'').trim()}), tl=$('#tl'+i); if(!tl) return;
+    tl.innerHTML=(l||[]).length?(l||[]).map((t,j)=>`<div class="op" data-j="${j}">${esc(t.tipo)}</div>`).join(''):'<div class="vazio">Nenhum tipo com esse nome.</div>';
+    tl.querySelectorAll('.op[data-j]').forEach(el=>el.onclick=()=>{ const t=l[+el.dataset.j]; SEL[i]=SEL[i]||{}; SEL[i].tarefa=t.tipo; tl.innerHTML=''; $('#tq'+i).value=''; pintarSel(i); });
+  }catch(e){ aviso('Erro ao buscar: '+e.message); }
+}
+async function salvarApont(i){
+  const rec=(DADOS.sem_cliente||[])[i]?.recurso||'', s=SEL[i]||{};
+  if(!s.empresa_id && !s.tarefa){ aviso('Escolha o cliente, a tarefa, ou os dois.'); return; }
+  const b=$('#sv'+i); if(b){ b.textContent='Salvando...'; b.disabled=true; }
+  try{
+    const r=await rpc({acao:'apontar',padrao:rec,empresa_id:s.empresa_id||'',tarefa:s.tarefa||''});
+    if(r&&r.ok){ aviso('Apontado. Atualizando...'); SEL[i]={}; await carregar(); }
+    else { aviso('Não deu: '+((r&&r.erro)||'erro')); if(b){ b.textContent='Salvar'; b.disabled=false; } }
+  }catch(e){ aviso('Erro: '+e.message); if(b){ b.textContent='Salvar'; b.disabled=false; } }
 }
 
 function dataExtenso(d){ if(!d) return ''; try{ return new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long'}); }catch(e){ return d; } }
