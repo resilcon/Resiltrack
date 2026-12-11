@@ -58,6 +58,7 @@ a{color:var(--tinta)}
 .btn.ok{background:var(--lima);border-color:var(--lima);color:var(--lima-t);font-weight:700}
 .btn.no{background:var(--card2);color:var(--vermelho)}
 .btn.peq{padding:6px 12px;font-size:12px}
+.btn.per.on{background:var(--azul);color:#fff;border-color:var(--azul)}
 main{min-width:0}
 /* cards */
 .grid{display:grid;gap:16px}
@@ -858,15 +859,17 @@ async function abrirCliente(emp) {
   const tot = (d.pessoas || []).reduce((a, x) => a + x.seg, 0), custo = (d.pessoas || []).reduce((a, x) => a + (x.custo || 0), 0);
   const lst = (itens, nomeF) => itens.length ? itens.map(i => `<div class="alerta"><div style="flex:1;min-width:0"><div>${nomeF(i)}</div>${pbar([[i.seg, 'var(--azul)']], itens[0].seg)}</div><b>${H(i.seg)}</b></div>`).join('') : '<div class="vazio">Nada.</div>';
   $('#gpn').innerHTML = `<div class="cab"><h2>${esc(e.nome || emp)} <small class="ajuda">${esc(e.cnpj || '')} ${esc(e.ramo || '')}</small></h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div>
-  <div class="grid g4">${kpi('Tempo da equipe', H(tot))}${kpi('Pessoas', N((d.pessoas || []).length), '&nbsp;', 'pessoas')}${kpi('Arquivos abertos', N((d.arquivos || []).length), '&nbsp;', 'arquivos')}${S.filtros.admin ? kpi('Custo da equipe', R$(custo), 'pela folha do Themis RH') : kpi('Reuniões e ligações', H((d.extras || []).filter(x => x.status === 'aprovado').reduce((a, x) => a + x.seg, 0)))}</div>
+  <div class="grid g4">${kpi('Tempo da equipe', H(tot))}${kpi('Pessoas', N((d.pessoas || []).length), '&nbsp;', 'pessoas')}${kpi('Arquivos abertos', N((d.arquivos || []).length), '&nbsp;', 'arquivos')}${S.filtros.admin ? kpi('Mão de obra (G-Click)', '<span id="cst-cli">—</span>', 'custo estimado no período, conta do Mida$') : kpi('Reuniões e ligações', H((d.extras || []).filter(x => x.status === 'aprovado').reduce((a, x) => a + x.seg, 0)))}</div>
   <div class="card" style="margin-top:14px"><h3>Tempo por dia</h3>${barrasEmpilhadas(d.por_dia || [], [['seg', 'var(--azul)']], {rot: x => dataBR(x.dia), fmt: v => H(v), h: 130})}</div>
   <div class="grid g3" style="margin-top:14px">
     <div class="card"><h3>Quem trabalhou <small>clique para ver a pessoa</small></h3>${(d.pessoas || []).length ? d.pessoas.map(i => `<div class="alerta p-row" data-nome="${esc(i.nome)}" style="cursor:pointer" title="Abrir ${esc(i.nome)}"><div style="flex:1;min-width:0"><div>${esc(i.nome)} <span class="ajuda">${esc(i.depto)}</span>${i.custo != null ? ` <span class="ajuda">${R$(i.custo)}</span>` : ''}</div>${pbar([[i.seg, 'var(--azul)']], d.pessoas[0].seg)}</div><b>${H(i.seg)}</b></div>`).join('') : '<div class="vazio">Nada.</div>'}</div>
     <div class="card"><h3>Por departamento <small>clique para ver quem</small></h3>${(d.deptos || []).length ? d.deptos.map(i => `<div class="alerta dep-row" data-dep="${esc(i.depto)}" style="cursor:pointer" title="Ver ${esc(i.depto)}"><div style="flex:1;min-width:0"><div>${esc(i.depto)}</div>${pbar([[i.seg, 'var(--azul)']], d.deptos[0].seg)}</div><b>${H(i.seg)}</b></div>`).join('') : '<div class="vazio">Nada.</div>'}</div>
     <div class="card"><h3>Programas e sites <small>clique para o detalhe</small></h3>${(d.recursos || []).length ? d.recursos.map(i => `<div class="alerta rec-row" data-rec="${esc(i.recurso || '')}" style="cursor:pointer" title="Ver detalhe de ${esc(i.recurso || '')}"><div style="flex:1;min-width:0"><div>${esc(i.recurso)}</div>${pbar([[i.seg, 'var(--azul)']], d.recursos[0].seg)}</div><b>${H(i.seg)}</b></div>`).join('') : '<div class="vazio">Nada.</div>'}</div>
   </div>
+  <div class="card" style="margin-top:14px" id="cli-tarefas"><h3>Tarefas e custo do cliente</h3><div class="vazio">Carregando...</div></div>
   <div class="card" style="margin-top:14px"><h3>Arquivos do cliente abertos no período</h3>${tabela([{t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando}, {t:'Quem', f:x => esc(x.pessoa), v:x => x.pessoa}, {t:'Arquivo', f:x => `<b>${esc(x.nome)}</b><div class="ajuda" style="word-break:break-all">${esc(x.caminho)}</div>`, v:x => x.nome}], d.arquivos || [], {vazio: 'Nenhum arquivo registrado.'})}</div>`;
   const nomeCli = e.nome || emp;
+  carregarCustoCliente(emp);
   // tiles clicáveis
   $('#gpn').querySelectorAll('[data-act]').forEach(el => el.onclick = () => {
     if (el.dataset.act === 'pessoas') {
@@ -895,6 +898,44 @@ async function abrirCliente(emp) {
       linhas, {clique: x => { const c = acharColab(x.nome); if (c) abrirPessoa(c.id, x.nome); }});
   });
   $('#gpn').querySelectorAll('[data-emp]').forEach(a => a.onclick = e => { e.preventDefault(); abrirCliente(a.dataset.emp); });
+}
+
+function periodoDatas(k) {
+  const t = hoje();
+  if (k === 'hoje') return {de: t, ate: t};
+  if (k === '7') return {de: addDias(t, -6), ate: t};
+  return {de: t.slice(0, 8) + '01', ate: t}; // mês
+}
+async function carregarCustoCliente(emp, periodo) {
+  const card = document.getElementById('cli-tarefas'); if (!card) return;
+  periodo = periodo || 'mes';
+  const pd = periodoDatas(periodo);
+  let r;
+  try { r = await rpc('lista', Object.assign(params({empresa: emp}), {de: pd.de, ate: pd.ate}), 'argos_cliente_tarefas'); }
+  catch (e) { card.innerHTML = `<h3>Tarefas e custo do cliente</h3><div class="vazio">Não foi possível carregar: ${esc(e.message)}</div>`; return; }
+  const tarefas = (r && r.tarefas) || [], deptos = (r && r.deptos) || [], tot = (r && r.totais) || {segundos: 0, mao_obra: 0, imposto: 0, custo: 0, imposto_pct: 12};
+  const cst = document.getElementById('cst-cli'); if (cst) cst.textContent = R$(tot.custo);
+  const cols = [
+    {t:'Departamento', f: x => esc(x.departamento), v: x => x.departamento, x: x => x.departamento},
+    {t:'Tarefa', f: x => `<b>${esc(x.tipo)}</b>`, v: x => x.tipo, x: x => x.tipo},
+    {t:'Tempo', n:1, f: x => H(x.segundos), v: x => x.segundos, x: x => (x.segundos / 3600).toFixed(2)},
+    {t:'Mão de obra', n:1, f: x => R$(x.mao_obra), v: x => x.mao_obra, x: x => x.mao_obra},
+    {t:'Custo', n:1, d:'Mão de obra + imposto estimado', f: x => R$(x.custo), v: x => x.custo, x: x => x.custo},
+    {t:'Lançamentos', n:1, f: x => N(x.lancamentos), v: x => x.lancamentos},
+    {t:'Pessoas', n:1, f: x => N(x.pessoas), v: x => x.pessoas}];
+  const sid = 'td' + Math.random().toString(36).slice(2, 7);
+  const render = f => { const l = f ? tarefas.filter(t => t.departamento === f) : tarefas; return tabela(cols, l, {vazio: 'Sem tarefas do G-Click para esse cliente no período.'}); };
+  const botao = (k, rot) => `<button class="btn peq per ${k === periodo ? 'on' : ''}" data-per="${k}">${rot}</button>`;
+  card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <h3 style="margin:0">Tarefas e custo do cliente <small class="ajuda">G-Click · ${dataBR(pd.de)} a ${dataBR(pd.ate)}</small></h3>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${botao('hoje', 'Hoje')}${botao('7', '7 dias')}${botao('mes', 'Mês')}</div></div>
+    <div class="grid g4" style="margin-top:12px">${kpi('Horas no período', H(tot.segundos))}${kpi('Mão de obra', R$(tot.mao_obra), 'horas por cargo × custo/hora do Mida$')}${kpi('Imposto', R$(tot.imposto), `estimativa de ${N(tot.imposto_pct)}% sobre a mão de obra`)}${kpi('Custo total', R$(tot.custo), 'mão de obra + imposto')}</div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px">
+      <select class="inp" id="${sid}" style="max-width:280px"><option value="">Todos os departamentos</option>${deptos.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join('')}</select></div>
+    <div id="${sid}-box" style="margin-top:10px">${render('')}</div>`;
+  const sel = document.getElementById(sid);
+  if (sel) sel.onchange = () => { const b = document.getElementById(sid + '-box'); if (b) b.innerHTML = render(sel.value); };
+  card.querySelectorAll('.per[data-per]').forEach(el => el.onclick = () => carregarCustoCliente(emp, el.dataset.per));
 }
 
 // ================= ARGOS v0.6 · classificação, bloqueio, tela ao vivo, acesso remoto e tarefas =================
