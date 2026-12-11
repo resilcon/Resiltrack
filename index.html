@@ -9854,7 +9854,7 @@ function precoPropostaGerar(cl){ const S=PRECO_ST, t=precoTotais(); const hoje=n
 table{width:100%;border-collapse:collapse;font-size:14px}td{padding:9px 0;border-bottom:1px solid #eef2f4}td.r{text-align:right;white-space:nowrap}
 .tot{display:grid;grid-template-columns:1fr 1fr;gap:14px}.tot div{background:#f3f8fa;border-radius:12px;padding:16px 18px}.tot span{display:block;font-size:12px;color:#5b6770;text-transform:uppercase;letter-spacing:.08em}.tot b{font-size:24px;color:#0b1a20}
 .obs{white-space:pre-wrap;font-size:14px;color:#33414a}.rod{padding:22px 44px;font-size:12px;color:#5b6770}
-.ass{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:46px}.ass-c{text-align:center;font-size:12.5px;color:#33414a}.ass-l{border-top:1.5px solid #0b1a20;margin-bottom:8px}.ass-c b{display:block;font-size:13px;color:#0b1a20}.ass-c span{display:block}.ass-c small{display:block;margin-top:4px;font-size:11px;color:#006789;text-transform:uppercase;letter-spacing:.08em}
+.ass{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:96px}.ass-c{text-align:center;font-size:12.5px;color:#33414a}.ass-l{border-top:1.5px solid #0b1a20;margin-bottom:8px}.ass-c b{display:block;font-size:13px;color:#0b1a20}.ass-c span{display:block}.ass-c small{display:block;margin-top:4px;font-size:11px;color:#006789;text-transform:uppercase;letter-spacing:.08em}
 .bar{position:sticky;top:0;background:#006789;color:#fff;padding:10px 16px;text-align:center;font-size:14px}.bar button{margin-left:10px;padding:8px 16px;border-radius:999px;border:0;font-weight:700;cursor:pointer}
 @page{size:A4;margin:9mm}
 @media print{.bar{display:none!important}html,body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -9862,7 +9862,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:9px 0;border
 .hero,.plano,.tot div{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .hero{padding:18px 26px}.hero img{height:34px}.hero h1{font-size:23px;margin:14px 0 4px}
 .sec{padding:13px 26px;break-inside:avoid}.plano{padding:14px 16px;margin-bottom:10px}
-.rod{padding:12px 26px}.ass{margin-top:22px}}
+.rod{padding:12px 26px}.ass{margin-top:80px}}
 </style></head><body><div class="bar">Para salvar em PDF, use Imprimir e escolha "Salvar como PDF". <button onclick="print()">Imprimir ou salvar PDF</button></div><div class="pg">
 <div class="hero"><img src="https://aumfhrqrnudmprvmvesb.supabase.co/functions/v1/montar-email?logo=branco" alt="Resilcon"><h1>Proposta comercial</h1><p>Preparada para ${e(cli)} · ${hoje.toLocaleDateString("pt-BR")}</p></div>
 <div class="sec"><h2>Dados do cliente</h2><div class="cli">${B.dados.map(([k,v])=>`<div><small>${e(k)}</small><b>${e(v)}</b></div>`).join("")}</div></div>
@@ -9871,7 +9871,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td{padding:9px 0;border
 ${t.extrasM.length||t.extrasU.length?`<div class="sec"><h2>${[...t.extrasM,...t.extrasU].some(x=>x.desconto)?"Ajustes e serviços adicionais":"Serviços adicionais"}</h2><table>${t.extrasM.map(x=>`<tr><td>${e(x.livre?x.nome:cap(x.nome))}<br><small style="color:#5b6770">mensal</small></td><td class="r">${precoMoeda(x.total)}/mês</td></tr>`).join("")}${t.extrasU.map(x=>`<tr><td>${e(x.livre?x.nome:cap(x.nome))}<br><small style="color:#5b6770">${x.desconto?"desconto nos avulsos":x.livre||!(x.qtd>1)?"cobrança única":x.qtd+" × "+precoMoeda(precoNum(x.valor))}</small></td><td class="r">${precoMoeda(x.total)}</td></tr>`).join("")}</table></div>`:""}
 <div class="sec"><h2>Investimento</h2><div class="tot"><div><span>Mensalidade</span><b>${precoMoeda(t.mensal)}</b></div><div><span>Serviços avulsos</span><b>${precoMoeda(t.avulso)}</b>${t.avulso&&S.parcelas>1?`<div style="font-size:13px;color:#5b6770;margin-top:4px">em ${S.parcelas}x de ${precoMoeda(t.avulso/S.parcelas)}</div>`:""}</div></div>${precoParcelaAnualHTML(S)}</div>
 ${S.obs?`<div class="sec"><h2>Observações</h2><div class="obs">${e(S.obs)}</div></div>`:""}
-<div class="sec"><h2>De acordo</h2><p style="margin:0;font-size:13.5px;color:#33414a">As partes concordam com as condições desta proposta. A assinatura do cliente é feita de forma digital.</p>${B.ass}</div>
+<div class="sec sec-ass">${B.ass}</div>
 <div class="rod">Proposta válida até ${val.toLocaleDateString("pt-BR")}. Valores sujeitos a revisão se houver mudança no faturamento, no regime tributário ou no volume de operações informado.<br>${e(B.cfg.CONTABILIDADE_NOME)} · CNPJ ${e(B.cfg.CONTABILIDADE_CNPJ)} · WhatsApp (11) 97414-4223 · resilcon.com.br</div>
 </div></body></html>`;
  const w=rtJanela(); if(!w){ crmToast("O navegador bloqueou a janela da proposta. Libere pop-ups para o Resiltrack."); return; } w.document.open(); w.document.write(html); w.document.close(); }
@@ -9879,9 +9879,9 @@ ${S.obs?`<div class="sec"><h2>Observações</h2><div class="obs">${e(S.obs)}</di
 // proposta de produtos avulsos: mesma exigência de cadastro + dados e assinaturas no fim
 function simPropostaComAssinatura(html,cl){ const B=cliPropostaBlocos(cl);
  const css=`<style>.ass-wrap{position:relative;z-index:1;margin-top:18px;background:#fff;color:#0b1a20;border-radius:14px;padding:16px 20px}.ass-wrap h4{margin:0 0 4px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#006789}
- .ass-wrap .dc{font-size:11.5px;color:#33414a}.ass{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:34px}.ass-c{text-align:center;font-size:11px;color:#33414a}.ass-l{border-top:1.5px solid #0b1a20;margin-bottom:6px}.ass-c b{display:block;font-size:11.5px;color:#0b1a20}.ass-c span{display:block}.ass-c small{display:block;margin-top:3px;font-size:9.5px;color:#006789;text-transform:uppercase;letter-spacing:.08em}
+ .ass-wrap .dc{font-size:11.5px;color:#33414a}.ass{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:70px}.ass-c{text-align:center;font-size:11px;color:#33414a}.ass-l{border-top:1.5px solid #0b1a20;margin-bottom:6px}.ass-c b{display:block;font-size:11.5px;color:#0b1a20}.ass-c span{display:block}.ass-c small{display:block;margin-top:3px;font-size:9.5px;color:#006789;text-transform:uppercase;letter-spacing:.08em}
  .pg{padding-bottom:22mm!important}</style>`;
- const bloco=`<div class="ass-wrap"><h4>Dados do cliente e de acordo</h4><div class="dc">${B.dados.map(([k,v])=>`<b>${B.e(k)}:</b> ${B.e(v)}`).join(" · ")}</div>${B.ass}</div>`;
+ const bloco=`<div class="ass-wrap"><h4>Dados do cliente</h4><div class="dc">${B.dados.map(([k,v])=>`<b>${B.e(k)}:</b> ${B.e(v)}`).join(" · ")}</div>${B.ass}</div>`;
  return html.replace("</head>",css+"</head>").replace('<div class="rod">',bloco+'<div class="rod">'); }
 
 // ---------- painel do cliente dentro do card do negócio (funil) ----------
