@@ -268,7 +268,7 @@ function montar() {
             <input type="date" id="f-de" class="oculto"><input type="date" id="f-ate" class="oculto">
             <span class="btn" id="f-datas"></span>
             <select id="f-depto"><option value="">Todos os departamentos</option></select>
-            <select id="f-colab"><option value="">Todos os colaboradores</option></select>
+            <input id="f-busca" list="dl-busca" autocomplete="off" placeholder="Buscar colaborador pelo nome" style="min-width:260px"><datalist id="dl-busca"></datalist>
             <button class="circ" id="f-atual" title="Atualizar">${IC.atual}</button>
           </div>
         </div>
@@ -278,7 +278,6 @@ function montar() {
   </div>`;
   const f = S.filtros;
   $('#f-depto').innerHTML += (f.deptos || []).map(d => `<option value="${d.id}">${esc(d.nome)}</option>`).join('');
-  $('#f-colab').innerHTML += (f.colaboradores || []).map(c => `<option value="${c.id}">${esc(c.nome)}</option>`).join('');
   if (!f.editor) document.querySelector('[data-a="config"]').classList.add('oculto');
   if (!f.admin && !f.remoto) { const au = document.querySelector('[data-a="auditoria"]'); if (au) au.classList.add('oculto'); }
   $('#f-per').onchange = e => { const v = e.target.value, t = hoje();
@@ -292,7 +291,26 @@ function montar() {
   $('#f-de').onchange = e => { S.de = e.target.value; pintar(); };
   $('#f-ate').onchange = e => { S.ate = e.target.value; pintar(); };
   $('#f-depto').onchange = e => { S.depto = e.target.value; pintar(); };
-  $('#f-colab').onchange = e => { S.colaborador = e.target.value; pintar(); };
+  // busca por nome: colaborador (na maioria das abas) ou cliente (na aba Clientes)
+  const busca = $('#f-busca');
+  busca.oninput = () => {
+    if (S.aba === 'clientes') { S.buscaCli = busca.value; if (TELAS.clientes.filtrar) TELAS.clientes.filtrar(); return; }
+    if (!busca.value.trim() && S.colaborador) { S.colaborador = ''; pintar(); }
+  };
+  busca.onchange = () => {
+    const q = _norm(busca.value);
+    if (S.aba === 'clientes') {
+      const l = (TELAS.clientes.lista || []), achou = l.find(x => _norm(x.nome) === q);
+      if (achou) abrirCliente(achou.empresa_id);
+      return;
+    }
+    if (!q) { if (S.colaborador) { S.colaborador = ''; pintar(); } return; }
+    const cs = (S.filtros.colaboradores || []);
+    const ex = cs.find(c => _norm(c.nome) === q), parc = cs.filter(c => _norm(c.nome).includes(q));
+    const c = ex || (parc.length === 1 ? parc[0] : null);
+    if (c) { S.colaborador = c.id; busca.value = c.nome; pintar(); }
+    else aviso(parc.length ? `${parc.length} colaboradores com esse nome. Continue digitando ou escolha na lista.` : 'Nenhum colaborador com esse nome.');
+  };
   $('#f-atual').onclick = () => pintar();
   const ir = a => { S.aba = a; try { localStorage.setItem('argos_aba', a); } catch (x) {} pintar(); };
   $('#abas').onclick = e => { const b = e.target.closest('button'); if (b) ir(b.dataset.a); };
@@ -310,7 +328,21 @@ async function avatares() {
   } catch (e) {}
 }
 
+function ajustarBusca() {
+  const b = $('#f-busca'), dl = $('#dl-busca'); if (!b) return;
+  if (S.aba === 'clientes') {
+    b.placeholder = 'Buscar cliente pelo nome';
+    b.value = S.buscaCli || '';
+    dl.innerHTML = (TELAS.clientes.lista || []).map(x => `<option value="${esc(x.nome)}">`).join('');
+  } else {
+    b.placeholder = 'Buscar colaborador pelo nome';
+    const c = (S.filtros.colaboradores || []).find(x => x.id === S.colaborador);
+    b.value = c ? c.nome : '';
+    dl.innerHTML = (S.filtros.colaboradores || []).map(x => `<option value="${esc(x.nome)}">`).join('');
+  }
+}
 async function pintar() {
+  ajustarBusca();
   document.querySelectorAll('#abas .pil, #trilho .circ').forEach(b => b.classList.toggle('on', b.dataset.a === S.aba));
   $('#tit').textContent = TITULOS[S.aba]; $('#mig').textContent = (ABAS.find(a => a[0] === S.aba) || [])[1];
   $('#f-datas').textContent = S.de === S.ate ? dataBR(S.de) + '/' + S.de.slice(0, 4) : dataBR(S.de) + ' a ' + dataBR(S.ate);
@@ -605,8 +637,11 @@ TELAS.clientes = async c => {
     ];
   if (adm) cols.push({t:'Custo da equipe', n:1, d:'Horas x custo/hora pela folha do Themis RH (salário x encargos / horas do mês)', f:x => R$(x.custo), v:x => x.custo || 0, x:x => x.custo});
   c.innerHTML = `<div class="grid g4">${kpi('Clientes atendidos', N(l.length))}${kpi('Tempo com clientes', H(tot))}${kpi('Média por cliente', H(l.length ? tot / l.length : 0))}${adm ? kpi('Custo da equipe com clientes', R$(l.reduce((a, x) => a + (x.custo || 0), 0)), 'só administradores veem') : kpi('Arquivos de clientes abertos', N(l.reduce((a, x) => a + x.arquivos, 0)))}</div>
-  <div class="card" style="margin-top:14px"><h3>Tempo por cliente <small><input class="inp busca" id="bc" placeholder="Buscar cliente"> <button class="btn peq" id="csv">Exportar</button></small></h3><div id="tc">${tabela(cols, l, {clique: x => abrirCliente(x.empresa_id)})}</div></div>`;
-  $('#bc').oninput = e => { const q = e.target.value.toLowerCase(); $('#tc').innerHTML = tabela(cols, l.filter(x => x.nome.toLowerCase().includes(q)), {clique: x => abrirCliente(x.empresa_id)}); };
+  <div class="card" style="margin-top:14px"><h3>Tempo por cliente <small>busque pelo nome no campo de cima · <button class="btn peq" id="csv">Exportar</button></small></h3><div id="tc"></div></div>`;
+  TELAS.clientes.lista = l;
+  TELAS.clientes.filtrar = () => { const t = document.getElementById('tc'); if (!t) return; const q = _norm(S.buscaCli || '');
+    t.innerHTML = tabela(cols, q ? l.filter(x => _norm(x.nome).includes(q)) : l, {clique: x => abrirCliente(x.empresa_id), vazio: q ? 'Nenhum cliente com esse nome no período.' : undefined}); };
+  TELAS.clientes.filtrar(); ajustarBusca();
   $('#csv').onclick = () => csv('argos_clientes', cols, l);
 };
 
