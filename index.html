@@ -9278,7 +9278,7 @@ async function pdiVer(x,v){ const s=PDI_SIT[x.situacao]||[x.situacao,"neutral"],
 // ================= KRONOS · controle de ponto (painel do dia, espelho, pendências e saldo do mês) =================
 // Lê as batidas do relógio de ponto (Control iD) gravadas no schema kronos. Tudo passa pela função public.kronos_dados,
 // com a mesma regra de acesso do Themis RH: RH vê todos, gestor vê a própria equipe. O CPF nunca vem para a tela.
-const KR_SECOES=[["kr_painel","Painel do dia"],["kr_espelho","Espelho de ponto"],["kr_pend","Pendências"],["kr_saldos","Saldo do mês"],["kr_ajustes","Ajustes"],["kr_registro","Forma de registro"],["kr_fiscal","Fiscalização"]];
+const KR_SECOES=[["kr_painel","Painel do dia"],["kr_espelho","Espelho de ponto"],["kr_pend","Pendências"],["kr_saldos","Saldo do mês"],["kr_banco","Banco de horas"],["kr_ajustes","Ajustes"],["kr_registro","Forma de registro"],["kr_fiscal","Fiscalização"]];
 const _ICO_KR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>';
 const KR_SIT={trabalhando:["Trabalhando","good"],intervalo:["Em intervalo","warn"],saiu:["Saiu","neutro"],sem_registro:["Sem registro","neutro"],completo:["Completo","good"],pendente:["Batida faltando","crit"],nao_registra:["Não registra ponto","neutro"],apurado:["Apurado","good"],em_andamento:["Em andamento","good"],sem_batida:["",""]};
 const KR_DOW=["","Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
@@ -9302,6 +9302,7 @@ async function krView(v){
  if(MODE==="kr_espelho") return krEspelho(v);
  if(MODE==="kr_pend") return krPendencias(v);
  if(MODE==="kr_saldos") return krSaldos(v);
+ if(MODE==="kr_banco") return krBanco(v);
  if(MODE==="kr_registro") return krRegistro(v);
  if(MODE==="kr_ajustes") return krAjustes(v);
  if(MODE==="kr_solic") return krSolicitacoes(v);
@@ -9424,6 +9425,135 @@ async function krSaldos(v){
   box.querySelectorAll("[data-ksv]").forEach(b=>b.onclick=()=>{ KR.col=b.dataset.ksv; setMode("kr_espelho"); }); };
  pinta();
 }
+
+// ---------- Banco de horas (mesmo formato do relatório do Tangerino, com a identidade da Resilcon) ----------
+// Até 10/12/2026 os meses vêm do Tangerino (importados). Dali em diante o Kronos calcula: faltas e folgas do banco descontam
+// o previsto do dia, atestado e abono não descontam, sábado/domingo/feriado com o acréscimo da regra, quitações lançadas pelo RH.
+const KRB={ini:"",fim:"",q:"",D:null,L:null};
+const krBH=m=>{ m=Math.round(+m||0); const a=Math.abs(m); return (m<0?"-":"")+String(Math.floor(a/60)).padStart(2,"0")+":"+String(a%60).padStart(2,"0"); };
+const krBMes=c=>{ const [y,m]=String(c||"").split("-"); return m?`${m}/${y}`:""; };
+const KRB_TIPOS=[["folga_banco","Folga com desconto do banco"],["abono","Abono (não desconta)"],["atestado","Atestado (não desconta)"],["ferias","Férias (não desconta)"],["folga_empresa","Folga dada pela empresa (não desconta)"]];
+const krBTipo=t=>(KRB_TIPOS.find(x=>x[0]===t)||[t,t])[1];
+async function krBanco(v){
+ const d=new Date(), mesAt=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+ if(!KRB.ini){ KRB.ini=d.getFullYear()+"-01"; KRB.fim=mesAt; }
+ const box=krMoldura(v,"kr_banco","Banco de horas","Saldo do banco de horas de cada pessoa, mês a mês, no mesmo formato do relatório do Tangerino. Até 10/12/2026 os meses vêm do Tangerino; dali em diante, do Kronos.",
+  `<input type="month" class="inp" id="kbIni" value="${escAttr(KRB.ini)}" aria-label="De" style="max-width:170px"><input type="month" class="inp" id="kbFim" value="${escAttr(KRB.fim)}" aria-label="Até" style="max-width:170px">`);
+ const per=()=>{ KRB.ini=v.querySelector("#kbIni").value||KRB.ini; KRB.fim=v.querySelector("#kbFim").value||KRB.fim; if(KRB.fim<KRB.ini) KRB.fim=KRB.ini; krBanco(v); };
+ v.querySelector("#kbIni").onchange=per; v.querySelector("#kbFim").onchange=per;
+ let D; try{ D=await crmRpc("kronos_banco_horas",{p:{acao:"relatorio",inicio:KRB.ini,fim:KRB.fim}}); }
+ catch(e){ box.innerHTML=String(e&&e.message||"").includes("kronos_banco_horas")?`<div class="card"><div class="empty">Falta rodar o SQL do banco de horas (kronos_banco_horas.sql) no Supabase.</div></div>`:krSemAcesso(e); return; }
+ if(MODE!=="kr_banco") return;
+ KRB.D=D; const P=D.pessoas||[];
+ const pos=P.reduce((a,p)=>a+Math.max(0,+p.saldo_acumulado||0),0), neg=P.reduce((a,p)=>a+Math.min(0,+p.saldo_acumulado||0),0), pd=P.reduce((a,p)=>a+(+p.pendentes||0),0);
+ const pinta=()=>{ const nq=crmNormTxt(KRB.q); const ls=P.filter(p=>!nq||crmNormTxt(p.nome+" "+(p.departamento||"")).includes(nq));
+  box.innerHTML=`<div class="tiles kr-tiles kr-t4">${krTile("Pessoas",P.length)}${krTile("Saldos positivos",krSaldo(pos)||"0h00")}${krTile("Saldos negativos",krSaldo(neg)||"0h00")}${krTile("Dias com batida faltando",pd,pd?"crit":"")}</div>
+  <div class="filters crm-bar2" style="margin:14px 0 12px"><div class="search" style="flex:1;min-width:220px"><input id="kbQ" type="search" value="${escAttr(KRB.q)}" placeholder="Buscar pessoa ou departamento" aria-label="Buscar"></div>
+   <button class="txt-btn crm-pri" id="kbPdf">Exportar PDF${nq?" (filtrados)":""}</button><button class="txt-btn" id="kbCsv">Exportar planilha</button>
+   ${D.rh?`<button class="txt-btn" id="kbFolga">Lançar folga ou abono</button><button class="txt-btn" id="kbQuit">Lançar quitação</button>`:""}</div>
+  ${pd?`<div class="kr-aviso" style="margin-bottom:12px">Há ${pd} dia(s) com batida faltando no período. Esses dias ainda não entram no saldo: resolva em Pendências ou Ajustes.</div>`:""}
+  <div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Colaborador</th><th class="right">Saldo do período</th><th class="right">Saldo acumulado até ${krDataBR(D.fim)}</th><th class="right">Total praticado</th><th class="right">Batida faltando</th><th></th></tr></thead><tbody>
+  ${ls.map(p=>`<tr><td><b>${esc(p.nome)}</b><div class="sub">${esc(p.departamento||"Sem departamento")}${p.status!=="ativo"?" · desligado":""}</div></td>
+    <td class="right num">${krSaldo(p.saldo_periodo)||"0h00"}</td><td class="right num">${p.saldo_acumulado==null?"":(krSaldo(p.saldo_acumulado)||"0h00")}${p.acumulado_aproximado?` <span class="sub" title="Para datas antes de 10/12/2026 o acumulado é estimado a partir do saldo do Tangerino">*</span>`:""}</td>
+    <td class="right num">${krSaldo(p.total_praticado)||"0h00"}</td><td class="right num">${p.pendentes||""}</td>
+    <td class="right" style="white-space:nowrap"><button class="view-btn" data-kbv="${p.id}">Ver</button> <button class="view-btn" data-kbp="${p.id}">PDF</button></td></tr>`).join("")||`<tr><td colspan="6"><div class="empty">Ninguém encontrado.</div></td></tr>`}</tbody></table></div>
+  <p class="sub" style="margin-top:10px">Período de ${krDataBR(D.inicio)} a ${krDataBR(D.fim)}. O saldo de cada mês segue a conta do Tangerino: horas calculadas (com o acréscimo de sábado, domingo e feriado) mais as quitações. A partir de ${krDataBR(D.inicio_calculo)} o Kronos desconta o dia inteiro nas faltas sem justificativa e nas folgas do banco; atestado, abono, férias e folga dada pela empresa não descontam.</p>
+  ${D.rh?`<div id="kbLanc" style="margin-top:16px"></div>`:""}`;
+  const qi=box.querySelector("#kbQ"); qi.oninput=()=>{ KRB.q=qi.value; const c=qi.selectionStart; pinta(); const x=box.querySelector("#kbQ"); x.focus(); x.setSelectionRange(c,c); };
+  box.querySelectorAll("[data-kbv]").forEach(b=>b.onclick=()=>krBancoVer(P.find(p=>p.id===b.dataset.kbv)));
+  box.querySelectorAll("[data-kbp]").forEach(b=>b.onclick=()=>krBancoPdf([P.find(p=>p.id===b.dataset.kbp)],b));
+  box.querySelector("#kbPdf").onclick=e=>krBancoPdf(ls,e.currentTarget);
+  box.querySelector("#kbCsv").onclick=()=>krBancoCsv(ls);
+  if(D.rh){ box.querySelector("#kbFolga").onclick=()=>krBancoFolga(v,P); box.querySelector("#kbQuit").onclick=()=>krBancoQuit(v,P); krBancoLanc(v); } };
+ pinta();
+}
+// HTML de uma pessoa no formato do relatório (usado na tela e no PDF)
+function krBancoPessoaHTML(p,fim){
+ const th="text-align:right;padding:5px 8px;font-weight:600;color:#5b6b75;font-size:10.5px;border-bottom:1px solid #d6e4ea",td="text-align:right;padding:4px 8px;font-variant-numeric:tabular-nums";
+ const blocos=(p.blocos||[]).map(b=>`<div class="kbr-bloco" style="border:1px solid #d6e4ea;border-radius:10px;margin:0 0 10px;overflow:hidden;break-inside:avoid;page-break-inside:avoid">
+   <div style="display:flex;justify-content:space-between;align-items:center;background:#eef5f8;padding:6px 10px;font-size:11.5px"><b style="color:#044B64">Competência ${krBMes(b.competencia)}</b><span style="color:#5b6b75">${b.fonte==="kronos"?"Calculado pelo Kronos ID":"Importado do Tangerino"}${b.pendentes?` · <span style="color:#cf4257">${b.pendentes} dia(s) com batida faltando fora do saldo</span>`:""}</span></div>
+   <table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr><th style="${th};text-align:left">Primeira fase</th><th style="${th}">Horas praticadas</th><th style="${th}">Percentual</th><th style="${th}">Hora excedente</th><th style="${th}">Horas calculadas</th></tr></thead><tbody>
+   ${(b.linhas||[]).map(l=>`<tr><td style="${td};text-align:left">${esc(l.tipo)}</td><td style="${td}">${krBH(l.horas)}</td><td style="${td}">${l.perc?l.perc+" %":"-"}</td><td style="${td}">${krBH(l.exc||0)}</td><td style="${td};font-weight:600;color:${l.calc<0?"#cf4257":"#1a1b28"}">${krBH(l.calc)}</td></tr>`).join("")||`<tr><td colspan="5" style="${td};text-align:left;color:#83879c">Sem horas a mais ou a menos.</td></tr>`}
+   </tbody></table>
+   <div style="display:flex;flex-wrap:wrap;gap:4px 18px;padding:6px 10px 8px;font-size:10.8px;color:#4a4d63;border-top:1px solid #eef2f4">
+    <span>Validade: <b>${krBMes(b.validade)}</b></span><span>Saldo horas praticadas: <b>${krBH(b.praticadas)}</b></span><span>Saldo: <b style="color:${(b.saldo||0)<0?"#cf4257":"#066789"}">${b.saldo==null?"":krBH(b.saldo)}</b></span>
+    <span>Quitação como horas extras: <b>${krBH(b.quit_he)}</b></span><span>Quitação como banco de horas: <b>${krBH(b.quit_bh)}</b></span></div></div>`).join("")||`<div style="color:#83879c;font-size:12px;margin-bottom:10px">Nenhum mês com saldo no período.</div>`;
+ return `${blocos}<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:4px;break-inside:avoid">
+   ${[["Saldo do período",krBH(p.saldo_periodo)],["Saldo acumulado até "+krDataBR(fim)+(p.acumulado_aproximado?" (estimado)":""),p.saldo_acumulado==null?"-":krBH(p.saldo_acumulado)],["Total praticado",krBH(p.total_praticado)],["Total hora excedente","00:00"]].map(([t,vv])=>`<div style="flex:1;min-width:140px;background:#066789;color:#fff;border-radius:10px;padding:8px 12px"><div style="font-size:10px;opacity:.85;text-transform:uppercase;letter-spacing:.04em">${t}</div><div style="font:700 17px Urbanist,Arial,sans-serif;margin-top:2px">${vv}</div></div>`).join("")}</div>`;
+}
+function krBancoVer(p){ const D=KRB.D;
+ const m=crmModal("Kronos ID · banco de horas",p.nome,`<span class="m-chip">${krDataBR(D.inicio)} a ${krDataBR(D.fim)}</span>`,`<div style="max-height:68vh;overflow:auto;padding-right:4px">${krBancoPessoaHTML(p,D.fim)}</div>
+  <div class="rha-pe"><span style="flex:1"></span><button class="txt-btn" data-close2>Fechar</button>${crmPri('id="kbvPdf">Baixar PDF</button>')}</div>`);
+ m.classList.remove("prodm"); m.classList.add("rha-modal"); m.querySelector("[data-close2]").onclick=closeModal;
+ m.querySelector("#kbvPdf").onclick=e=>krBancoPdf([p],e.currentTarget); }
+async function krBancoPdf(lista,btn){
+ if(typeof html2pdf==="undefined"){ alert("Gerador de PDF ainda carregando. Tente de novo em instantes."); return; }
+ lista=(lista||[]).filter(Boolean); if(!lista.length) return;
+ const D=KRB.D, txt=btn?btn.textContent:""; if(btn){ btn.disabled=true; btn.textContent="Gerando…"; }
+ const logo=typeof VG_LOGO_COR!=="undefined"?VG_LOGO_COR:"";
+ const pagina=p=>`<div style="font-family:'DM Sans',Arial,sans-serif;color:#1a1b28;width:720px;padding:4px 6px;box-sizing:border-box;background:#fff">
+   <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #066789;padding-bottom:10px;margin-bottom:12px">
+    <div><div style="font:700 19px Urbanist,Arial,sans-serif;color:#044B64">Relatório de banco de horas</div>
+     <div style="font-size:11px;color:#5b6b75;margin-top:3px">Resilcon Contabilidade Consultiva · período de ${krDataBR(D.inicio)} a ${krDataBR(D.fim)}</div></div>
+    ${logo?`<img src="${logo}" style="height:52px" alt="Resilcon">`:`<b style="color:#066789">RESILCON</b>`}</div>
+   <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><div style="font:700 15px Urbanist,Arial,sans-serif">${esc(p.nome)}</div><div style="font-size:11px;color:#5b6b75">${esc(p.departamento||"")}</div></div>
+   ${krBancoPessoaHTML(p,D.fim)}
+   <div style="margin-top:14px;font-size:9.5px;color:#83879c;border-top:1px solid #e7e9f2;padding-top:8px;display:flex;justify-content:space-between"><span>Kronos ID · Resiltrack · gerado em ${esc(D.gerado_em||"")}</span><span>Até 10/12/2026: dados do Tangerino. Depois: cálculo do Kronos ID.</span></div></div>`;
+ const cont=document.createElement("div"); cont.style.cssText="position:fixed;left:0;top:0;width:740px;opacity:0;pointer-events:none;z-index:-1"; document.body.appendChild(cont);
+ const opt={margin:[10,9,10,9],image:{type:"jpeg",quality:.85},html2canvas:{scale:1.6,useCORS:true,backgroundColor:"#ffffff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait",compress:true},pagebreak:{mode:["css","legacy"],avoid:[".kbr-bloco","tr"]}};
+ const nome=lista.length===1?`banco-de-horas-${crmNormTxt(lista[0].nome).replace(/[^a-z0-9]+/g,"-")}-${KRB.ini}-a-${KRB.fim}.pdf`:`banco-de-horas-${KRB.ini}-a-${KRB.fim}.pdf`;
+ try{ try{ await document.fonts.ready; }catch(_){}
+  const el=p=>{ const d=document.createElement("div"); d.innerHTML=pagina(p); cont.appendChild(d); return d.firstElementChild; };
+  let w=html2pdf().set(opt).from(el(lista[0])).toPdf();
+  for(let i=1;i<lista.length;i++){ const e=el(lista[i]); w=w.get("pdf").then(pdf=>{ pdf.addPage(); if(btn) btn.textContent=`Gerando ${i+1}/${lista.length}…`; }).from(e).toContainer().toCanvas().toPdf(); }
+  await w.save(nome); }
+ catch(e){ alert("Não consegui gerar o PDF agora. Tente de novo."); }
+ finally{ cont.remove(); if(btn){ btn.disabled=false; btn.textContent=txt; } } }
+function krBancoCsv(lista){ const D=KRB.D, L=[];
+ (lista||[]).forEach(p=>{ (p.blocos||[]).forEach(b=>{ const base=[p.nome,p.departamento||"",krBMes(b.competencia),b.fonte==="kronos"?"Kronos ID":"Tangerino"];
+   (b.linhas||[]).forEach(l=>L.push([...base,l.tipo,krBH(l.horas),l.perc?l.perc+" %":"-",krBH(l.exc||0),krBH(l.calc),"","","","",""]));
+   L.push([...base,"Resumo do mês","","","","",krBMes(b.validade),krBH(b.praticadas),b.saldo==null?"":krBH(b.saldo),krBH(b.quit_he),krBH(b.quit_bh)]); });
+  L.push([p.nome,p.departamento||"","","","Total do período","","","","","",krBH(p.total_praticado),krBH(p.saldo_periodo),"","",""]);
+  L.push([p.nome,p.departamento||"","","","Saldo acumulado até "+krDataBR(D.fim),"","","","","","",p.saldo_acumulado==null?"":krBH(p.saldo_acumulado),"","",""]); });
+ krBaixar(`banco-de-horas-${KRB.ini}-a-${KRB.fim}.csv`,krCsv(["Colaborador","Departamento","Competência","Fonte","Tipo","Horas praticadas","Percentual","Hora excedente","Horas calculadas","Validade","Saldo horas praticadas","Saldo","Quitação horas extras","Quitação banco de horas"],L),"text/csv"); }
+const krBOptPessoas=P=>crmOpt(P.filter(p=>p.status==="ativo").map(p=>[p.id,p.nome]),"","Escolha a pessoa");
+function krBancoFolga(v,P){ const hoje=new Date().toISOString().slice(0,10);
+ const m=crmModal("Kronos ID · banco de horas","Lançar folga ou abono","",`<div class="crm-form">
+  <label class="crm-f crm-w2"><span>Colaborador</span><select class="inp" id="kbfC">${krBOptPessoas(P)}</select></label>
+  <label class="crm-f crm-w2"><span>Tipo</span><select class="inp" id="kbfT">${crmOpt(KRB_TIPOS,"folga_banco")}</select></label>
+  <label class="crm-f"><span>De</span><input type="date" class="inp" id="kbfI" value="${hoje}"></label><label class="crm-f"><span>Até</span><input type="date" class="inp" id="kbfF" value="${hoje}"></label>
+  <label class="crm-f crm-w2"><span>Observação</span><input class="inp" id="kbfO" placeholder="Ex.: folga combinada com a gestora para abater horas extras"></label></div>
+  <p class="sub">Folga com desconto do banco tira do saldo as horas previstas na escala de cada dia. Os outros tipos deixam o dia sem desconto.</p>
+  <div class="rha-pe"><span class="sub" id="kbfMsg" style="flex:1"></span><button class="txt-btn" data-close2>Cancelar</button>${crmPri('id="kbfOk">Lançar</button>')}</div>`);
+ m.classList.remove("prodm"); m.classList.add("rha-modal"); m.querySelector("[data-close2]").onclick=closeModal;
+ m.querySelector("#kbfOk").onclick=async()=>{ const g=id=>m.querySelector("#"+id).value.trim(); if(!g("kbfC")){ m.querySelector("#kbfMsg").textContent="Escolha a pessoa."; return; }
+  try{ await crmRpc("kronos_banco_horas",{p:{acao:"folga_salvar",colaborador:g("kbfC"),tipo:g("kbfT"),data_ini:g("kbfI"),data_fim:g("kbfF")||g("kbfI"),obs:g("kbfO")}}); closeModal(); crmToast("Lançamento feito"); krBanco(v); }
+  catch(e){ m.querySelector("#kbfMsg").textContent=String(e.message||e).includes("periodo_invalido")?"A data final é antes da inicial.":String(e.message||e); } }; }
+function krBancoQuit(v,P){ const d=new Date(), mes=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+ const m=crmModal("Kronos ID · banco de horas","Lançar quitação","",`<div class="crm-form">
+  <label class="crm-f crm-w2"><span>Colaborador</span><select class="inp" id="kbqC">${krBOptPessoas(P)}</select></label>
+  <label class="crm-f"><span>Competência</span><input type="month" class="inp" id="kbqM" value="${mes}"></label>
+  <label class="crm-f"><span>Tipo</span><select class="inp" id="kbqT">${crmOpt([["horas_extras","Pagas como horas extras na folha"],["banco","Ajuste no banco de horas"]],"horas_extras")}</select></label>
+  <label class="crm-f"><span>Horas (hh:mm)</span><input class="inp" id="kbqH" placeholder="Ex.: 10:30"></label>
+  <label class="crm-f"><span>Sentido</span><select class="inp" id="kbqS">${crmOpt([["-1","Tira do saldo"],["1","Soma ao saldo"]],"-1")}</select></label>
+  <label class="crm-f crm-w2"><span>Observação</span><input class="inp" id="kbqO" placeholder="Ex.: pagamento das horas na folha de dezembro"></label></div>
+  <p class="sub">Funciona como no Tangerino: horas pagas na folha saem do saldo do mês como "Quitação como horas extras". O ajuste no banco aparece como "Quitação como banco de horas".</p>
+  <div class="rha-pe"><span class="sub" id="kbqMsg" style="flex:1"></span><button class="txt-btn" data-close2>Cancelar</button>${crmPri('id="kbqOk">Lançar</button>')}</div>`);
+ m.classList.remove("prodm"); m.classList.add("rha-modal"); m.querySelector("[data-close2]").onclick=closeModal;
+ m.querySelector("#kbqOk").onclick=async()=>{ const g=id=>m.querySelector("#"+id).value.trim(), msg=m.querySelector("#kbqMsg");
+  const hm=g("kbqH").match(/^(\d{1,4})(?::(\d{1,2}))?$/); if(!g("kbqC")){ msg.textContent="Escolha a pessoa."; return; } if(!hm||(+(hm[2]||0))>59){ msg.textContent="Informe as horas no formato hh:mm."; return; }
+  const min=(+hm[1]*60+(+(hm[2]||0)))*(+g("kbqS")); if(!min){ msg.textContent="Informe as horas."; return; }
+  try{ await crmRpc("kronos_banco_horas",{p:{acao:"quitacao_salvar",colaborador:g("kbqC"),competencia:g("kbqM"),tipo:g("kbqT"),minutos:min,obs:g("kbqO")}}); closeModal(); crmToast("Quitação lançada"); krBanco(v); }
+  catch(e){ msg.textContent=String(e.message||e).includes("competencia_do_tangerino")?"Meses antes de dezembro/2026 vêm do Tangerino. Lance a partir de 12/2026.":String(e.message||e); } }; }
+async function krBancoLanc(v){ const el=document.getElementById("kbLanc"); if(!el) return;
+ let L; try{ L=await crmRpc("kronos_banco_horas",{p:{acao:"lancamentos"}}); }catch(e){ el.innerHTML=""; return; }
+ if(MODE!=="kr_banco") return;
+ const F=(L.folgas||[]), Q=(L.quitacoes||[]);
+ el.innerHTML=`<div class="kf-grid"><div class="card kf-card"><h3>Folgas e abonos lançados</h3>${F.length?`<table class="kf-tab"><tbody>${F.map(f=>`<tr class="${f.status!=="ativo"?"kaj-off":""}"><td><b>${esc(f.nome)}</b><div class="sub">${esc(krBTipo(f.tipo))}${f.obs?" · "+esc(f.obs):""}</div></td><td style="white-space:nowrap">${krDataBR(f.data_ini)}${f.data_fim!==f.data_ini?" a "+krDataBR(f.data_fim):""}</td><td class="right">${f.status==="ativo"?`<button class="view-btn" data-kbfx="${f.id}">Desfazer</button>`:`<span class="sub">desfeito</span>`}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Nenhum lançamento a partir de ${krDataBR(KRB.D.inicio_calculo)}.</div>`}</div>
+  <div class="card kf-card"><h3>Quitações lançadas</h3>${Q.length?`<table class="kf-tab"><tbody>${Q.map(q=>`<tr class="${q.status!=="ativo"?"kaj-off":""}"><td><b>${esc(q.nome)}</b><div class="sub">${q.tipo==="horas_extras"?"Horas extras":"Banco de horas"}${q.obs?" · "+esc(q.obs):""}</div></td><td>${krBMes(q.competencia)}</td><td class="right num">${krBH(q.minutos)}</td><td class="right">${q.status==="ativo"?`<button class="view-btn" data-kbqx="${q.id}">Desfazer</button>`:`<span class="sub">desfeita</span>`}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">Nenhuma quitação lançada no Kronos.</div>`}</div></div>`;
+ const desf=async(acao,id)=>{ if(!confirm("Desfazer este lançamento? O saldo volta a ser calculado sem ele.")) return; try{ await crmRpc("kronos_banco_horas",{p:{acao,id}}); crmToast("Lançamento desfeito"); krBanco(v); }catch(e){ alert(String(e.message||e)); } };
+ el.querySelectorAll("[data-kbfx]").forEach(b=>b.onclick=()=>desf("folga_cancelar",b.dataset.kbfx));
+ el.querySelectorAll("[data-kbqx]").forEach(b=>b.onclick=()=>desf("quitacao_cancelar",b.dataset.kbqx)); }
 
 // ---------- Forma de registro (quem usa o relógio, quem pode usar o ponto online e em quais dias) ----------
 const KR_DIAS_ABR=[[1,"S","Segunda"],[2,"T","Terça"],[3,"Q","Quarta"],[4,"Q","Quinta"],[5,"S","Sexta"],[6,"S","Sábado"],[7,"D","Domingo"]];
