@@ -9428,31 +9428,40 @@ async function krSaldos(v){
 // ---------- Forma de registro (quem usa o relógio, quem pode usar o ponto online e em quais dias) ----------
 const KR_DIAS_ABR=[[1,"S","Segunda"],[2,"T","Terça"],[3,"Q","Quarta"],[4,"Q","Quinta"],[5,"S","Sexta"],[6,"S","Sábado"],[7,"D","Domingo"]];
 async function krRegistro(v){
- const box=krMoldura(v,"kr_registro","Forma de registro","Defina, pessoa por pessoa, quem registra no relógio do escritório, quem pode usar o ponto online pela intranet e em quais dias da semana o online fica liberado.","");
+ const box=krMoldura(v,"kr_registro","Forma de registro","Defina, pessoa por pessoa, quem é obrigado a bater ponto, quem registra no relógio do escritório, quem pode usar o ponto online pela intranet e em quais dias da semana o online fica liberado.","");
  let D; try{ D=await crmRpc("kronos_registro",{p:{acao:"listar"}}); }catch(e){ box.innerHTML=krSemAcesso(e); return; }
  if(MODE!=="kr_registro") return;
  const rh=!!(D.eu&&D.eu.rh), P=D.pessoas||[]; let q="", f="";
  const salvar=async(p)=>{ try{ await crmRpc("kronos_registro",{p:{acao:"salvar",colaborador:p.id,relogio:p.relogio,online:p.online,dias_online:p.dias_online}}); p.definido=true; crmToast("Salvo: "+p.nome.split(" ")[0]); }
    catch(e){ crmToast("Não salvou: "+crmErro(e)); try{ D=await crmRpc("kronos_registro",{p:{acao:"listar"}}); P.splice(0,P.length,...(D.pessoas||[])); }catch(_){} } pinta(); };
  const pinta=()=>{ const nq=crmNormTxt(q);
-  const ls=P.filter(p=>(!nq||crmNormTxt(p.nome+" "+(p.departamento||"")).includes(nq))&&(!f||(f==="nd"?!p.definido:f==="on"?p.online:f==="rel"?(p.relogio&&!p.online):f==="si"?(p.online&&!p.intranet):true)));
+  const ls=P.filter(p=>(!nq||crmNormTxt(p.nome+" "+(p.departamento||"")).includes(nq))&&(!f||(f==="nd"?!p.definido:f==="on"?p.online:f==="rel"?(p.relogio&&!p.online):f==="si"?(p.online&&!p.intranet):f==="livre"?p.registra_ponto===false:true)));
   const nOn=P.filter(p=>p.online).length, nRel=P.filter(p=>p.definido&&p.relogio&&!p.online).length, nNd=P.filter(p=>!p.definido).length, nSi=P.filter(p=>p.online&&!p.intranet).length;
   box.innerHTML=`<div class="tiles kr-tiles kr-t4">${krTile("Com ponto online",nOn,"good")}${krTile("Só relógio",nRel)}${krTile("Ainda não definidos",nNd,nNd?"warn":"")}${krTile("Online sem perfil na intranet",nSi,nSi?"crit":"")}</div>
   ${rh?"":`<div class="kr-aviso kr-info">Você pode consultar. Só o RH altera a forma de registro.</div>`}
   <div class="filters crm-bar2" style="margin:14px 0 12px"><div class="search" style="flex:1;min-width:220px"><input id="krgQ" type="search" value="${escAttr(q)}" placeholder="Buscar pessoa ou departamento" aria-label="Buscar"></div>
-   <select class="inp" id="krgF" style="max-width:240px">${crmOpt([["nd","Ainda não definidos"],["on","Com ponto online"],["rel","Só relógio"],["si","Online sem perfil na intranet"]],f,"Todos")}</select></div>
-  <div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Colaborador</th><th class="center">Relógio</th><th class="center">Online</th><th>Dias com online liberado</th><th>Uso nos últimos 30 dias</th><th></th></tr></thead><tbody>
+   <select class="inp" id="krgF" style="max-width:240px">${crmOpt([["livre","Não obrigados a bater ponto"],["nd","Ainda não definidos"],["on","Com ponto online"],["rel","Só relógio"],["si","Online sem perfil na intranet"]],f,"Todos")}</select></div>
+  <div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Colaborador</th><th>Obrigado a bater ponto</th><th class="center">Relógio</th><th class="center">Online</th><th>Dias com online liberado</th><th>Uso nos últimos 30 dias</th><th></th></tr></thead><tbody>
   ${ls.map(p=>{ const dias=p.dias_online||[];
-   return `<tr data-krg="${p.id}"><td><b>${esc(p.nome)}</b><div class="sub">${esc(p.departamento||"Sem departamento")}${p.registra_ponto===false?" · escala sem registro de ponto":""}${p.no_relogio?"":" · sem cadastro no relógio"}</div></td>
+   return `<tr data-krg="${p.id}"><td><b>${esc(p.nome)}</b><div class="sub">${esc(p.departamento||"Sem departamento")}${p.registra_ponto===false?" · não bate ponto":""}${p.no_relogio||p.registra_ponto===false?"":" · sem cadastro no relógio"}</div></td>
+    <td><select class="inp kr-obr" style="min-width:170px" ${rh?"":"disabled"} aria-label="Obrigado a bater ponto">
+      <option value="" ${p.obrigado==null?"selected":""}>Pela escala (${p.escala_registra===false?"não":"sim"})</option>
+      <option value="true" ${p.obrigado===true?"selected":""}>Sim, bate ponto</option>
+      <option value="false" ${p.obrigado===false?"selected":""}>Não bate ponto</option></select>
+      ${p.registra_ponto===false?`<div class="sub">Sem cobrança de ponto e sem alerta no Argos</div>`:""}</td>
     <td class="center"><input type="checkbox" class="kr-ck" data-k="relogio" ${p.relogio?"checked":""} ${rh?"":"disabled"} aria-label="Registra no relógio"></td>
     <td class="center"><input type="checkbox" class="kr-ck" data-k="online" ${p.online?"checked":""} ${rh?"":"disabled"} aria-label="Pode usar o ponto online"></td>
     <td><div class="kr-dias ${p.online?"":"off"}">${KR_DIAS_ABR.map(([n,l,t])=>`<button type="button" class="kr-dia ${dias.includes(n)?"on":""}" data-d="${n}" title="${t}" ${rh&&p.online?"":"disabled"}>${l}</button>`).join("")}</div>${p.online&&!dias.length?`<div class="sub" style="color:var(--crit)">Nenhum dia marcado: o online fica bloqueado.</div>`:""}${p.online&&!p.intranet?`<div class="sub" style="color:var(--crit)">Sem perfil ligado na intranet: não consegue usar.</div>`:""}</td>
     <td class="sub">Relógio: ${p.dias_relogio_30||0} dia(s)<br>Online: ${p.dias_online_30||0} dia(s)</td>
-    <td class="right">${p.definido?`<span class="kr-pill kr-good">Definido</span>`:`<span class="kr-pill kr-warn">Não definido</span>`}</td></tr>`; }).join("")||`<tr><td colspan="6"><div class="empty">Ninguém encontrado.</div></td></tr>`}</tbody></table></div>
-  <p class="sub" style="margin-top:10px">Cada alteração é salva na hora. Quem ainda não foi definido registra só no relógio. Em dia que não está marcado, o ponto online recusa o registro e avisa a pessoa para usar o relógio. O horário da batida online é sempre o do servidor, e cada uma gera um comprovante numerado.</p>`;
+    <td class="right">${p.definido?`<span class="kr-pill kr-good">Definido</span>`:`<span class="kr-pill kr-warn">Não definido</span>`}</td></tr>`; }).join("")||`<tr><td colspan="7"><div class="empty">Ninguém encontrado.</div></td></tr>`}</tbody></table></div>
+  <p class="sub" style="margin-top:10px">Cada alteração é salva na hora. Quem marcar "Não bate ponto" (diretores, gestores, PJ) não aparece como sem registro, não entra no saldo do mês e não recebe alerta de ponto no Argos. Quem ainda não foi definido registra só no relógio. Em dia que não está marcado, o ponto online recusa o registro e avisa a pessoa para usar o relógio. O horário da batida online é sempre o do servidor, e cada uma gera um comprovante numerado.</p>`;
   const qi=box.querySelector("#krgQ"); qi.oninput=()=>{ q=qi.value; const pos=qi.selectionStart; pinta(); const x=box.querySelector("#krgQ"); x.focus(); x.setSelectionRange(pos,pos); };
   box.querySelector("#krgF").onchange=e=>{ f=e.target.value; pinta(); };
   if(rh) box.querySelectorAll("tr[data-krg]").forEach(tr=>{ const p=P.find(x=>x.id===tr.dataset.krg); if(!p) return;
+   const ob=tr.querySelector(".kr-obr"); if(ob) ob.onchange=async()=>{ const v=ob.value; ob.disabled=true;
+     try{ await crmRpc("kronos_registro",{p:{acao:"obrigacao",colaborador:p.id,obrigado:v}}); p.obrigado=v===""?null:v==="true"; p.registra_ponto=p.obrigado==null?p.escala_registra!==false:p.obrigado; p.definido=true;
+       crmToast(p.nome.split(" ")[0]+(p.registra_ponto?": bate ponto":": não bate ponto")); }
+     catch(e){ crmToast("Não salvou: "+crmErro(e)); } pinta(); };
    tr.querySelectorAll(".kr-ck").forEach(c=>c.onchange=()=>{ p[c.dataset.k]=c.checked; if(c.dataset.k==="online"&&c.checked&&!(p.dias_online||[]).length) p.dias_online=[5]; salvar(p); });
    tr.querySelectorAll(".kr-dia").forEach(b=>b.onclick=()=>{ const n=+b.dataset.d, s=new Set(p.dias_online||[]); if(s.has(n)) s.delete(n); else s.add(n); p.dias_online=[...s].sort((a,b)=>a-b); salvar(p); }); }); };
  pinta();
