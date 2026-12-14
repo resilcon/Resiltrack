@@ -571,19 +571,38 @@ TELAS.geral = async c => {
     <div class="card"><h3>Alertas recentes</h3>${(d.alertas || []).slice(0, 6).map(a => `<div class="alerta"><span class="chip ${a.nivel}">${a.nivel === 'alto' ? 'alto' : a.nivel === 'atencao' ? 'atenção' : 'info'}</span><div><b style="font-weight:600">${esc(a.nome)}</b><div class="ajuda">${esc(a.texto)}</div></div></div>`).join('') || '<div class="vazio">Nenhum alerta no período.</div>'}</div>
     <div class="card s3"><h3>Ranking de utilização <small>programas e sites</small></h3>
       <div class="rec">${(d.recursos || []).map((r, i) => `<div class="it" data-rec="${esc(r.recurso || '')}" style="cursor:pointer" title="Ver detalhe de ${esc(r.recurso || '')}"><div class="pos">${i + 1}º · ${CAT[r.categoria] || r.categoria}</div><b>${esc(r.recurso || '(sem nome)')}</b><div class="t">${H(r.seg)}</div><div class="ajuda">${P(r.seg / (k.captadas || 1) * 100)} · ${N(r.pessoas)} pessoas</div></div>`).join('') || '<div class="vazio">Sem dados.</div>'}</div></div>
-    <div class="card s3"><h3>Ranking de colaboradores <small><button class="btn peq" id="csv-p">Exportar</button></small></h3>${tabPessoas(pes)}</div>
+    <div class="card s3"><h3>Ranking de colaboradores <small>
+        <select class="inp" id="rk-dias"><option value="0">Período do filtro</option><option value="1">1 dia</option><option value="7">7 dias</option><option value="30">30 dias</option></select>
+        <input class="inp" type="date" id="rk-ate" value="${S.ate}" title="Último dia do período"> <button class="btn peq" id="csv-p">Exportar</button></small></h3>
+      <div class="ajuda" id="rk-per" style="margin:-4px 0 10px"></div><div id="rk-tab">${tabPessoas(pes)}</div></div>
   </div>`;
   c.querySelectorAll('[data-emp]').forEach(el => el.onclick = () => abrirCliente(el.dataset.emp));
   c.querySelectorAll('.rec .it[data-rec]').forEach(el => el.onclick = () => abrirUsoDetalhe(el.dataset.rec));
   c.querySelectorAll('[data-ir]').forEach(el => el.onclick = () => { S.aba = el.dataset.ir; pintar(); });
   $('#l-score').onclick = e => { e.preventDefault(); explicarScore(); };
-  $('#csv-p').onclick = () => csv('argos_colaboradores', COLS_P, pes);
+  let rk = pes;
+  const perTxt = (de, ate) => { const n = Math.round((new Date(ate) - new Date(de)) / 864e5) + 1;
+    return `Medindo ${de === ate ? 'o dia ' + dataBR(de) : 'de ' + dataBR(de) + ' a ' + dataBR(ate)} (${n} ${n === 1 ? 'dia' : 'dias'}) · ${N(rk.length)} pessoas · horas somadas no período`; };
+  $('#rk-per').textContent = perTxt(S.de, S.ate);
+  const recarregarRk = async () => {
+    const n = +$('#rk-dias').value, ate = $('#rk-ate').value || S.ate;
+    const de = n ? addDias(ate, -(n - 1)) : S.de, ateF = n ? ate : S.ate;
+    if (!n) $('#rk-ate').value = S.ate;
+    $('#rk-per').textContent = 'Carregando...';
+    try { rk = await rpc('pessoas', Object.assign(params(), {de, ate: ateF}), 'argos_visao') || []; }
+    catch (e) { $('#rk-per').textContent = 'Não foi possível carregar: ' + (e.message || e); return; }
+    $('#rk-tab').innerHTML = tabPessoas(rk); $('#rk-per').textContent = perTxt(de, ateF);
+  };
+  $('#rk-dias').onchange = recarregarRk;
+  $('#rk-ate').onchange = () => { if (+$('#rk-dias').value === 0) $('#rk-dias').value = '1'; recarregarRk(); };
+  $('#csv-p').onclick = () => csv('argos_colaboradores', COLS_P, rk);
 };
 let COLS_P;
 function tabPessoas(pes) {
   COLS_P = [
     {t:'Colaborador', f:x => `<b style="white-space:nowrap">${esc(x.nome)}</b><div class="ajuda">${esc(x.depto)}</div>`, v:x => x.nome, x:x => x.nome},
-    {t:'Atividade', f:x => `<div style="min-width:90px"><b>${P(x.atividade_pct)}</b>${pbar([[x.produtivo, COR.produtivo], [x.neutro, COR.neutro], [x.distracao, COR.distracao], [x.ocioso, COR.ocioso]])}</div>`, v:x => x.atividade_pct, x:x => x.atividade_pct},
+    {t:'Produtividade', d:'Tempo produtivo sobre o tempo em uso do computador', f:x => `<div style="min-width:90px"><b>${P(x.produtivo_pct)}</b>${pbar([[x.produtivo_pct || 0, COR.produtivo], [100 - (x.produtivo_pct || 0), 'var(--card2)']], 100)}</div>`, v:x => x.produtivo_pct, x:x => x.produtivo_pct},
+    {t:'Atividade', d:'Tempo em uso do computador sobre a jornada do período (passa de 100% quando a pessoa trabalha mais que a jornada)', f:x => `<div style="min-width:90px"><b>${P(x.atividade_pct)}</b>${pbar([[x.produtivo, COR.produtivo], [x.neutro, COR.neutro], [x.distracao, COR.distracao], [x.ocioso, COR.ocioso]])}</div>`, v:x => x.atividade_pct, x:x => x.atividade_pct},
     {t:'Captadas', n:1, d:'Tempo com o computador em uso', f:x => H(x.captadas), v:x => x.captadas},
     {t:'Produtivas', n:1, f:x => H(x.produtivo), v:x => x.produtivo},
     {t:'Neutras', n:1, f:x => H(x.neutro), v:x => x.neutro},
@@ -642,7 +661,7 @@ TELAS.vivo = async c => {
 
 TELAS.pessoas = async c => {
   const d = await rpc('home', params());
-  c.innerHTML = `<div class="card"><h3>Colaboradores <small>clique para ver o detalhe · <button class="btn peq" id="csv">Exportar</button></small></h3>${tabPessoas(d.pessoas || [])}</div>`;
+  c.innerHTML = `<div class="card"><h3>Colaboradores <small>clique para ver o detalhe · <button class="btn peq" id="csv">Exportar</button></small></h3><div class="ajuda" style="margin:-4px 0 10px">Medindo ${S.de === S.ate ? 'o dia ' + dataBR(S.de) : 'de ' + dataBR(S.de) + ' a ' + dataBR(S.ate)}, horas somadas no período. Troque o período no filtro do topo.</div>${tabPessoas(d.pessoas || [])}</div>`;
   $('#csv').onclick = () => csv('argos_colaboradores', COLS_P, d.pessoas || []);
 };
 
@@ -1571,6 +1590,7 @@ function demo(acao, p) {
   const pes = NOMES.map(pessoa);
   const sum = k => pes.reduce((a, x) => a + x[k], 0);
   if (acao === 'filtros') return {admin: true, editor: true, jornada_min: 528, deptos: [...new Set(DEP)].map((d, i) => ({id: 'd' + i, nome: d})), colaboradores: NOMES.map((n, i) => ({id: 'c' + i, nome: n}))};
+  if (acao === 'pessoas') return pes;
   if (acao === 'geral') {
     const fim = new Date(S.ate + 'T12:00'), n = Math.max(7, dias);
     const dd = Array.from({length: Math.min(31, n)}, (_, i) => { const t = new Date(fim); t.setDate(fim.getDate() - (Math.min(31, n) - 1 - i)); return t.toISOString().slice(0, 10); });
