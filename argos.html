@@ -401,7 +401,7 @@ function barrasEmpilhadas(serie, chaves, op = {}) {
   if (!serie.length) return '<div class="vazio">Sem dados.</div>';
   const W = op.w || 900, Hh = op.h || 190, top = 34, larg = (W - 10) / serie.length, bw = Math.max(6, Math.min(56, larg * 0.62));
   const tot = d => chaves.reduce((a, k) => a + (d[k[0]] || 0), 0);
-  const max = Math.max(...serie.map(tot), 0.01), imax = serie.map(tot).indexOf(max);
+  const maxD = Math.max(...serie.map(tot), 0.01), imax = serie.map(tot).indexOf(maxD), max = Math.max(maxD, op.ref || 0);
   const [pid, defs] = padraoListra();
   let s = `<svg viewBox="0 0 ${W} ${Hh + 22}" width="100%" style="height:${Hh + 22}px" preserveAspectRatio="none">${defs}`;
   serie.forEach((d, i) => {
@@ -420,6 +420,8 @@ function barrasEmpilhadas(serie, chaves, op = {}) {
     }
     if (serie.length <= 31 || i % Math.ceil(serie.length / 20) === 0) s += `<text x="${x + bw / 2}" y="${Hh + 16}" text-anchor="middle">${esc(op.rot ? op.rot(d) : i)}</text>`;
   });
+  if (op.ref && chaves.length > 1) { const yr = Hh - op.ref / max * (Hh - 12);
+    s += `<line x1="0" x2="${W}" y1="${yr}" y2="${yr}" stroke="var(--tinta)" stroke-opacity=".45" stroke-dasharray="5 5"/><text x="${W - 4}" y="${yr - 6}" text-anchor="end" style="font-weight:600">${esc(op.refRot || '')}</text>`; }
   return s + '</svg>';
 }
 // linha suave com pontos, área listrada e etiqueta lima no maior valor
@@ -490,8 +492,18 @@ TELAS.auditoria = async c => {
 };
 
 TELAS.geral = async c => {
-  const [d, ev] = await Promise.all([rpc('home', params()), rpc('evolucao', params({dias: 30}))]);
+  const [d, ev, vg0] = await Promise.all([rpc('home', params()), rpc('evolucao', params({dias: 30})), rpc('geral', params(), 'argos_visao').catch(() => null)]);
   const k = d.kpis || {}, pes = d.pessoas || [];
+  // nova visão geral: números por pessoa e por dia, comparados com a jornada
+  const vg = vg0 || {}, jorS = (vg.jornada_min || S.filtros.jornada_min || 480) * 60;
+  const pd = vg.pessoas_dia || pes.reduce((a, x) => a + (x.dias || 0), 0);
+  const ativo = (k.produtivo || 0) + (k.neutro || 0) + (k.distracao || 0), esperado = pd * jorS, saldo = ativo - esperado;
+  const porPD = v => pd ? (v || 0) / pd : 0, pctA = v => ativo ? (v || 0) / ativo * 100 : null;
+  const expediente = ativo + (k.ocioso || 0);
+  const diasG = (vg.dias || []).map(x => ({dia: x.dia, no: x.no_periodo, pessoas: x.pessoas,
+    produtivo: x.pessoas ? x.prod / x.pessoas / 3600 : 0, neutro: x.pessoas ? x.neu / x.pessoas / 3600 : 0, distracao: x.pessoas ? x.dis / x.pessoas / 3600 : 0}));
+  const ponto = c => `<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${c};margin-right:8px;vertical-align:middle"></i>`;
+  const sinal = v => `<span class="${v >= 0 ? 'sobe' : 'desce'}">${v >= 0 ? '+' : '-'}${H(Math.abs(v))}</span>`;
   $('#c-alertas').textContent = k.alertas || ''; $('#c-alertas').classList.toggle('oculto', !k.alertas);
   const totalDist = (k.produtivo || 0) + (k.neutro || 0) + (k.distracao || 0) + (k.ocioso || 0);
   const ent = pes.map(x => x.primeira).filter(Boolean).sort(), sai = pes.map(x => x.ultima).filter(Boolean).sort();
@@ -515,27 +527,38 @@ TELAS.geral = async c => {
         </div>
       </div>
     </div>
-    <div class="card"><h3>Atividade</h3><div class="acoes-c"><span class="circ" data-ir="pessoas">${IC.seta}</span></div>
-      <div class="leg-p">Horas trabalhadas nos últimos 7 dias</div>
-      <div class="grande">${Hd(sem.reduce((a, x) => a + x.tot, 0))}</div>
-      ${barrasEmpilhadas(sem, [['tot', 'var(--linha)']], {rot: x => semDia(x.dia), fmt: v => Hd(v), h: 170, w: 330})}</div>
-    <div class="card"><h3>Evolução do tempo produtivo</h3><div class="acoes-c"><span class="circ" data-ir="pessoas">${IC.seta}</span></div>
-      <div class="leg-p">Últimos 30 dias, horas produtivas somadas da equipe</div>
-      <div class="grande">${Hd(ev.reduce((a, x) => a + (x.produtivo || 0), 0))}</div>
-      ${linhaSuave(ev, 'produtivo', {rot: x => dataBR(x.dia), fmt: v => Hd(v), h: 180, w: 560})}</div>
-    <div class="card"><h3>Distribuição</h3>${donut([
-      {n:'Produtivo', v:k.produtivo, c:COR.produtivo}, {n:'Neutro', v:k.neutro, c:COR.neutro},
-      {n:'Distração', v:k.distracao, c:COR.distracao}, {n:'Longe da máquina', v:k.ocioso, c:COR.ocioso}],
-      P(totalDist ? ((k.produtivo || 0) + (k.neutro || 0) + (k.distracao || 0)) / totalDist * 100 : null), 'atividade')}</div>
+    <div class="card"><h3>Tempo trabalhado</h3><div class="acoes-c"><span class="circ" data-ir="pessoas">${IC.seta}</span></div>
+      <div class="leg-p">Média por pessoa, por dia, em uso no computador</div>
+      <div class="grande">${H(porPD(ativo))}</div>
+      <div class="ajuda" style="margin:4px 0 12px">jornada ${H(jorS)} · ${N(vg.pessoas || k.pessoas)} pessoas · ${N(pd)} dia(s)-pessoa</div>
+      ${pbar([[Math.min(ativo, esperado || ativo), 'var(--c-prod)'], [Math.max(0, esperado - ativo), 'var(--card2)']], Math.max(esperado, ativo))}
+      <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13px"><span>Total ${H(ativo)} de ${H(esperado)} esperadas</span><b>${P(esperado ? ativo / esperado * 100 : null)}</b></div>
+      <div class="ajuda" style="margin-top:6px">Diferença para a jornada: ${sinal(saldo)}</div></div>
+    <div class="card"><h3>Estatísticas por dia</h3><div class="acoes-c"><span class="circ" data-ir="pessoas">${IC.seta}</span></div>
+      <div class="leg-p">Média por pessoa em cada dia · linha tracejada = jornada (${H(jorS)})</div>
+      ${diasG.length ? barrasEmpilhadas(diasG, [['produtivo', COR.produtivo], ['neutro', COR.neutro], ['distracao', COR.distracao]],
+          {rot: x => semDia(x.dia) + ' ' + dataBR(x.dia).slice(0, 5), fmt: v => Hd(v), h: 200, w: 560, ref: jorS / 3600, refRot: 'jornada'})
+        : '<div class="vazio">Rode o SQL argos_visao_geral para ver este gráfico.</div>'}
+      <div class="ajuda" style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px;align-items:center"><span>${ponto(COR.produtivo)}Produtivo</span><span>${ponto(COR.neutro)}Neutro</span><span>${ponto(COR.distracao)}Distração</span></div></div>
+    <div class="card"><h3>Resumo</h3>${donut([
+      {n:'Produtivo', v:k.produtivo, c:COR.produtivo}, {n:'Neutro', v:k.neutro, c:COR.neutro}, {n:'Distração', v:k.distracao, c:COR.distracao}],
+      P(pctA(k.produtivo)), 'produtivo')}
+      <div class="ajuda" style="margin-top:12px">Em uso ${P(expediente ? ativo / expediente * 100 : null)} do expediente · longe da máquina ${H(k.ocioso)}</div></div>
     <div class="card"><h3>Tempo com clientes</h3><div class="acoes-c"><span class="circ" data-ir="clientes">${IC.seta}</span></div>
       <div class="leg-p">No período, somando a equipe</div>
       <div class="grande" style="margin-bottom:12px">${H(k.cliente)}</div>
       ${(d.top_clientes || []).slice(0, 5).map(x => `<div class="pilula-val" style="cursor:pointer" data-emp="${esc(x.empresa_id)}"><span class="rot" title="${esc(x.nome)}">${esc(x.nome)}</span><div class="fx"><i style="width:${x.seg / totCli * 100}%"></i><span>${P(x.seg / totCli * 100)} · ${H(x.seg)}</span></div></div>`).join('') || '<div class="vazio">Nenhum cliente identificado ainda.</div>'}</div>
     <div class="s3 grid g4">
-      ${kpi('Atividade', P(k.atividade_pct), `${dif(k.atividade_pct, k.ant_atividade_pct) || '0'} p.p. · tempo em uso sobre a jornada`)}
-      ${kpi('Score médio', k.score == null ? '-' : N(k.score), `${N(k.pessoas)} pessoas · <a href="#" id="l-score">como calcula</a>`)}
-      ${kpi('Longe da máquina no expediente', H(k.ocioso), `intervalo batido ${H(k.intervalo)} · fora do ponto ${H(k.fora_do_ponto)}`)}
-      ${kpi('Teclas e cliques', N((k.teclas || 0) + (k.cliques || 0)), `${N(k.teclas)} teclas · ${N(k.cliques)} cliques`)}
+      ${kpi(ponto(COR.produtivo) + 'Produtivas', P(pctA(k.produtivo)), `${H(porPD(k.produtivo))} por pessoa/dia · total ${H(k.produtivo)}`)}
+      ${kpi(ponto(COR.neutro) + 'Neutras', P(pctA(k.neutro)), `${H(porPD(k.neutro))} por pessoa/dia · total ${H(k.neutro)}`)}
+      ${kpi(ponto(COR.distracao) + 'Distrações', P(pctA(k.distracao)), `${H(porPD(k.distracao))} por pessoa/dia · total ${H(k.distracao)}`)}
+      ${kpi(ponto(COR.ocioso) + 'Longe da máquina', P(expediente ? (k.ocioso || 0) / expediente * 100 : null), `${H(porPD(k.ocioso))} por pessoa/dia · intervalo batido ${H(k.intervalo)}`)}
+    </div>
+    <div class="s3 grid g4">
+      ${kpi('Computadores', vg.pcs ? `${N(vg.pcs.com_dados)} <small style="font-size:20px">de ${N(vg.pcs.total)}</small>` : N(k.pessoas), 'com o Argos registrando no período')}
+      ${kpi('Programas', vg.apps ? N(vg.apps.n) : '-', vg.apps ? `${H(vg.apps.seg)} · ${P(ativo ? vg.apps.seg / ativo * 100 : null)} do tempo em uso` : '')}
+      ${kpi('Sites e sistemas web', vg.sites ? N(vg.sites.n) : '-', vg.sites ? `${H(vg.sites.seg)} · ${P(ativo ? vg.sites.seg / ativo * 100 : null)} do tempo em uso` : '')}
+      ${kpi('Score médio', k.score == null ? '-' : N(k.score), `atividade ${P(k.atividade_pct)} da jornada · <a href="#" id="l-score">como calcula</a>`)}
     </div>
     <div class="card s2"><h3>Performance por departamento <small>produtivo, atual x período anterior</small></h3>
       ${tabela([
@@ -1498,6 +1521,15 @@ function demo(acao, p) {
   const pes = NOMES.map(pessoa);
   const sum = k => pes.reduce((a, x) => a + x[k], 0);
   if (acao === 'filtros') return {admin: true, editor: true, jornada_min: 528, deptos: [...new Set(DEP)].map((d, i) => ({id: 'd' + i, nome: d})), colaboradores: NOMES.map((n, i) => ({id: 'c' + i, nome: n}))};
+  if (acao === 'geral') {
+    const fim = new Date(S.ate + 'T12:00'), n = Math.max(7, dias);
+    const dd = Array.from({length: Math.min(31, n)}, (_, i) => { const t = new Date(fim); t.setDate(fim.getDate() - (Math.min(31, n) - 1 - i)); return t.toISOString().slice(0, 10); });
+    return {jornada_min: 528, pessoas: pes.length, pessoas_dia: pes.length * dias,
+      dias: dd.map((x, i) => { const fds = [0, 6].includes(new Date(x + 'T12:00').getDay()), q = fds ? 2 : pes.length;
+        return {dia: x, pessoas: q, prod: q * rnd(5.2, 7.2, i) * 3600, neu: q * rnd(.3, .8, i + 3) * 3600, dis: q * rnd(0, .3, i + 5) * 3600, oci: 0, cli: 0, no_periodo: x >= S.de}; }),
+      apps: {n: 48, seg: sum('captadas') * .52}, sites: {n: 131, seg: sum('captadas') * .48}, pcs: {total: 14, com_dados: pes.length},
+      top: REC.slice(0, 6).map((r, i) => ({recurso: r[0], site: [1, 4].includes(i), seg: sum('captadas') * rnd(.04, .16, i)}))};
+  }
   if (acao === 'home') {
     const deps = {}; pes.forEach(x => { (deps[x.depto] = deps[x.depto] || []).push(x); });
     return {kpis: {pessoas: pes.length, captadas: sum('captadas'), produtivo: sum('produtivo') + sum('extras_prod'), neutro: sum('neutro'), distracao: sum('distracao'), ocioso: sum('ocioso'), cliente: sum('cliente'), intervalo: sum('intervalo'), fora_do_ponto: sum('fora_do_ponto'), teclas: sum('teclas'), cliques: sum('cliques'), alertas: 4,
