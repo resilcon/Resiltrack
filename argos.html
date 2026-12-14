@@ -482,14 +482,51 @@ TELAS.auditoria = async c => {
       box.innerHTML = `<div class="card"><h3>Resposta</h3>
         <p style="font-size:15px;line-height:1.6;margin:6px 0">${esc(data.resposta || 'Sem resposta.')}</p>
         ${(data.destaques && data.destaques.length) ? `<div style="margin-top:8px">${data.destaques.map(d => `<div class="alerta"><span class="chip atencao">atenção</span><div>${esc(d)}</div></div>`).join('')}</div>` : ''}
-        <div class="ajuda" style="margin-top:8px">${N(data.total || linhas.length)} ação(ões) encontrada(s).</div></div>
-      <div class="card"><h3>Ações encontradas</h3>${tabela(cols, linhas, {vazio:'Nenhuma ação para esse filtro no período.'})}</div>`;
+        <div class="ajuda" style="margin-top:8px">${N(data.total || linhas.length)} ação(ões) no servidor${data.argos ? ` · Argos de ${dataBR(data.argos.periodo.de)} a ${dataBR(data.argos.periodo.ate)}${data.argos.pessoa ? ' · ' + esc(data.argos.pessoa.nome) : ''}${data.argos.cliente ? ' · cliente ' + esc(data.argos.cliente.nome) : (data.argos.cliente_pedido ? ' · cliente "' + esc(data.argos.cliente_pedido) + '" não encontrado no cadastro' : '')}` : ''}.</div></div>
+      ${auArgosHTML(data.argos)}
+      <div class="card" style="margin-top:14px"><h3>Ações no servidor <small>criar, alterar, excluir, mover, renomear</small></h3>${tabela(cols, linhas, {vazio:'Nenhuma ação no servidor para esse filtro no período.'})}</div>`;
+      box.querySelectorAll('[data-arq]').forEach(el => el.onclick = () => abrirArquivo(+el.dataset.arq));
     } catch (e) { box.innerHTML = `<div class="card vazio">Não foi possível buscar: ${esc(e.message || e)}</div>`; }
   };
   c.querySelector('#au-b').onclick = perguntar;
   c.querySelector('#au-q').addEventListener('keydown', e => { if (e.key === 'Enter') perguntar(); });
   c.querySelectorAll('.au-ex').forEach(b => b.onclick = () => { c.querySelector('#au-q').value = b.textContent; perguntar(); });
 };
+
+// quadros do Argos na busca com IA: tempo, programas, clientes, tarefas do G-Click, arquivos e respostas do pop-up
+function auArgosHTML(g) {
+  if (!g) return '';
+  const t = g.tempo || {}, tt = g.tarefas_total || {};
+  const card = (tit, sub, html) => `<div class="card" style="margin-top:14px"><h3>${tit}${sub ? ` <small>${sub}</small>` : ''}</h3>${html}</div>`;
+  return `<div class="grid g4" style="margin-top:14px">
+      ${kpi('Em uso no computador', H(t.em_uso), `${N(t.dias)} dia(s)${t.pessoas > 1 ? ' · ' + N(t.pessoas) + ' pessoas' : ''} · longe da máquina ${H(t.longe)}`)}
+      ${kpi('Produtivo', P(t.em_uso ? t.produtivo / t.em_uso * 100 : null), `${H(t.produtivo)} · neutro ${H(t.neutro)} · distração ${H(t.distracao)}`)}
+      ${kpi('Com clientes', H(t.com_cliente), `${N((g.clientes || []).length)} cliente(s) identificados`)}
+      ${kpi('Tarefas no G-Click', N(tt.lancamentos), `${H(tt.seg)} lançadas`)}</div>
+    ${(g.por_dia || []).length > 1 ? card('Dia a dia', 'tempo em uso, produtivo e horário da primeira e da última atividade',
+      tabela([{t:'Dia', f:x => dataBR(x.dia), v:x => x.dia}, {t:'Em uso', n:1, f:x => H(x.em_uso), v:x => x.em_uso}, {t:'Produtivo', n:1, f:x => H(x.produtivo), v:x => x.produtivo},
+        {t:'Primeira', n:1, f:x => x.primeira || '-', v:x => x.primeira}, {t:'Última', n:1, f:x => x.ultima || '-', v:x => x.ultima}], g.por_dia)) : ''}
+    <div class="grid g2" style="margin-top:0">
+      ${card('Programas e sites', 'tempo no período',
+        tabela([{t:'Programa ou site', f:x => `<b>${esc(x.recurso || '')}</b>${x.cliente_principal ? `<div class="ajuda">${esc(x.cliente_principal)}</div>` : ''}`, v:x => x.recurso},
+          {t:'Tempo', n:1, f:x => H(x.seg), v:x => x.seg}, {t:'Categoria', f:x => `<span class="chip ${x.categoria || ''}">${CAT[x.categoria] || esc(x.categoria || '')}</span>`, v:x => x.categoria},
+          {t:'Dias', n:1, f:x => N(x.dias), v:x => x.dias}], g.programas || [], {vazio: 'O Argos não registrou uso do computador nesse período.'}))}
+      ${card('Clientes', 'tempo ligado a cada cliente',
+        tabela([{t:'Cliente', f:x => `<b>${esc(x.nome || '')}</b>${x.programas ? `<div class="ajuda">${esc(x.programas)}</div>` : ''}`, v:x => x.nome},
+          {t:'Tempo', n:1, f:x => H(x.seg), v:x => x.seg}], g.clientes || [], {vazio: 'Nenhum cliente identificado nesse período.'}))}</div>
+    ${card('Tarefas lançadas no G-Click', `${N(tt.lancamentos)} lançamentos · ${H(tt.seg)}`,
+      tabela([{t:'Tarefa', f:x => `<b>${esc(x.tarefa || '')}</b><div class="ajuda">${esc(x.departamento || '')}${x.pessoas ? ' · ' + esc(x.pessoas) : ''}</div>`, v:x => x.tarefa},
+        {t:'Cliente', f:x => esc(x.cliente || ''), v:x => x.cliente || ''}, {t:'Vezes', n:1, f:x => N(x.vezes), v:x => x.vezes},
+        {t:'Tempo', n:1, f:x => H(x.seg), v:x => x.seg}, {t:'Última', n:1, f:x => dataBR(x.ultima), v:x => x.ultima}], g.tarefas || [], {vazio: 'Nenhuma tarefa lançada no G-Click para esse filtro.'}))}
+    ${card('Arquivos abertos', `${N(g.arquivos_total)} no período${g.arquivos_total > (g.arquivos || []).length ? ', mostrando os ' + N((g.arquivos || []).length) + ' mais recentes' : ''} · clique para o detalhe`,
+      tabela([{t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando}, {t:'Quem', f:x => esc(x.pessoa || ''), v:x => x.pessoa},
+        {t:'Arquivo ou pasta', f:x => `<span data-arq="${x.id}" style="cursor:pointer"><b>${esc(x.nome || '')}</b><div class="ajuda" style="word-break:break-all">${esc(x.caminho || '')}</div></span>`, v:x => x.nome},
+        {t:'Cliente', f:x => x.cliente ? esc(x.cliente) : '<span class="ajuda">não identificado</span>', v:x => x.cliente || ''}], g.arquivos || [], {vazio: 'Nenhum arquivo aberto registrado.'}))}
+    ${(g.respostas || []).length ? card('Respostas do pop-up', '"o que você estava fazendo?"',
+      tabela([{t:'Quando', f:x => `${dataHoraBR(x.inicio)} às ${horaBR(x.fim)}`, v:x => x.inicio}, {t:'Quem', f:x => esc(x.pessoa || ''), v:x => x.pessoa},
+        {t:'Atividade', f:x => `<b>${esc(x.atividade || '')}</b>${x.com ? `<div class="ajuda">com ${esc(x.com)}</div>` : ''}${x.suporte ? `<div class="ajuda">suporte ${esc(x.suporte)}: ${esc(x.motivo || '')}</div>` : ''}`, v:x => x.atividade},
+        {t:'Cliente', f:x => esc(x.cliente || ''), v:x => x.cliente || ''}], g.respostas)) : ''}`;
+}
 
 TELAS.geral = async c => {
   const [d, ev, vg0] = await Promise.all([rpc('home', params()), rpc('evolucao', params({dias: 30})), rpc('geral', params(), 'argos_visao').catch(() => null)]);
