@@ -1046,6 +1046,50 @@ Object.assign(IC, {
 ABAS.splice(ABAS.findIndex(a => a[0] === 'alertas'), 0, ['tarefas','Tarefas'], ['classificar','Classificação'], ['bloqueio','Horário e bloqueio'], ['tela','Tela e acesso remoto']);
 Object.assign(TITULOS, {tarefas:'Mesma tarefa, colaboradores diferentes', classificar:'O que é produtivo, neutro ou improdutivo', bloqueio:'Horário de uso e bloqueio', tela:'Tela ao vivo e acesso remoto'});
 
+// ---------- v0.10: categorias, PIN de pausa e respostas do pop-up ----------
+IC.perfis = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.7-3.3 3.1-5 6-5s5.3 1.7 6 5"/><rect x="15" y="10" width="6" height="5" rx="1.2"/><path d="M16.3 10V8.6a1.7 1.7 0 0 1 3.4 0V10"/></svg>';
+ABAS.splice(ABAS.findIndex(a => a[0] === 'alertas'), 0, ['perfis','Categorias e pausas']);
+TITULOS.perfis = 'Categorias, pausa com PIN e o que cada um estava fazendo';
+const rpcP = (acao, p) => rpc(acao, p, 'argos_perfis');
+const CAT_NOME = {colaborador:'Colaborador', gestor:'Gestor', diretor:'Diretor'};
+const CAT_REGRA = {colaborador:'não pausa · recebe a pergunta', gestor:'pausa com PIN · recebe a pergunta', diretor:'pausa com PIN · sem pergunta'};
+TELAS.perfis = async c => {
+  if (DEMO) { c.innerHTML = '<div class="card vazio">No modo demonstração esta tela não tem dados.</div>'; return; }
+  let d; try { d = await rpcP('listar', {}); } catch (e) {
+    c.innerHTML = /argos_perfis/.test(e.message) ? '<div class="card vazio">Falta rodar o argos_v0.10_categorias_pausa.sql no Supabase.</div>' : `<div class="card vazio">${esc(e.message)}</div>`; return; }
+  const P = d.pessoas || [], ed = !!d.editar, R = d.respostas || [], Z = d.pausas || [];
+  const pausadosAgora = P.filter(p => p.pausado_ate).length;
+  c.innerHTML = `<div class="grid g4">${kpi('Gestores e diretores', N(P.filter(p => p.categoria !== 'colaborador').length), 'podem pausar com PIN')}${kpi('Pausados agora', N(pausadosAgora), pausadosAgora ? 'assunto confidencial' : '&nbsp;')}${kpi('Respostas em 30 dias', N(P.reduce((a, p) => a + (+p.respostas_30d || 0), 0)), 'o que estavam fazendo')}${kpi('Sem resposta em 30 dias', N(P.reduce((a, p) => a + (+p.sem_resposta_30d || 0), 0)), 'fecharam ou ignoraram')}</div>
+  <div class="card" style="margin-top:14px"><h3>Pessoas <small>${ed ? 'a categoria vale na hora para o Argos de cada computador' : 'só administradores mudam'}</small></h3>
+   ${tabela([{t:'Colaborador', f:p => `<b>${esc(p.nome)}</b><div class="ajuda">${esc(p.depto || '')}</div>`, v:p => p.nome},
+     {t:'Categoria', f:p => ed ? `<select class="pf-cat" data-id="${p.colaborador_id}">${['colaborador','gestor','diretor'].map(k => `<option value="${k}" ${p.categoria === k ? 'selected' : ''}>${CAT_NOME[k]}</option>`).join('')}</select><div class="ajuda">${CAT_REGRA[p.categoria] || ''}</div>` : `${CAT_NOME[p.categoria] || p.categoria}<div class="ajuda">${CAT_REGRA[p.categoria] || ''}</div>`, v:p => p.categoria},
+     {t:'PIN', f:p => p.categoria === 'colaborador' && !p.pin ? '<span class="ajuda">-</span>' : (p.pin ? `<span class="chip produtivo">criado</span>${p.pin_bloqueado ? ' <span class="chip recusado">bloqueado 15 min</span>' : ''}<div class="ajuda">${dataHoraBR(p.pin_em)}${p.pin_por ? ' · definido por ' + esc(p.pin_por) : ''}</div>` : '<span class="chip">ainda não criou</span><div class="ajuda">cria na primeira pausa</div>'), v:p => p.pin ? 1 : 0},
+     {t:'Pausa', f:p => p.pausado_ate ? `<span class="chip info">pausado até ${horaBR(p.pausado_ate)}</span>` : (p.pausas_30d ? `${N(p.pausas_30d)} em 30 dias<div class="ajuda">${N(p.minutos_30d)} min no total</div>` : '<span class="ajuda">-</span>'), v:p => p.minutos_30d || 0},
+     {t:'Pergunta do pop-up', f:p => p.respostas_30d || p.sem_resposta_30d ? `${N(p.respostas_30d)} respondida(s)<div class="ajuda">${N(p.sem_resposta_30d)} sem resposta</div>` : '<span class="ajuda">-</span>', v:p => p.respostas_30d || 0},
+     {t:'', f:p => ed && p.categoria !== 'colaborador' ? `<span style="white-space:nowrap"><button class="btn peq pf-def" data-id="${p.colaborador_id}">Trocar PIN</button>${p.pin ? ` <button class="btn peq pf-zer" data-id="${p.colaborador_id}">Zerar</button>` : ''}</span>` : ''}], P, {vazio: 'Ninguém com o Argos ainda.',
+     depois: t => {
+       t.querySelectorAll('.pf-cat').forEach(sel => sel.onchange = async () => { try { await rpcP('categoria', {colaborador_id: sel.dataset.id, categoria: sel.value}); aviso('Categoria salva.'); pintar(); } catch (e) { aviso(e.message); } });
+       t.querySelectorAll('.pf-zer').forEach(b => b.onclick = async () => { const p = P.find(x => x.colaborador_id === b.dataset.id);
+         if (!confirm(`Zerar o PIN de ${p.nome}? Na próxima pausa ele cria um PIN novo.`)) return;
+         try { await rpcP('pin_zerar', {colaborador_id: p.colaborador_id}); aviso('PIN zerado.'); pintar(); } catch (e) { aviso(e.message); } });
+       t.querySelectorAll('.pf-def').forEach(b => b.onclick = async () => { const p = P.find(x => x.colaborador_id === b.dataset.id);
+         const pin = prompt(`Novo PIN de ${p.nome} (4 a 6 números). Passe para ele pessoalmente.`, ''); if (pin === null) return;
+         if (!/^[0-9]{4,6}$/.test(pin)) return aviso('O PIN precisa ter de 4 a 6 números.');
+         try { await rpcP('pin_definir', {colaborador_id: p.colaborador_id, pin}); aviso('PIN trocado.'); pintar(); } catch (e) { aviso(e.message); } }); }})}
+   <p class="ajuda">Gestor e diretor pausam pelo ícone do Argos perto do relógio do Windows: 10 min, 30 min, 1 hora ou 2 horas, com o PIN pessoal. A pausa termina sozinha. Nesse tempo a linha do tempo mostra "Assunto confidencial", sem programa, título nem cliente, e conta como produtivo. 5 PINs errados bloqueiam por 15 minutos.</p></div>
+  <div class="grid g2" style="margin-top:14px">
+   <div class="card"><h3>O que estavam fazendo <small><button class="btn peq" id="pf-csv">Exportar</button></small></h3>${tabela(COLS_RESP, R, {vazio: 'Nenhuma resposta ainda.'})}
+    <p class="ajuda">A pergunta aparece quando a pessoa volta depois de 10 min ou mais fora da mesa (sem bater ponto no meio) ou quando trabalha 15 min sem cliente identificado. A resposta liga o tempo ao cliente e, no caso de fora da mesa, faz o tempo contar como trabalho.</p></div>
+   <div class="card"><h3>Pausas recentes</h3>${tabela([{t:'Quem', f:x => esc(x.nome), v:x => x.nome}, {t:'Início', f:x => dataHoraBR(x.inicio), v:x => x.inicio}, {t:'Até', f:x => horaBR(x.fim) + (x.retomada ? ' <span class="ajuda">(retomou antes)</span>' : ''), v:x => x.fim}, {t:'Escolhido', n:1, f:x => x.minutos >= 60 ? (x.minutos / 60) + ' h' : x.minutos + ' min', v:x => x.minutos}], Z, {vazio: 'Nenhuma pausa ainda.'})}</div>
+  </div>`;
+  $('#pf-csv').onclick = () => csv('argos_o_que_estavam_fazendo', COLS_RESP, R);
+};
+const COLS_RESP = [{t:'Quem', f:x => `<b>${esc(x.nome)}</b>`, v:x => x.nome, x:x => x.nome},
+  {t:'Período', f:x => `${dataHoraBR(x.inicio)} a ${horaBR(x.fim)}<div class="ajuda">${x.motivo === 'fora' ? 'fora da mesa' : 'sem cliente identificado'}</div>`, v:x => x.inicio, x:x => `${x.inicio} a ${x.fim}`},
+  {t:'Atividade', f:x => `${esc(x.atividade || '')}${x.com ? `<div class="ajuda">com ${esc(x.com)}</div>` : ''}${x.suporte ? `<div class="ajuda">suporte: ${esc(x.suporte)} · ${esc(x.suporte_motivo || '')}</div>` : ''}`, v:x => x.atividade, x:x => [x.atividade, x.com ? 'com ' + x.com : '', x.suporte ? 'suporte ' + x.suporte + ': ' + (x.suporte_motivo || '') : ''].filter(Boolean).join(' · ')},
+  {t:'Cliente', f:x => esc(x.cliente || ''), v:x => x.cliente || '', x:x => x.cliente || ''}];
+
+
 const rpcR = (acao, p) => rpc(acao, p, 'argos_remoto');
 const rpcT = (acao, p) => rpc(acao, p, 'argos_tarefas');
 const rpcC = (acao, p) => rpc(acao, p, 'argos_admin_v6');
