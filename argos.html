@@ -1169,7 +1169,8 @@ const maqDe = id => ((MAQ || []).find(p => p.colaborador_id === id)?.computadore
 const podeRemoto = () => !!S.filtros.admin || !!S.filtros.remoto;
 
 TELAS.tela = async c => {
-  const [pes, ses] = await Promise.all([maquinas(true), rpcR('sessoes', {}).catch(e => { if (/permiss/.test(e.message)) return null; throw e; })]);
+  const [pes, ses, ver] = await Promise.all([maquinas(true), rpcR('sessoes', {}).catch(e => { if (/permiss/.test(e.message)) return null; throw e; }),
+    DEMO ? Promise.resolve(null) : rpc('listar', {}, 'argos_versoes').catch(() => null)]);
   if (ses === null) { c.innerHTML = '<div class="card vazio">Você não tem permissão para tela ao vivo e acesso remoto. Peça ao administrador a permissão "argos_remoto".</div>'; return; }
   const lista = pes.flatMap(p => (p.computadores || []).map(m => ({...m, nome: p.nome, depto: p.depto, colaborador_id: p.colaborador_id})));
   c.innerHTML = `<div class="grid g4">${kpi('Computadores', N(lista.length))}${kpi('Prontos para conectar', N(lista.filter(m => m.controle).length), 'Argos Controle ligado agora')}${kpi('Sessões hoje', N(ses.filter(s => (s.quando || '').slice(0, 10) === hoje()).length))}${kpi('Bloqueados pela TI', N(lista.filter(m => m.bloqueado_ti).length), N(ses.filter(s => s.status === 'recusado').length) + ' acesso(s) recusado(s) no histórico')}</div>
@@ -1182,9 +1183,24 @@ TELAS.tela = async c => {
                     t.querySelectorAll('.ace').forEach(b => b.onclick = () => abrirTela(lista.find(m => m.id === b.dataset.id), 'controlar'));
                     ligarBloq(t, lista, () => pintar()); }})}
    <p class="ajuda">Ver tela: só olhar, sem mexer. Acessar: usar mouse e teclado. Durante o expediente o acesso pede aceite do colaborador; com o computador bloqueado ou fora do horário entra direto. Enquanto durar, uma faixa no topo da tela do colaborador avisa quem está conectado.<br><b>Bloquear</b> deixa a tela vermelha e o Windows bloqueado até alguém clicar em Desbloquear, mesmo se a pessoa desligar a internet ou reiniciar o computador.</p></div>
+  ${ver ? cardVersoes(ver) : ''}
   <div class="card" style="margin-top:14px"><h3>Histórico de sessões <small><button class="btn peq" id="csv">Exportar</button></small></h3>${tabela(COLS_SES, ses, {vazio: 'Nenhuma sessão ainda.'})}</div>`;
   $('#csv').onclick = () => csv('argos_sessoes_remotas', COLS_SES, ses);
 };
+// v0.9: atualização automática (o serviço de cada máquina consulta de hora em hora e se atualiza sozinho)
+function cardVersoes(v) {
+  const M = v.maquinas || [], atual = v.atual || '-', ok = M.filter(m => m.atualizada).length;
+  const recente = m => m.visto_em && Date.now() - new Date(m.visto_em) < 3 * 864e5;
+  return `<div class="card" style="margin-top:14px"><h3>Atualização automática <small>versão liberada: <b>${esc(atual)}</b> · ${N(ok)} de ${N(M.length)} computador(es) em dia · cada computador confere de hora em hora</small></h3>
+   ${tabela([{t:'Computador', f:m => `<b>${esc(m.hostname)}</b><div class="ajuda">${esc(m.nome || '')}</div>`, v:m => m.hostname},
+     {t:'Versão', f:m => esc(m.versao || '-'), v:m => m.versao || ''},
+     {t:'Situação', f:m => m.atualizada ? '<span class="chip produtivo">em dia</span>' : `<span class="chip recusado">desatualizado</span>${m.ultimo_erro ? `<div class="ajuda">${esc(m.ultimo_erro)}</div>` : ''}`, v:m => m.atualizada ? 1 : 0},
+     {t:'Modo', f:m => m.servico ? 'serviço protegido' : '<span class="ajuda">sem serviço (instalado sem senha de administrador)</span>', v:m => m.servico ? 1 : 0},
+     {t:'Visto por último', f:m => `${dataHoraBR(m.visto_em)}${recente(m) ? '' : ' <span class="ajuda">(desligado há dias?)</span>'}`, v:m => m.visto_em}], M, {vazio: 'Nenhum computador com o Argos 0.9 ou mais novo ainda.'})}
+   ${(v.eventos || []).length ? `<details style="margin-top:10px"><summary class="ajuda" style="cursor:pointer">Histórico de atualizações</summary>${tabela([{t:'Quando', f:e => dataHoraBR(e.em), v:e => e.em}, {t:'Computador', f:e => esc(e.hostname), v:e => e.hostname},
+     {t:'Versão', f:e => `${esc(e.de || '')} → ${esc(e.para || '')}`, v:e => e.para}, {t:'Resultado', f:e => `<span class="chip ${e.estado === 'ok' ? 'produtivo' : e.estado === 'aplicando' ? '' : 'recusado'}">${({ok:'atualizado', aplicando:'aplicando', erro:'falhou', revertido:'voltou à anterior'})[e.estado] || esc(e.estado)}</span>${e.erro ? `<div class="ajuda">${esc(e.erro)}</div>` : ''}`, v:e => e.estado}], v.eventos)}</details>` : ''}
+   <p class="ajuda">A versão nova chega sozinha em até 1 hora para os computadores ligados. Se der problema ao subir, o Argos volta sozinho para a versão anterior e não tenta de novo a mesma versão.</p></div>`;
+}
 const COLS_SES = [{t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando, x:x => x.quando}, {t:'Colaborador', f:x => `<b>${esc(x.colaborador || '')}</b><div class="ajuda">${esc(x.hostname || '')}</div>`, v:x => x.colaborador || '', x:x => x.colaborador},
   {t:'Tipo', f:x => x.modo === 'controlar' ? 'acesso remoto' : 'tela ao vivo', v:x => x.modo, x:x => x.modo}, {t:'Quem pediu', f:x => esc(x.pedido_por), v:x => x.pedido_por, x:x => x.pedido_por},
   {t:'Aceite', f:x => x.exige_aceite ? 'pedido' : 'direto', v:x => x.exige_aceite ? 1 : 0, x:x => x.exige_aceite}, {t:'Duração', n:1, f:x => x.segundos != null ? H(x.segundos) : '-', v:x => x.segundos || 0, x:x => x.segundos},
