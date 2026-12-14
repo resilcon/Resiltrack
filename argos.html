@@ -707,7 +707,13 @@ TELAS.recursos = async c => {
 };
 
 TELAS.arquivos = async c => {
-  let l = await rpc('arquivos', params({limite: 1000}));
+  const rpcA = (acao, extra) => rpc(acao, params(Object.assign({limite: 1000}, extra || {})), 'argos_arquivos');
+  let busca = '';
+  const carregar = async () => {
+    const [l, r] = await Promise.all([rpcA('lista', {busca}), rpcA('resumo', {busca})]);
+    return {l, r: r || {}};
+  };
+  let {l, r} = await carregar();
   const cols = [
     {t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando, x:x => x.quando},
     {t:'Colaborador', f:x => esc(x.pessoa), v:x => x.pessoa},
@@ -715,12 +721,56 @@ TELAS.arquivos = async c => {
     {t:'Arquivo ou pasta', f:x => `<b>${esc(x.nome)}</b><div class="ajuda" style="word-break:break-all">${esc(x.caminho)}</div>`, v:x => x.nome, x:x => x.caminho},
     {t:'Cliente', f:x => x.cliente ? esc(x.cliente) : '<span class="ajuda">não identificado</span>', v:x => x.cliente || '', x:x => x.cliente},
     {t:'Depto. da pasta', f:x => esc(x.depto_pasta || ''), v:x => x.depto_pasta || ''}];
-  const porExt = {}; l.forEach(x => { const k = x.pasta ? 'pasta' : (x.ext || '?'); porExt[k] = (porExt[k] || 0) + 1; });
-  c.innerHTML = `<div class="grid g4">${kpi('Arquivos e pastas abertos', N(l.length))}${kpi('Com cliente identificado', N(l.filter(x => x.cliente).length), P(l.length ? l.filter(x => x.cliente).length / l.length * 100 : null))}${kpi('Clientes diferentes', N(new Set(l.map(x => x.cliente).filter(Boolean)).size))}${kpi('Tipos mais abertos', Object.entries(porExt).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => esc(e[0])).join(', ') || '-')}</div>
-  <div class="card" style="margin-top:14px"><h3>Auditoria de arquivos <small><input class="inp busca" id="ba" placeholder="Buscar no caminho"> <button class="btn peq" id="csv">Exportar Excel</button></small></h3><div id="ta">${tabela(cols, l)}</div></div>`;
-  $('#ba').onchange = async e => { l = await rpc('arquivos', params({limite: 1000, busca: e.target.value})); $('#ta').innerHTML = tabela(cols, l); };
-  $('#csv').onclick = () => csv('argos_arquivos', cols, l);
+  const pintarA = () => {
+    const tipos = (r.tipos || []).slice(0, 3).map(t => `${esc(t.tipo)} ${N(t.n)}`).join(' · ');
+    c.innerHTML = `<div class="grid g4">
+      ${kpi('Aberturas no período', N(r.total), `${N(r.arquivos)} arquivos (${N(r.distintos)} diferentes) · ${N(r.pastas)} pastas · ${N(r.pessoas)} pessoas`)}
+      ${kpi('Com cliente identificado', P(r.total ? r.com_cliente / r.total * 100 : null), `${N(r.com_cliente)} de ${N(r.total)} aberturas`)}
+      ${kpi('Clientes diferentes', N(r.clientes), (r.top_clientes || []).slice(0, 2).map(x => esc(x.nome)).join(' · ') || '&nbsp;')}
+      ${kpi('Tipos mais abertos', esc((r.tipos || [])[0]?.tipo || '-'), tipos)}</div>
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card"><h3>Clientes com mais arquivos abertos</h3>${(r.top_clientes || []).map(x => `<div class="pilula-val"><span class="rot" title="${esc(x.nome)}">${esc(x.nome)}</span><div class="fx"><i style="width:${r.total ? x.n / r.total * 100 : 0}%"></i><span>${N(x.n)} aberturas</span></div></div>`).join('') || '<div class="vazio">Nenhum cliente identificado no período.</div>'}</div>
+      <div class="card"><h3>Quem mais abriu arquivos</h3>${(r.top_pessoas || []).map(x => `<div class="pilula-val"><span class="rot" title="${esc(x.nome)}">${esc(x.nome)}</span><div class="fx"><i style="width:${r.total ? x.n / r.total * 100 : 0}%"></i><span>${N(x.n)} · ${P(x.n ? (x.n - x.sem_cliente) / x.n * 100 : null)} com cliente</span></div></div>`).join('') || '<div class="vazio">Nada no período.</div>'}</div></div>
+    <div class="card" style="margin-top:14px"><h3>Auditoria de arquivos <small><input class="inp busca" id="ba" placeholder="Buscar no caminho" value="${esc(busca)}"> <button class="btn peq" id="csv">Exportar Excel</button></small></h3>
+      <p class="ajuda">${r.total > l.length ? `Mostrando as ${N(l.length)} aberturas mais recentes de ${N(r.total)} no período. Use a busca ou um período menor para achar as outras.` : `${N(l.length)} aberturas no período.`} Clique numa linha para ver o detalhe.</p>
+      <div id="ta">${tabela(cols, l, {clique: x => abrirArquivo(x.id)})}</div></div>`;
+    $('#ba').onchange = async e => { busca = e.target.value.trim(); ({l, r} = await carregar()); pintarA(); };
+    $('#csv').onclick = () => csv('argos_arquivos', cols, l);
+  };
+  pintarA();
 };
+
+async function abrirArquivo(id) {
+  gNav(() => abrirArquivo(id));
+  abrirGaveta(`<div class="cab"><h2>Arquivo aberto</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div><div class="vazio">Carregando...</div>`);
+  let d;
+  try { d = await rpc('detalhe', {id}, 'argos_arquivos'); }
+  catch (e) { $('#gpn').innerHTML = `<div class="cab"><h2>Arquivo aberto</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div><div class="vazio">Não foi possível carregar: ${esc(e.message || e)}</div>`; return; }
+  const a = d.arquivo || {}, pe = d.pessoa || {}, pc = d.computador || {}, cl = d.cliente;
+  const cnpj = v => { const x = String(v || '').replace(/\D/g, ''); return x.length === 14 ? x.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5') : x; };
+  $('#gpn').innerHTML = `<div class="cab"><h2 style="word-break:break-all">${esc(a.nome || '')}</h2><button class="btn" onclick="fecharGaveta()">Fechar</button></div>
+  <div class="grid g4">
+    ${kpi('Quando', horaBR(a.quando), dataHoraBR(a.quando))}
+    ${kpi('Quem', esc((pe.nome || '').split(' ')[0] || '-'), `${esc(pe.nome || '')}${pe.depto ? ' · ' + esc(pe.depto) : ''}`)}
+    ${kpi('Tipo', a.pasta ? 'pasta' : esc(a.ext || '?'), a.depto_pasta ? 'pasta do depto. ' + esc(a.depto_pasta) : '&nbsp;')}
+    ${kpi('Aberturas', N(d.outras_vezes_total), 'deste arquivo nos últimos 90 dias')}</div>
+  <div class="card" style="margin-top:14px"><h3>Onde está <small><button class="btn peq" id="cp-cam">Copiar caminho</button></small></h3>
+    <div style="word-break:break-all;font-family:ui-monospace,Consolas,monospace;font-size:13px">${esc(a.caminho || '')}</div>
+    <div class="ajuda" style="margin-top:8px">Pasta: ${esc(a.pasta_pai || '')}</div>
+    <div class="ajuda" style="margin-top:4px">Computador ${esc(pc.hostname || '-')}${pc.usuario ? ' · usuário do Windows ' + esc(pc.usuario) : ''}</div></div>
+  <div class="card" style="margin-top:14px"><h3>Cliente</h3>${cl ? `<b>${esc(cl.nome)}</b><div class="ajuda">CNPJ ${esc(cnpj(cl.cnpj))}</div>` : '<div class="vazio">O Argos não identificou o cliente pelo caminho deste arquivo.</div>'}</div>
+  <div class="card" style="margin-top:14px"><h3>O que ${esc((pe.nome || 'a pessoa').split(' ')[0])} fazia no computador <small>de 5 min antes a 15 min depois</small></h3>
+    ${tabela([{t:'Início', f:x => horaBR(x.inicio), v:x => x.inicio}, {t:'Tempo', n:1, f:x => H(x.seg), v:x => x.seg},
+      {t:'Programa ou site', f:x => x.ocioso ? '<span class="ajuda">longe da máquina</span>' : `<b>${esc(x.recurso || '')}</b><div class="ajuda" style="word-break:break-all">${esc(x.titulo || '')}</div>`, v:x => x.recurso || ''},
+      {t:'Categoria', f:x => x.ocioso ? '' : `<span class="chip ${x.categoria || ''}">${CAT[x.categoria] || esc(x.categoria || '')}</span>`, v:x => x.categoria || ''},
+      {t:'Cliente', f:x => esc(x.cliente || ''), v:x => x.cliente || ''}], d.atividade || [], {vazio: 'O Argos não registrou atividade nesse horário.'})}</div>
+  <div class="card" style="margin-top:14px"><h3>Outros arquivos abertos perto desse horário <small>15 min antes ou depois</small></h3>
+    ${tabela([{t:'Quando', f:x => horaBR(x.quando), v:x => x.quando}, {t:'Arquivo ou pasta', f:x => `<b>${esc(x.nome)}</b><div class="ajuda" style="word-break:break-all">${esc(x.caminho)}</div>`, v:x => x.nome},
+      {t:'Cliente', f:x => x.cliente ? esc(x.cliente) : '<span class="ajuda">não identificado</span>', v:x => x.cliente || ''}], d.vizinhos || [], {clique: x => abrirArquivo(x.id), vazio: 'Nenhum outro arquivo nesse intervalo.'})}</div>
+  <div class="card" style="margin-top:14px"><h3>Outras vezes que este arquivo foi aberto <small>últimos 90 dias</small></h3>
+    ${tabela([{t:'Quando', f:x => dataHoraBR(x.quando), v:x => x.quando}, {t:'Quem', f:x => esc(x.pessoa), v:x => x.pessoa}], d.outras_vezes || [], {clique: x => abrirArquivo(x.id), vazio: 'Só foi aberto esta vez.'})}</div>`;
+  $('#cp-cam').onclick = () => { navigator.clipboard?.writeText(a.caminho || '').then(() => aviso('Caminho copiado.'), () => {}); };
+}
 
 TELAS.extras = async c => {
   const l = await rpc('extras', params()), ed = S.filtros.editor;
