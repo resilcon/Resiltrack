@@ -112,6 +112,37 @@ body.espelho,body.espelho *{cursor:default}
 .s-elo blockquote.longo{font-size:44px}
 #stage.op .s-elo blockquote{font-size:52px}
 #stage.op .s-elo blockquote.longo{font-size:38px}
+/* 2.3: elogio com o print do cliente ao lado */
+.s-elo.com-print{flex-direction:row;align-items:center;gap:64px;padding:56px 64px}
+.s-elo.com-print::after{display:none}
+.s-elo .elo-txt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;height:100%}
+.s-elo .elo-par{font-family:"Urbanist",system-ui,sans-serif;font-weight:700;font-size:40px;color:#F2B84B;margin:30px 0 0}
+.s-elo .elo-nome{font-family:"Urbanist",system-ui,sans-serif;font-weight:900;font-size:92px;line-height:1;margin:6px 0 0;overflow-wrap:anywhere}
+.s-elo .elo-dep{font-size:32px;font-weight:600;color:rgba(255,255,255,.85);margin-top:14px}
+.s-elo .elo-de{display:block;align-self:flex-start;max-width:100%;line-height:1.3;margin-top:22px;padding:10px 26px;border-radius:26px;background:rgba(255,255,255,.16);font-size:30px;font-weight:600}
+.s-elo .elo-de b{font-weight:800;color:#FFD36A}
+.s-elo.on .elo-de{animation:elosobe .7s .9s both}
+.s-elo .elo-msg{font-size:34px;line-height:1.38;margin:34px 0 0;padding-left:30px;border-left:7px solid var(--sand);color:#fff;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;white-space:pre-line}
+.s-elo .elo-print{flex:none;width:44%;height:100%;display:flex;align-items:center;justify-content:center}
+.s-elo .elo-print div{width:100%;height:100%;border-radius:28px;background:#fff center/contain no-repeat;box-shadow:0 24px 70px rgba(0,0,0,.28);border:14px solid #fff}
+#stage.op .s-elo .elo-nome{font-size:76px}
+#stage.op .s-elo .elo-msg{font-size:30px;-webkit-line-clamp:7}
+#stage.op .s-elo .elo-print{width:46%}
+/* 2.3: animação de parabéns no elogio */
+.s-elo .elo-conf{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:hidden}
+.s-elo .elo-conf i{position:absolute;top:-50px;border-radius:3px;opacity:0;animation:elofall linear forwards}
+.s-elo .elo-conf b{position:absolute;color:#FFD36A;opacity:0;animation:eloestrela 2.4s ease-out forwards;text-shadow:0 0 18px rgba(255,211,106,.8)}
+@keyframes elofall{0%{transform:translateY(-60px) rotate(0);opacity:1}100%{transform:translateY(1150px) rotate(720deg);opacity:.85}}
+@keyframes eloestrela{0%{transform:scale(0) rotate(-40deg);opacity:0}25%{transform:scale(1.25) rotate(10deg);opacity:1}60%{opacity:1}100%{transform:scale(.6) rotate(30deg);opacity:0}}
+@keyframes elopop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes elosobe{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes elodesliza{from{transform:translateX(120px) rotate(4deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes elobrilho{0%,100%{text-shadow:0 0 0 rgba(255,211,106,0)}50%{text-shadow:0 0 34px rgba(255,211,106,.75)}}
+.s-elo.on .elo-par{animation:elosobe .6s .2s both}
+.s-elo.on .elo-nome{transform-origin:left center;animation:elopop .9s .45s both,elobrilho 2.6s 1.5s 2 ease-in-out}
+.s-elo.on .elo-dep,.s-elo.on .elo-msg{animation:elosobe .7s 1s both}
+.s-elo.on .elo-print{animation:elodesliza .9s .7s both}
+.s-elo.on .who{animation:elosobe .7s .8s both}
 .who{display:flex;align-items:center;gap:26px}
 .av{flex:none;width:112px;height:112px;border-radius:50%;display:grid;place-items:center;font-family:"Urbanist",system-ui,sans-serif;font-weight:800;font-size:44px;background:#fff;color:var(--petrol)}
 .who b{display:block;font-size:42px;font-family:"Urbanist",system-ui,sans-serif;font-weight:800}
@@ -1462,7 +1493,7 @@ function montarEscritorio(canvas){
 var CFG={
   url:"https://aumfhrqrnudmprvmvesb.supabase.co",
   chave:"sb_publishable_bDvvjpuVzD54iAlAHXMhmw_asJ0XMKF",
-  versao:"2.2",
+  versao:"2.3",
   buscaMs:20000,          // a cada 20 s pergunta ao banco
   filaVelhaSeg:180,       // fila sem atualizacao ha 3 min: esconde
   ligVelhaSeg:180,        // ligacoes sem atualizacao ha 3 min: esconde
@@ -1496,6 +1527,13 @@ function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"
 function agora(){return Date.now()+offset;}
 function norm(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase();}
 function palavras(s){return norm(s).split(/\s+/).filter(Boolean);}
+// 2.3: "ANA CAROLINA SILVA OLIVEIRA" -> "Ana Carolina"; "Daniele C O M Brito" -> "Daniele Brito"
+function nomeCurto(n){var p=String(n||"").trim().split(/\s+/).filter(function(w){return w.replace(/\./g,"").length>1;});
+  if(!p.length)return "";var cap=function(w){w=w.toLowerCase();return /^(da|de|do|das|dos|e)$/.test(w)?w:w.charAt(0).toUpperCase()+w.slice(1);};
+  var f=p.length>2&&/^(ana|maria|joao|joão|jose|josé|luiz|luis|luís)$/i.test(p[0])?[p[0],p[1]]:[p[0],p[p.length-1]];
+  if(p.length===1)f=[p[0]];return f.map(cap).join(" ");}
+// tira quebras de linha sobrando
+function limpaMsg(t){return String(t||"").replace(/\r/g,"").replace(/\n{3,}/g,"\n\n").trim();}
 function iniciais(n){var p=palavras(n);if(!p.length)return "";return (p[0][0]+(p.length>1?p[p.length-1][0]:"")).toUpperCase();}
 function hhmm(d){return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);}
 function idadeSeg(iso){if(!iso)return 1e9;var t=new Date(iso).getTime();return isNaN(t)?1e9:(agora()-t)/1000;}
@@ -1612,6 +1650,7 @@ function montaLista(){
   (FEED&&FEED.conteudos||[]).forEach(function(c){
     if((c.tipo||"")==="cliente_novo")return; // vira comemoracao em tela cheia, nao entra no rodizio
     var d=Math.min(60,Math.max(6,+c.duracao_seg||12))*1000;
+    if(c.tipo==="elogio")d=Math.max(d,c.imagem_url?20000:15000);
     out.push({tipo:c.tipo||"comunicado",id:c.id,dur:d,c:c,nome:(c.titulo||c.tipo||"").slice(0,80)});});
   if(!out.length)out.push({tipo:"vazio",id:"vazio",dur:30000,nome:"Sem conteúdo"});
   return out;}
@@ -1619,11 +1658,18 @@ function montaLista(){
 function htmlSlide(it){
   var c=it.c||{};
   if(it.tipo==="vazio")return '<div class="slide s-vazio"><div class="logo"></div><h2 class="num">'+hhmm(new Date(agora()))+'</h2><p>'+esc(FEED&&FEED.tela?FEED.tela.nome:"")+'</p></div>';
+  if(it.tipo==="elogio"&&c.imagem_url){
+    var q2=nomeCurto(c.destinatario||"");var d2=q2?deptoDoAgente(c.destinatario):"";var m2=limpaMsg(c.texto||"");
+    return '<div class="slide s-elo com-print"><div class="elo-txt"><div class="tag"><i></i>Elogio de cliente</div>'
+      +(q2?'<p class="elo-par">Parabéns,</p><h2 class="elo-nome">'+esc(q2)+'</h2>'+(d2?'<div class="elo-dep">'+esc(d2)+'</div>':""):'<h2 class="elo-nome">'+esc(c.titulo||"Elogio")+'</h2>')
+      +(c.elogiado_por?'<div class="elo-de">Elogio enviado por <b>'+esc(c.elogiado_por)+'</b></div>':"")
+      +(m2?'<p class="elo-msg">'+esc(m2.length>520?m2.slice(0,517)+"…":m2)+'</p>':"")+'</div>'
+      +'<div class="elo-print"><div style="background-image:url(\''+encodeURI(c.imagem_url).replace(/'/g,"%27")+'\')"></div></div></div>';}
   if(it.tipo==="elogio"){
-    var quem=c.destinatario||c.titulo||"";var dep=deptoDoAgente(quem);var txt=c.texto||c.titulo||"";
+    var quem=nomeCurto(c.destinatario||"")||c.titulo||"";var dep=c.destinatario?deptoDoAgente(c.destinatario):"";var txt=limpaMsg(c.texto||c.titulo||"");
     return '<div class="slide s-elo"><div class="tag"><i></i>'+esc(c.categoria&&c.categoria!=="elogios"?c.categoria:"Elogio")+'</div>'
       +'<blockquote class="'+(txt.length>220?"longo":"")+'">'+esc(txt.length>420?txt.slice(0,417)+"…":txt)+'</blockquote>'
-      +(quem?'<div class="who"><div class="av">'+esc(iniciais(quem))+'</div><div><b>'+esc(quem)+'</b>'+(dep?'<span>'+esc(dep)+'</span>':"")+'</div></div>':"")+'</div>';}
+      +(quem?'<div class="who"><div class="av">'+esc(iniciais(quem))+'</div><div><b>'+esc(quem)+'</b>'+(dep?'<span>'+esc(dep)+'</span>':"")+(c.elogiado_por?'<span>Elogio enviado por '+esc(c.elogiado_por)+'</span>':"")+'</div></div>':"")+'</div>';}
   if(it.tipo==="boas_vindas"){
     var nome=c.destinatario||c.titulo||"";
     return '<div class="slide s-bv"><div class="big">'+esc(iniciais(nome)||"Oi")+'</div><div><div class="tag"><i></i>Boas-vindas</div><h2>'+esc(nome)+'</h2>'
@@ -1648,10 +1694,26 @@ function exibe(it){
   else{
     $("esc").classList.remove("on");stage.classList.remove("cheia");
     var w=document.createElement("div");w.innerHTML=htmlSlide(it);slideEl=w.firstChild;main.appendChild(slideEl);
-    void slideEl.offsetWidth;slideEl.classList.add("on");}
+    void slideEl.offsetWidth;slideEl.classList.add("on");
+    if(it.tipo==="elogio")festaElogio(slideEl,it);}
   if(antigo){antigo.classList.remove("on");setTimeout(function(){if(antigo.parentNode)antigo.parentNode.removeChild(antigo);},900);}
   mostrado=it.nome;
   barras();
+}
+// 2.3: confete e estrelas toda vez que o elogio entra; som de aplausos só na primeira vez (elogio novo, até 2 h)
+var eloTocados=(function(){try{return JSON.parse(localStorage.getItem("irisElogio")||"{}");}catch(e){return {};}})();
+function festaElogio(el,it){
+  var cx=document.createElement("div");cx.className="elo-conf";var cores=["#F2B84B","#FFD36A","#E86F58","#ffffff","#7fd3e8","#2a9d8f"];
+  for(var i=0;i<46;i++){var c=document.createElement("i");c.style.left=(Math.random()*100)+"%";c.style.background=cores[i%cores.length];
+    c.style.width=(8+Math.random()*10)+"px";c.style.height=(12+Math.random()*14)+"px";
+    c.style.animationDuration=(2.8+Math.random()*2.2)+"s";c.style.animationDelay=(Math.random()*1.2)+"s";cx.appendChild(c);}
+  for(var j=0;j<9;j++){var b=document.createElement("b");b.textContent="\u2605";b.style.left=(6+Math.random()*50)+"%";b.style.top=(10+Math.random()*70)+"%";
+    b.style.fontSize=(34+Math.random()*46)+"px";b.style.animationDelay=(0.4+Math.random()*1.6)+"s";cx.appendChild(b);}
+  el.appendChild(cx);setTimeout(function(){if(cx.parentNode)cx.parentNode.removeChild(cx);},7000);
+  var c0=it.c||{},id=c0.id||it.id,ini=new Date(c0.inicia_em||0).getTime();
+  if(id&&!eloTocados[id]&&ini&&agora()-ini<7200000){eloTocados[id]=agora();
+    try{for(var k in eloTocados){if(eloTocados[k]<agora()-86400000)delete eloTocados[k];}localStorage.setItem("irisElogio",JSON.stringify(eloTocados));}catch(e){}
+    irisTocarSom("aplausos");}
 }
 var mostrado=null;
 function proximo(){
@@ -1818,8 +1880,17 @@ function irisTocarSom(chave,url){
   campainha:[[659,0,1.0],[523,0.55,1.5],[659,2.0,1.0],[523,2.55,1.6]],
   buzina:[[220,0,0.55,"sawtooth",0.38],[277,0,0.55,"sawtooth",0.3],[330,0,0.55,"sawtooth",0.2],
           [220,0.72,0.95,"sawtooth",0.38],[277,0.72,0.95,"sawtooth",0.3],[330,0.72,0.95,"sawtooth",0.2],
-          [440,1.78,0.45,"square",0.2],[554,1.84,0.6,"square",0.17],[660,1.9,0.7,"square",0.14]]
+          [440,1.78,0.45,"square",0.2],[554,1.84,0.6,"square",0.17],[660,1.9,0.7,"square",0.14]],
+  aplausos:[[523,0,0.18,"triangle",0.32],[659,0.16,0.18,"triangle",0.32],[784,0.32,0.18,"triangle",0.32],[1047,0.48,0.7,"triangle",0.36],
+            [784,0.48,0.7,"triangle",0.22],[659,0.48,0.7,"triangle",0.18]]
  };
+ if(chave==="aplausos"){ // palmas: rajadas curtas de ruído depois da fanfarra
+  try{ const n=ctx.sampleRate*0.06,buf=ctx.createBuffer(1,n,ctx.sampleRate),d=buf.getChannelData(0);
+   for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
+   for(let k=0;k<26;k++){const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),t=ctx.currentTime+1.2+k*0.11+Math.random()*0.06;
+    src.buffer=buf;f.type="bandpass";f.frequency.value=1200+Math.random()*900;g.gain.value=0.5*(1-k/30);src.connect(f);f.connect(g);g.connect(ctx.destination);src.start(t);}
+  }catch(e){}
+ }
  (P[chave]||P.padrao).forEach(x=>tom(x[0],x[1],x[2],x[3],x[4]));
  setTimeout(()=>{ try{ctx.close();}catch(e){} },5500);
 }
