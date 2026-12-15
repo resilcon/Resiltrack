@@ -376,7 +376,7 @@ async function abrirEmpresaNF(cnpj) {
   const busca = nova ? `<div class="card" style="margin:10px 0"><div class="cab"><h3>Buscar cliente</h3></div>
       <input type="search" id="eBusca" placeholder="Nome ou CNPJ do cliente no Mida$" style="width:100%;background:var(--card2);border:0;border-radius:10px;padding:9px 11px;font:inherit">
       <div id="eRes" class="mini" style="margin-top:6px">Digite pelo menos 3 letras. Também dá para preencher os campos direto.</div></div>` : "";
-  const svLista = () => servicos.length ? `<table class="tabela"><thead><tr><th>Serviço</th><th>Código nacional</th><th class="r">ISS</th><th></th></tr></thead><tbody>${servicos.map((s) => `<tr class="clic" data-sv="${esc(s.id)}"><td>${esc(s.apelido)}${s.padrao ? ' <span class="chip ok">padrão</span>' : ""}${s.ativo ? "" : ' <span class="chip ci">inativo</span>'}<div class="mini">${esc(s.descricao_padrao)}</div></td><td>${esc(s.codigo_tributacao_nacional || "–")}</td><td class="r">${((Number(s.aliquota_iss) || 0) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%${s.iss_retido ? "<div class='mini'>retido</div>" : ""}</td><td class="r"><span class="mini">editar</span></td></tr>`).join("")}</tbody></table>` : '<div class="vazio" style="padding:14px">Nenhum serviço cadastrado. Sem serviço a empresa não emite.</div>';
+  const svLista = () => servicos.length ? `<table class="tabela"><thead><tr><th>Serviço</th><th>Código nacional</th><th class="r">ISS</th><th></th></tr></thead><tbody>${servicos.map((s) => `<tr class="clic" data-sv="${esc(s.id)}"><td>${esc(s.apelido)}${s.padrao ? ' <span class="chip ok">padrão</span>' : ""}${s.ativo ? "" : ' <span class="chip ci">inativo</span>'}${s.classificacao ? (s.classificacao.ok ? ' <span class="chip ok" title="Item, NBS e classificação conferem com a tabela da Receita">confere com a Receita</span>' : ` <span class="chip al" title="${esc((s.classificacao.avisos || []).join(" "))}">revisar classificação</span>`) : ""}<div class="mini">${esc(s.descricao_padrao)}</div></td><td>${esc(s.codigo_tributacao_nacional || "–")}</td><td class="r">${((Number(s.aliquota_iss) || 0) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%${s.iss_retido ? "<div class='mini'>retido</div>" : ""}</td><td class="r"><span class="mini">editar</span></td></tr>`).join("")}</tbody></table>` : '<div class="vazio" style="padding:14px">Nenhum serviço cadastrado. Sem serviço a empresa não emite.</div>';
   // Abas da janela: cadastro da empresa e histórico das notas criadas para ela (só para empresa já habilitada).
   const abas = nova ? "" : `<div class="seg" id="eAbas" style="display:inline-flex;margin-top:4px">${[["cad", "Cadastro"], ["hist", "Notas emitidas"]].map(([k, n], i) => `<button type="button" class="${i ? "" : "on"}" data-eaba="${k}">${n}</button>`).join("")}</div>`;
   m.corpo.innerHTML = `${abas}<div id="eTabHist" style="display:none;margin-top:12px"></div><div id="eTabCad">${busca}<div class="duas" style="margin-top:10px"><div class="card"><div class="cab"><h3>Cadastro</h3></div>
@@ -536,20 +536,63 @@ function abrirServico(cnpj, s) {
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">${campoNF("sCod", "Código de tributação nacional", s.codigo_tributacao_nacional, "text", 'maxlength="6" placeholder="6 dígitos"')}${campoNF("sItem", "Item da LC 116", s.item_lista, "text", 'placeholder="17.01"')}${campoNF("sMun", "Código municipal (se houver)", s.codigo_municipal)}</div>
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${campoNF("sCnae", "CNAE", s.cnae)}${campoNF("sAliq", "Alíquota do ISS (%)", s.aliquota_iss != null ? (Number(s.aliquota_iss) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 4 }) : "", "text", 'placeholder="2 ou 5"')}</div>
     <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${campoNF("sNbs", "NBS (9 dígitos)", s.codigo_nbs, "text", 'maxlength="12" placeholder="ex.: 113031000"')}${seleNF("sTrib", "Tributação do ISS", [["1", "Tributável"], ["2", "Imunidade"], ["3", "Exportação de serviço"], ["4", "Não incidência"]], String(s.trib_issqn ?? 1))}</div>
+    <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px">${seleNF("sInd", "Indicador da operação (IBS/CBS)", [["", "Padrão do motor (100301)"]], "")}${seleNF("sCls", "Classificação tributária (IBS/CBS)", [["", "Padrão do motor (000001)"]], "")}</div>
+    <div id="sConf" style="margin:0 0 12px"></div>
     <div class="mini" style="margin-bottom:6px">No Simples (tudo pelo Simples) a alíquota não vai na nota: ela só é usada na prévia e quando o ISS é retido.</div>
     <label class="mini" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="sRet" ${s.iss_retido ? "checked" : ""}> ISS retido pelo tomador</label>
     <label class="mini" style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" id="sPad" ${s.padrao ? "checked" : ""}> Serviço padrão da empresa</label>
     <label class="mini" style="display:flex;gap:8px;align-items:center;margin:4px 0 14px"><input type="checkbox" id="sAtv" ${s.ativo ? "checked" : ""}> Ativo</label>
     <button class="btn-dest" id="sSalvar">Salvar serviço</button></div>`;
+  // Conferência ao vivo com a tabela oficial da Receita (item da lista nacional x NBS x indicador x classificação).
+  const q = (id) => m.fundo.querySelector("#" + id);
+  let ultima = null, tempo = null, seq = 0;
+  const opc = (lista, v, padrao) => `<option value="">${esc(padrao)}</option>` + lista.map(([k, n]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(k + " · " + n)}</option>`).join("");
+  const unicos = (arr, k, d) => { const vis = {}; return arr.filter((o) => !vis[o[k]] && (vis[o[k]] = 1)).map((o) => [o[k], o[d] || ""]); };
+  q("sInd").innerHTML = opc(s.c_ind_op ? [[s.c_ind_op, ""]] : [], s.c_ind_op || "", "Padrão do motor (100301)");
+  q("sCls").innerHTML = opc(s.c_class_trib ? [[s.c_class_trib, ""]] : [], s.c_class_trib || "", "Padrão do motor (000001)");
+  const desenharConf = (c) => {
+    const box = q("sConf");
+    if (!c) { box.innerHTML = ""; return; }
+    if (c.item && !q("sItem").value.trim()) q("sItem").value = c.item;
+    const indAtual = q("sInd").value, clsAtual = q("sCls").value;
+    const ops = c.opcoes || [];
+    if (ops.length) {
+      q("sInd").innerHTML = opc(unicos(ops, "cindop", "cindop_desc"), indAtual, "Padrão do motor (100301)");
+      q("sCls").innerHTML = opc(unicos(ops, "cclasstrib", "cclasstrib_desc"), clsAtual, "Padrão do motor (000001)");
+    }
+    const nbsSel = (c.nbs_permitidos || []).length && !c.nbs_ok
+      ? `<label class="mini" style="display:block;margin-top:8px">NBS aceitos pela Receita para o item ${esc(c.item)}<select id="sNbsLista" style="width:100%;margin-top:4px;background:#fff;border:0;border-radius:10px;padding:8px 10px;font:inherit"><option value="">Escolha para preencher o NBS</option>${c.nbs_permitidos.map((n) => `<option value="${esc(n.codigo)}">${esc(n.codigo + " · " + (n.descricao || ""))}</option>`).join("")}</select></label>` : "";
+    const sug = c.sugestao && !c.combinacao_ok ? `<button class="btn-dest" id="sUsarSug" style="margin-top:8px;padding:6px 12px;font-size:12.5px">Usar ${esc(c.sugestao.cindop)} / ${esc(c.sugestao.cclasstrib)}</button>` : "";
+    const titulo = c.item ? `Item ${esc(c.item)}${c.item_desc ? " · " + esc(c.item_desc) : ""}` : "";
+    box.innerHTML = c.ok
+      ? `<div class="aviso" style="background:#E3F4F1;color:#1d6f6a;margin:0"><b>Confere com a tabela da Receita.</b> ${titulo}${c.sugestao && !q("sInd").value && !q("sCls").value ? `<div style="margin-top:4px">Sem escolha, o motor usa ${esc(c.sugestao.cindop)} / ${esc(c.sugestao.cclasstrib)} (${esc(c.sugestao.cclasstrib_desc || "")}).</div>` : ""}</div>`
+      : `<div class="aviso" style="margin:0"><b>Confira antes de salvar.</b> ${titulo}<ul style="margin:6px 0 0 18px;padding:0">${(c.avisos || []).map((a) => `<li>${esc(a)}</li>`).join("")}</ul>${nbsSel}${sug}</div>`;
+    const l = q("sNbsLista"); if (l) l.onchange = () => { if (l.value) { q("sNbs").value = l.value; conferir(); } };
+    const b = q("sUsarSug"); if (b) b.onclick = (ev) => { ev.preventDefault(); q("sInd").innerHTML = opc(unicos(ops, "cindop", "cindop_desc"), c.sugestao.cindop, "Padrão do motor (100301)"); q("sCls").innerHTML = opc(unicos(ops, "cclasstrib", "cclasstrib_desc"), c.sugestao.cclasstrib, "Padrão do motor (000001)"); conferir(); };
+  };
+  const conferir = async () => {
+    const cod = q("sCod").value.replace(/\D/g, "");
+    if (cod.length !== 6) { ultima = null; desenharConf(null); return; }
+    const n = ++seq;
+    try {
+      const r = await motor({ acao: "classificacao_servico", codigo_tributacao_nacional: cod, codigo_nbs: q("sNbs").value.replace(/\D/g, ""), c_ind_op: q("sInd").value, c_class_trib: q("sCls").value });
+      if (n === seq) { ultima = r.classificacao; desenharConf(ultima); }
+    } catch (e) { if (n === seq) q("sConf").innerHTML = `<div class="mini">Não consegui conferir com a tabela da Receita agora (${esc(e.message)}).</div>`; }
+  };
+  const agendar = () => { clearTimeout(tempo); tempo = setTimeout(conferir, 450); };
+  q("sCod").oninput = agendar; q("sNbs").oninput = agendar; q("sInd").onchange = conferir; q("sCls").onchange = conferir;
+  conferir();
   m.fundo.querySelector("#sSalvar").onclick = async () => {
     const aliq = valNF(m, "sAliq");
     const dados = { apelido: valNF(m, "sApel"), descricao_padrao: valNF(m, "sDesc"), codigo_tributacao_nacional: valNF(m, "sCod"), item_lista: valNF(m, "sItem"), codigo_municipal: valNF(m, "sMun"),
       cnae: valNF(m, "sCnae"), aliquota_iss: aliq === "" ? "" : numBR(aliq) / 100, iss_retido: valNF(m, "sRet"), padrao: valNF(m, "sPad"), ativo: valNF(m, "sAtv"),
-      codigo_nbs: (valNF(m, "sNbs") || "").replace(/\D/g, ""), trib_issqn: Number(valNF(m, "sTrib") || 1) };
+      codigo_nbs: (valNF(m, "sNbs") || "").replace(/\D/g, ""), trib_issqn: Number(valNF(m, "sTrib") || 1),
+      c_ind_op: valNF(m, "sInd") || null, c_class_trib: valNF(m, "sCls") || null };
     if (dados.codigo_nbs && dados.codigo_nbs.length !== 9) { alert("O código NBS tem 9 dígitos (ex.: 1.1303.10.00 = 113031000)."); return; }
     if (!dados.apelido || !dados.descricao_padrao) { alert("Informe o nome e a descrição padrão."); return; }
     if (dados.codigo_tributacao_nacional && !/^\d{6}$/.test(dados.codigo_tributacao_nacional)) { alert("O código de tributação nacional tem 6 dígitos."); return; }
     if (dados.aliquota_iss !== "" && !(dados.aliquota_iss >= 0 && dados.aliquota_iss <= 0.05)) { alert("A alíquota do ISS vai de 0% a 5%."); return; }
+    if (ultima && !ultima.ok && !confirm("A tabela da Receita aponta problema neste serviço:\n\n- " + (ultima.avisos || []).join("\n- ") + "\n\nSalvar mesmo assim?")) return;
     const bt = m.fundo.querySelector("#sSalvar"); bt.disabled = true;
     try { await motor({ acao: "salvar_servico", cnpj, id: s.id || undefined, dados }); m.fechar(); abrirEmpresaNF(cnpj); }
     catch (err) { bt.disabled = false; alert(err.message); }
