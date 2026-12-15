@@ -992,7 +992,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.99 (Health Score com Hermes, Mida$ e Argos; propostas com o topo azul da Resilcon também no assinador online; painel da Central do Cliente sempre na versão mais nova; resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 4.00 (Íris TV: todos os comunicados, inclusive os da intranet, com tempo na tela e vezes por dia; Health Score com Hermes, Mida$ e Argos; propostas com o topo azul da Resilcon também no assinador online; painel da Central do Cliente sempre na versão mais nova; resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -10944,7 +10944,11 @@ function negNovoLigar(m){
 const _ICO_IRIS='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2.5" y="4.5" width="19" height="13" rx="2"/><path d="M8 20.5h8M12 17.5v3"/></svg>';
 let IRIS={aba:"telas",d:null,timer:null,al:null};
 const IRIS_FONTES={digisac_fila:["Chamados do WhatsApp (Digisac)",3],yeastar_ligacoes:["Ligações em andamento (Yeastar)",3],escritorio:["Escritório virtual",90]};
-const IRIS_TIPOS={comunicado:"Comunicado",elogio:"Elogio",boas_vindas:"Boas-vindas"};
+const IRIS_TIPOS={comunicado:"Comunicado",elogio:"Elogio",boas_vindas:"Boas-vindas",cliente_novo:"Cliente novo (tela cheia)"};
+// 4.00: categorias da intranet, para a lista única de comunicados
+const IRIS_CAT_INTRANET={novos_clientes:"Novo cliente",saida_clientes:"Saída de cliente",baixa_empresa:"Baixa de empresa",novo_colaborador:"Boas-vindas",institucional:"Institucional",rh_pessoas:"RH e pessoas",operacional:"Operacional",elogios:"Elogio",festas_comemoracoes:"Festas e comemorações"};
+const irisVigIntranet=i=>{ const ag=Date.now(); if(i.pausado) return ["Pausado nas TVs","warn"]; if(!i.ativo_intranet) return ["Desativado na intranet","warn"]; if(i.inicia_em&&new Date(i.inicia_em).getTime()>ag) return ["Agendado","info"]; if(i.expira_em&&new Date(i.expira_em).getTime()<=ag) return ["Encerrado","warn"]; return ["No ar","good"]; };
+const irisFreqTxt=(dur,vezes,padrao)=>`${dur}s na tela${padrao?" (padrão)":""}<div class="sub">${vezes?`até ${vezes}x por dia`:"todas as voltas do rodízio"}</div>`;
 const irisHa=s=>{ if(!s) return "nunca"; const m=Math.max(0,Math.round((Date.now()-new Date(s).getTime())/60000)); return m<1?"agora há pouco":m<60?`há ${m} min`:m<1440?`há ${Math.floor(m/60)} h`:`há ${Math.floor(m/1440)} d`; };
 const irisLink=c=>new URL("tv?"+encodeURIComponent(c),location.href).href;
 const irisLinkCurto=c=>(location.host||"resiltrack.resilcon.com.br")+"/tv?"+c;
@@ -10986,7 +10990,7 @@ function irisAoVivo(box){
 // ---------- TVs ----------
 function irisTelas(v,box){
  const T=IRIS.d.telas||[], ativas=T.filter(t=>t.ativa), noAr=ativas.filter(t=>t.no_ar).length;
- const C=(IRIS.d.conteudos||[]).filter(c=>irisVigencia(c)[0]==="No ar").length;
+ const C=(IRIS.d.conteudos||[]).filter(c=>irisVigencia(c)[0]==="No ar").length+(IRIS.d.intranet_itens||[]).filter(i=>irisVigIntranet(i)[0]==="No ar").length;
  box.innerHTML=`<div class="tiles kr-tiles kr-t4">${krTile("TVs no ar",`${noAr} de ${ativas.length}`,noAr===ativas.length&&ativas.length?"good":"warn")}${krTile("Comunicados no ar",C)}${krTile("Registros da intranet",(IRIS.d.intranet&&IRIS.d.intranet.registros)||0)}${krTile("Atualizado",crmDataHora(IRIS.d.agora).slice(-5))}</div>
  <div class="card" style="padding:0;overflow-x:auto;margin-top:14px"><table><thead><tr><th>TV</th><th>Situação</th><th>Na tela agora</th><th>Chamados que enxerga</th><th></th></tr></thead><tbody>
  ${T.map(t=>`<tr><td><b>${esc(t.nome)}</b>${t.central?` <span class="pill info">Central</span>`:""}${t.local?`<div class="sub">${esc(t.local)}</div>`:""}<div class="sub" style="font-family:ui-monospace,monospace">${esc(irisLinkCurto(t.codigo))}</div></td>
@@ -11020,19 +11024,46 @@ function irisTelaForm(v,t){ t=t||{nome:"",local:"",setores:[],mostra_fila:true,c
 
 // ---------- Comunicados ----------
 function irisConteudos(v,box){
- const C=IRIS.d.conteudos||[];
- box.innerHTML=`<div id="irisVisBox" style="margin-bottom:14px"></div><div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Comunicado</th><th>Situação</th><th>Onde aparece</th><th>Período</th><th></th></tr></thead><tbody>
- ${C.map(c=>{ const [st,cor]=irisVigencia(c); return `<tr><td><b>${esc(c.titulo)}</b><div class="sub">${esc(IRIS_TIPOS[c.tipo]||c.tipo)}${c.texto?" · "+esc(String(c.texto).slice(0,90))+(String(c.texto).length>90?"…":""):""}</div></td>
-  <td><span class="pill ${cor}">${st}</span><div class="sub">${c.duracao_seg}s na tela</div></td>
+ const C=IRIS.d.conteudos||[], I=IRIS.d.intranet_itens||[], ordem={"No ar":0,"Agendado":1};
+ const linhas=[...C.map(c=>({o:"rt",c,vig:irisVigencia(c),ini:c.inicia_em})),...I.map(i=>({o:"in",c:i,vig:irisVigIntranet(i),ini:i.inicia_em}))]
+  .sort((a,b)=>((ordem[a.vig[0]]??2)-(ordem[b.vig[0]]??2))||(new Date(b.ini||0)-new Date(a.ini||0)));
+ const lin=x=>{ const c=x.c,[st,cor]=x.vig;
+  if(x.o==="rt") return `<tr><td><b>${esc(c.titulo)}</b><div class="sub">${esc(IRIS_TIPOS[c.tipo]||c.tipo)}${c.texto?" · "+esc(String(c.texto).slice(0,90))+(String(c.texto).length>90?"…":""):""}</div></td>
+  <td><span class="pill info">Resiltrack</span></td><td><span class="pill ${cor}">${st}</span></td>
+  <td>${c.tipo==="cliente_novo"?`Tela cheia<div class="sub">uma vez, na chegada</div>`:irisFreqTxt(c.duracao_seg,c.vezes_dia)}</td>
   <td>${(c.setores&&c.setores.length)?c.setores.map(esc).join(", "):"Todas as TVs"}</td>
   <td style="white-space:nowrap">${crmDataHora(c.inicia_em)}<div class="sub">${c.expira_em?"até "+crmDataHora(c.expira_em):"sem data para sair"}</div></td>
-  <td class="right" style="white-space:nowrap"><button class="view-btn ghost" data-icp="${escAttr(c.id)}">${c.ativo?"Pausar":"Retomar"}</button> <button class="view-btn" data-ice="${escAttr(c.id)}">Editar</button></td></tr>`; }).join("")||`<tr><td colspan="5"><div class="empty">Nenhum comunicado cadastrado. Use o botão "Novo comunicado".</div></td></tr>`}
+  <td class="right" style="white-space:nowrap"><button class="view-btn ghost" data-icp="${escAttr(c.id)}">${c.ativo?"Pausar":"Retomar"}</button> <button class="view-btn" data-ice="${escAttr(c.id)}">Editar</button></td></tr>`;
+  const quem=c.categoria==="elogios"?[c.destinatario&&!/^(renato silva|toda a equipe)$/i.test(c.destinatario)?"Para "+c.destinatario:"Para toda a equipe",c.elogiado_por?"enviado por "+c.elogiado_por:""].filter(Boolean).join(", "):"";
+  return `<tr><td><b>${esc(c.titulo||"(sem título)")}</b><div class="sub">${esc(IRIS_CAT_INTRANET[c.categoria]||c.categoria||"Comunicado")}${quem?" · "+esc(quem):""}${c.imagem_url?" · com imagem":""}</div></td>
+  <td><span class="pill" style="background:#EEF3F5;color:#33505C">Intranet</span></td><td><span class="pill ${cor}">${st}</span></td>
+  <td>${irisFreqTxt(c.duracao_seg||c.duracao_padrao,c.vezes_dia,!c.duracao_seg)}</td><td>Todas as TVs</td>
+  <td style="white-space:nowrap">${crmDataHora(c.inicia_em)}<div class="sub">${c.expira_em?"até "+crmDataHora(c.expira_em):"sem data para sair"}</div></td>
+  <td class="right" style="white-space:nowrap"><button class="view-btn ghost" data-iip="${escAttr(c.origem_id)}">${c.pausado?"Retomar":"Pausar"}</button> <button class="view-btn" data-iie="${escAttr(c.origem_id)}">Ajustar</button></td></tr>`; };
+ box.innerHTML=`<div id="irisVisBox" style="margin-bottom:14px"></div><div class="card" style="padding:0;overflow-x:auto"><table><thead><tr><th>Comunicado</th><th>Origem</th><th>Situação</th><th>Tempo e frequência</th><th>Onde aparece</th><th>Período</th><th></th></tr></thead><tbody>
+ ${linhas.map(lin).join("")||`<tr><td colspan="7"><div class="empty">Nenhum comunicado. Use o botão "Novo comunicado" ou lance pela intranet.</div></td></tr>`}
  </tbody></table></div>
- <p class="sub" style="margin-top:10px">Os comunicados entram sozinhos no rodízio das TVs marcadas e saem na data definida. Elogios e avisos lançados na intranet aparecem nas TVs sem precisar cadastrar aqui.</p>`;
+ <p class="sub" style="margin-top:10px">Aqui aparecem os comunicados cadastrados no Resiltrack e os que vêm da intranet (elogios, novos clientes, avisos e os demais). Em cada um você define quantos segundos fica na tela e quantas vezes por dia passa em cada TV; sem limite, ele entra em todas as voltas do rodízio. As vezes do dia ficam espalhadas até as 18h. Os da intranet que saíram do ar continuam na lista por 3 dias.</p>`;
  box.querySelectorAll("[data-ice]").forEach(b=>b.onclick=()=>irisConteudoForm(v,C.find(c=>c.id===b.dataset.ice)));
  irisVisitasCard(v,box.querySelector("#irisVisBox"));
  box.querySelectorAll("[data-icp]").forEach(b=>b.onclick=async()=>{ const c=C.find(x=>x.id===b.dataset.icp); if(!c) return;
   try{ await crmRpc("iris_conteudo_salvar",{p:{...c,destaque:c.destaque||null,setores:c.setores||[],ativo:!c.ativo}}); crmToast(c.ativo?"Comunicado pausado.":"Comunicado de volta ao ar."); irisView(v,true); }catch(e){ crmToast("Não consegui alterar: "+crmErro(e)); } });
+ box.querySelectorAll("[data-iip]").forEach(b=>b.onclick=async()=>{ const i=I.find(x=>x.origem_id===b.dataset.iip); if(!i) return;
+  try{ await crmRpc("iris_intranet_ajustar",{p:{origem_id:i.origem_id,pausado:!i.pausado}}); crmToast(i.pausado?"De volta às TVs.":"Pausado nas TVs. Na intranet ele continua publicado."); irisView(v,true); }catch(e){ crmToast("Não consegui alterar: "+crmErro(e)); } });
+ box.querySelectorAll("[data-iie]").forEach(b=>b.onclick=()=>irisIntranetForm(v,I.find(x=>x.origem_id===b.dataset.iie)));
+}
+function irisIntranetForm(v,i){ if(!i) return;
+ crmModal("Íris TV · Comunicado da intranet",i.titulo||"Comunicado","",`<div class="crm-form">
+  <p class="sub crm-w2" style="margin:0">${esc(IRIS_CAT_INTRANET[i.categoria]||i.categoria||"Comunicado")} lançado na intranet. O texto e a imagem se mudam na intranet; aqui você controla só como ele passa nas TVs.</p>
+  <label class="crm-f"><span>Segundos na tela</span><input id="iiDur" type="number" min="5" max="120" placeholder="padrão ${i.duracao_padrao}s" value="${i.duracao_seg||""}"></label>
+  <label class="crm-f"><span>Vezes por dia em cada TV (vazio = sem limite)</span><input id="iiVez" type="number" min="1" max="200" value="${i.vezes_dia||""}"></label>
+  <label class="crm-f crm-w2 iris-linha"><input type="checkbox" id="iiPausa" ${i.pausado?"checked":""}> Pausado nas TVs (continua publicado na intranet)</label>
+ </div><div class="crm-pe" style="margin-top:14px"><button class="txt-btn" data-close2>Cancelar</button>${crmPri('id="iiOk">Salvar</button>')}</div>`);
+ const m=modal; m.querySelector("[data-close2]").onclick=closeModal;
+ m.querySelector("#iiOk").onclick=async()=>{ const dur=crmVal(m,"#iiDur"), vez=crmVal(m,"#iiVez");
+  if(dur&&(+dur<5||+dur>120)){ crmToast("Use de 5 a 120 segundos."); return; }
+  try{ await crmRpc("iris_intranet_ajustar",{p:{origem_id:i.origem_id,duracao_seg:dur||"",vezes_dia:vez||"",pausado:m.querySelector("#iiPausa").checked}}); closeModal(); crmToast("Ajuste salvo. As TVs pegam na próxima atualização."); irisView(v,true); }
+  catch(e){ crmToast("Não consegui salvar: "+crmErro(e)); } };
 }
 function irisConteudoForm(v,c){ const novo=!c; c=c||{tipo:"comunicado",titulo:"",texto:"",setores:[],duracao_seg:12,prioridade:0,ativo:true,destaque:null,inicia_em:new Date().toISOString(),expira_em:""};
  const dq=c.destaque||{};
@@ -11041,6 +11072,7 @@ function irisConteudoForm(v,c){ const novo=!c; c=c||{tipo:"comunicado",titulo:""
   <label class="crm-f crm-w2"><span>Texto (até 3 linhas ficam confortáveis de ler de longe)</span><textarea id="icTxt" rows="3" maxlength="260">${esc(c.texto||"")}</textarea></label>
   <label class="crm-f"><span>Tipo</span><select id="icTipo">${Object.entries(IRIS_TIPOS).map(([k,t])=>`<option value="${k}" ${c.tipo===k?"selected":""}>${t}</option>`).join("")}</select></label>
   <label class="crm-f"><span>Segundos na tela</span><input id="icDur" type="number" min="5" max="120" value="${+c.duracao_seg||12}"></label>
+  <label class="crm-f"><span>Vezes por dia em cada TV (vazio = sem limite)</span><input id="icVez" type="number" min="1" max="200" value="${c.vezes_dia||""}"></label>
   <label class="crm-f"><span>Entra no ar em</span><input id="icIni" type="datetime-local" value="${irisLocal(c.inicia_em)}"></label>
   <label class="crm-f"><span>Sai do ar em (vazio = sem data)</span><input id="icFim" type="datetime-local" value="${irisLocal(c.expira_em)}"></label>
   <div class="crm-f crm-w2"><span>Bloco de destaque ao lado do texto (opcional, bom para datas e prazos)</span><div class="iris-dq"><input id="icDqR" maxlength="14" placeholder="Rótulo, ex.: Prazo" value="${escAttr(dq.rotulo||"")}"><input id="icDqV" maxlength="6" placeholder="Número, ex.: 25" value="${escAttr(dq.valor||"")}"><input id="icDqC" maxlength="16" placeholder="Complemento, ex.: novembro" value="${escAttr(dq.complemento||"")}"></div></div>
@@ -11051,7 +11083,7 @@ function irisConteudoForm(v,c){ const novo=!c; c=c||{tipo:"comunicado",titulo:""
  m.querySelector("#icOk").onclick=async()=>{ const titulo=crmVal(m,"#icTit"); if(!titulo){ crmToast("Informe o título."); return; }
   const ini=crmVal(m,"#icIni"), fim=crmVal(m,"#icFim"); if(ini&&fim&&new Date(fim)<=new Date(ini)){ crmToast("A data de saída precisa ser depois da entrada."); return; }
   const dv=crmVal(m,"#icDqV"), destaque=dv?{rotulo:crmVal(m,"#icDqR"),valor:dv,complemento:crmVal(m,"#icDqC")}:null;
-  try{ await crmRpc("iris_conteudo_salvar",{p:{id:c.id||"",tipo:crmVal(m,"#icTipo"),titulo,texto:crmVal(m,"#icTxt"),destaque,setores:irisMarcados(m,"icSet"),duracao_seg:crmVal(m,"#icDur")||12,inicia_em:irisISO(ini),expira_em:irisISO(fim),prioridade:c.prioridade||0,ativo:m.querySelector("#icAtivo").checked}});
+  try{ await crmRpc("iris_conteudo_salvar",{p:{id:c.id||"",tipo:crmVal(m,"#icTipo"),titulo,texto:crmVal(m,"#icTxt"),destaque,setores:irisMarcados(m,"icSet"),duracao_seg:crmVal(m,"#icDur")||12,vezes_dia:crmVal(m,"#icVez")||"",inicia_em:irisISO(ini),expira_em:irisISO(fim),prioridade:c.prioridade||0,ativo:m.querySelector("#icAtivo").checked}});
    closeModal(); crmToast("Comunicado salvo."); IRIS.aba="conteudos"; irisView(v); }
   catch(e){ crmToast("Não consegui salvar: "+crmErro(e)); } };
  const del=m.querySelector("#icDel"); if(del) del.onclick=async()=>{ if(!confirm("Apagar este comunicado? Ele sai das TVs na hora.")) return;

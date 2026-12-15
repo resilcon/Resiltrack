@@ -98,7 +98,9 @@ body.espelho,body.espelho *{cursor:default}
 .s-com .side b{font-family:"Urbanist",system-ui,sans-serif;font-size:180px;font-weight:900;line-height:.95;overflow-wrap:anywhere}
 .s-com .side b.longo{font-size:92px;line-height:1.05}
 .s-com .side span{font-size:42px;font-weight:700;font-family:"Urbanist",system-ui,sans-serif}
-.s-com .foto{flex:none;width:44%;background:#DCEAEF center/cover no-repeat}
+.s-com .foto{flex:none;width:44%;background:#DCEAEF;display:flex;align-items:center;justify-content:center;padding:40px;box-sizing:border-box}
+.s-com .foto img{display:block;max-width:100%;max-height:100%;border-radius:18px;box-shadow:0 18px 50px rgba(0,0,0,.18);opacity:0;transition:opacity .4s}
+.s-com .foto img.ok{opacity:1}
 .s-img{padding:0;background:#05303D}
 .s-img div{position:absolute;inset:0;background:center/contain no-repeat}
 
@@ -124,7 +126,10 @@ body.espelho,body.espelho *{cursor:default}
 .s-elo.on .elo-de{animation:elosobe .7s .9s both}
 .s-elo .elo-msg{font-size:34px;line-height:1.38;margin:34px 0 0;padding-left:30px;border-left:7px solid var(--sand);color:#fff;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;white-space:pre-line}
 .s-elo .elo-print{flex:none;width:44%;height:100%;display:flex;align-items:center;justify-content:center}
-.s-elo .elo-print div{width:100%;height:100%;border-radius:28px;background:#fff center/contain no-repeat;box-shadow:0 24px 70px rgba(0,0,0,.28);border:14px solid #fff}
+/* 2.4: o cartao abraca a imagem; o tamanho sai da proporcao do print (encaixaImgs) */
+.s-elo .elo-print img{display:block;max-width:100%;max-height:100%;border-radius:28px;background:#fff;box-shadow:0 24px 70px rgba(0,0,0,.28);border:12px solid #fff;box-sizing:border-box;opacity:0;transition:opacity .4s}
+.s-elo .elo-print img.ok{opacity:1}
+.s-elo .elo-equipe{display:block;align-self:flex-start;margin-top:22px;font-size:34px;font-weight:800;color:#FFD36A}
 #stage.op .s-elo .elo-nome{font-size:76px}
 #stage.op .s-elo .elo-msg{font-size:30px;-webkit-line-clamp:7}
 #stage.op .s-elo .elo-print{width:46%}
@@ -1493,7 +1498,7 @@ function montarEscritorio(canvas){
 var CFG={
   url:"https://aumfhrqrnudmprvmvesb.supabase.co",
   chave:"sb_publishable_bDvvjpuVzD54iAlAHXMhmw_asJ0XMKF",
-  versao:"2.3",
+  versao:"2.4",
   buscaMs:20000,          // a cada 20 s pergunta ao banco
   filaVelhaSeg:180,       // fila sem atualizacao ha 3 min: esconde
   ligVelhaSeg:180,        // ligacoes sem atualizacao ha 3 min: esconde
@@ -1532,6 +1537,37 @@ function nomeCurto(n){var p=String(n||"").trim().split(/\s+/).filter(function(w)
   if(!p.length)return "";var cap=function(w){w=w.toLowerCase();return /^(da|de|do|das|dos|e)$/.test(w)?w:w.charAt(0).toUpperCase()+w.slice(1);};
   var f=p.length>2&&/^(ana|maria|joao|joão|jose|josé|luiz|luis|luís)$/i.test(p[0])?[p[0],p[1]]:[p[0],p[p.length-1]];
   if(p.length===1)f=[p[0]];return f.map(cap).join(" ");}
+// 2.4: elogio para a equipe toda. O formulario da intranet pede um colaborador; quando o elogio e geral,
+// a pessoa escolhe "Toda a equipe" ou a conta do administrador (Renato Silva = admin@resilcon.com.br).
+function eloParaEquipe(d){var n=norm(d).trim();return !n||/^(toda a equipe|equipe|todos|renato silva|administrador|admin)$/.test(n);}
+// quem mandou o elogio: campo "quem enviou" ou o titulo "ELOGIO - RENAN (FAZ FARMA/VILA RE)"
+function eloCliente(c){var t=c.elogiado_por||String(c.titulo||"").replace(/^\s*elogios?\s*[-–—:|]*\s*/i,"").trim();
+  var m=t.match(/^(.*?)\s*[\(\[]\s*(.+?)\s*[\)\]]\s*$/),nome=m?m[1]:t,emp=m?m[2]:"";
+  if(!m){var k=t.split(/\s+[-–—|]\s+|\s*,\s*/);if(k.length>1){nome=k[0];emp=k.slice(1).join(" · ");}}
+  var cap=function(w){var l=w.toLowerCase();return /^(da|de|do|das|dos|e)$/.test(l)?l:l.charAt(0).toUpperCase()+l.slice(1);};
+  nome=nome===nome.toUpperCase()?nome.split(/\s+/).map(cap).join(" "):nome;
+  emp=emp.replace(/\s*\/\s*/g," / ");
+  return {nome:nome.trim(),empresa:emp.trim()};}
+function imgTag(u){return '<img data-fit src="'+esc(encodeURI(u))+'" alt="">';}
+// ajusta a coluna da imagem pela proporcao: print em pe fica estreito, imagem deitada ganha mais largura
+function encaixaImgs(el){
+  if(!el)return;Array.prototype.forEach.call(el.querySelectorAll("img[data-fit]"),function(img){
+    var fit=function(){var box=img.parentNode,sl=box.parentNode;if(!img.naturalWidth||!sl)return;
+      var r=img.naturalWidth/img.naturalHeight,H=box.clientHeight||sl.clientHeight,W=sl.clientWidth;
+      var pad=box.classList.contains("foto")?80:0,larg=Math.round(H*r)+pad,min=W*.28,max=W*(box.classList.contains("foto")?.6:.62);
+      box.style.width=Math.max(min,Math.min(max,larg))+"px";
+      var bw=box.clientWidth-pad,bh=(box.clientHeight||H)-pad,w=bw,h=w/r;if(h>bh){h=bh;w=h*r;}
+      img.style.width=Math.floor(w)+"px";img.style.height=Math.floor(h)+"px";img.style.maxWidth="none";img.style.maxHeight="none";img.classList.add("ok");};
+    if(img.complete&&img.naturalWidth)fit();else{img.onload=fit;img.onerror=function(){img.classList.add("ok");};}});}
+// 2.4: vezes por dia. Conta o que esta TV mostrou hoje e espalha as exibicoes ate as 18h
+var VEZ=(function(){try{var o=JSON.parse(localStorage.getItem("irisVezes")||"{}");return o&&o.dia?o:{dia:"",n:{}};}catch(e){return {dia:"",n:{}};}})();
+function hojeTxt(){var d=new Date(agora());return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+function vezesPode(c){var lim=+c.vezes_dia||0;if(!lim)return true;if(VEZ.dia!==hojeTxt())VEZ={dia:hojeTxt(),n:{}};
+  var r=VEZ.n[c.id];if(!r)return true;if(r[0]>=lim)return false;
+  var fim=new Date(agora());fim.setHours(18,0,0,0);var gap=Math.max(180000,(fim.getTime()-r[1])/(lim-r[0]+1));
+  return agora()-r[1]>=gap;}
+function vezesConta(c){if(ESPELHO||!c||!(+c.vezes_dia))return;if(VEZ.dia!==hojeTxt())VEZ={dia:hojeTxt(),n:{}};
+  var r=VEZ.n[c.id]||[0,0];VEZ.n[c.id]=[r[0]+1,agora()];try{localStorage.setItem("irisVezes",JSON.stringify(VEZ));}catch(e){}}
 // tira quebras de linha sobrando
 function limpaMsg(t){return String(t||"").replace(/\r/g,"").replace(/\n{3,}/g,"\n\n").trim();}
 function iniciais(n){var p=palavras(n);if(!p.length)return "";return (p[0][0]+(p.length>1?p[p.length-1][0]:"")).toUpperCase();}
@@ -1649,8 +1685,9 @@ function montaLista(){
   if(escPayload)out.push({tipo:"escritorio",id:"escritorio",dur:CFG.escDur,nome:"Escritório virtual"});
   (FEED&&FEED.conteudos||[]).forEach(function(c){
     if((c.tipo||"")==="cliente_novo")return; // vira comemoracao em tela cheia, nao entra no rodizio
-    var d=Math.min(60,Math.max(6,+c.duracao_seg||12))*1000;
-    if(c.tipo==="elogio")d=Math.max(d,c.imagem_url?20000:15000);
+    if(!vezesPode(c))return; // 2.4: ja passou as vezes do dia ou ainda nao deu o intervalo
+    var d=Math.min(120,Math.max(5,+c.duracao_seg||12))*1000;
+    if(c.tipo==="elogio"&&!c.duracao_ajustada)d=Math.max(d,c.imagem_url?20000:15000);
     out.push({tipo:c.tipo||"comunicado",id:c.id,dur:d,c:c,nome:(c.titulo||c.tipo||"").slice(0,80)});});
   if(!out.length)out.push({tipo:"vazio",id:"vazio",dur:30000,nome:"Sem conteúdo"});
   return out;}
@@ -1659,17 +1696,23 @@ function htmlSlide(it){
   var c=it.c||{};
   if(it.tipo==="vazio")return '<div class="slide s-vazio"><div class="logo"></div><h2 class="num">'+hhmm(new Date(agora()))+'</h2><p>'+esc(FEED&&FEED.tela?FEED.tela.nome:"")+'</p></div>';
   if(it.tipo==="elogio"&&c.imagem_url){
-    var q2=nomeCurto(c.destinatario||"");var d2=q2?deptoDoAgente(c.destinatario):"";var m2=limpaMsg(c.texto||"");
-    return '<div class="slide s-elo com-print"><div class="elo-txt"><div class="tag"><i></i>Elogio de cliente</div>'
-      +(q2?'<p class="elo-par">Parabéns,</p><h2 class="elo-nome">'+esc(q2)+'</h2>'+(d2?'<div class="elo-dep">'+esc(d2)+'</div>':""):'<h2 class="elo-nome">'+esc(c.titulo||"Elogio")+'</h2>')
-      +(c.elogiado_por?'<div class="elo-de">Elogio enviado por <b>'+esc(c.elogiado_por)+'</b></div>':"")
+    var m2=limpaMsg(c.texto||""),cab;
+    if(eloParaEquipe(c.destinatario)){var cl=eloCliente(c);
+      cab='<p class="elo-par">Elogio de</p><h2 class="elo-nome">'+esc(cl.nome||"um cliente")+'</h2>'+(cl.empresa?'<div class="elo-dep">'+esc(cl.empresa)+'</div>':"")
+        +'<div class="elo-equipe">Parabéns a toda a equipe Resilcon!</div>';}
+    else{var q2=nomeCurto(c.destinatario),d2=deptoDoAgente(c.destinatario);
+      cab='<p class="elo-par">Parabéns,</p><h2 class="elo-nome">'+esc(q2)+'</h2>'+(d2?'<div class="elo-dep">'+esc(d2)+'</div>':"")
+        +(c.elogiado_por?'<div class="elo-de">Elogio enviado por <b>'+esc(c.elogiado_por)+'</b></div>':"");}
+    return '<div class="slide s-elo com-print"><div class="elo-txt"><div class="tag"><i></i>Elogio de cliente</div>'+cab
       +(m2?'<p class="elo-msg">'+esc(m2.length>520?m2.slice(0,517)+"…":m2)+'</p>':"")+'</div>'
-      +'<div class="elo-print"><div style="background-image:url(\''+encodeURI(c.imagem_url).replace(/'/g,"%27")+'\')"></div></div></div>';}
+      +'<div class="elo-print">'+imgTag(c.imagem_url)+'</div></div>';}
   if(it.tipo==="elogio"){
-    var quem=nomeCurto(c.destinatario||"")||c.titulo||"";var dep=c.destinatario?deptoDoAgente(c.destinatario):"";var txt=limpaMsg(c.texto||c.titulo||"");
+    var eq=eloParaEquipe(c.destinatario),cl2=eq?eloCliente(c):null;
+    var quem=eq?"Toda a equipe Resilcon":nomeCurto(c.destinatario);var dep=eq?"Elogio de "+(cl2.nome||"cliente")+(cl2.empresa?" · "+cl2.empresa:""):deptoDoAgente(c.destinatario);var txt=limpaMsg(c.texto||c.titulo||"");
+    if(eq)c=Object.assign({},c,{elogiado_por:null});
     return '<div class="slide s-elo"><div class="tag"><i></i>'+esc(c.categoria&&c.categoria!=="elogios"?c.categoria:"Elogio")+'</div>'
       +'<blockquote class="'+(txt.length>220?"longo":"")+'">'+esc(txt.length>420?txt.slice(0,417)+"…":txt)+'</blockquote>'
-      +(quem?'<div class="who"><div class="av">'+esc(iniciais(quem))+'</div><div><b>'+esc(quem)+'</b>'+(dep?'<span>'+esc(dep)+'</span>':"")+(c.elogiado_por?'<span>Elogio enviado por '+esc(c.elogiado_por)+'</span>':"")+'</div></div>':"")+'</div>';}
+      +(quem?'<div class="who"><div class="av">'+esc(eq?iniciais(cl2.nome||"Resilcon"):iniciais(quem))+'</div><div><b>'+esc(quem)+'</b>'+(dep?'<span>'+esc(dep)+'</span>':"")+(c.elogiado_por?'<span>Elogio enviado por '+esc(c.elogiado_por)+'</span>':"")+'</div></div>':"")+'</div>';}
   if(it.tipo==="boas_vindas"){
     var nome=c.destinatario||c.titulo||"";
     return '<div class="slide s-bv"><div class="big">'+esc(iniciais(nome)||"Oi")+'</div><div><div class="tag"><i></i>Boas-vindas</div><h2>'+esc(nome)+'</h2>'
@@ -1678,7 +1721,7 @@ function htmlSlide(it){
   if(c.imagem_url&&!c.titulo&&!c.texto)return '<div class="slide s-img"><div style="background-image:url(\''+encodeURI(c.imagem_url).replace(/'/g,"%27")+'\')"></div></div>';
   var dq=c.destaque&&c.destaque.valor?c.destaque:null,lado="";
   if(dq)lado='<div class="side">'+(dq.rotulo?'<small>'+esc(dq.rotulo)+'</small>':"")+'<b class="num'+(String(dq.valor).length>3?" longo":"")+'">'+esc(dq.valor)+'</b>'+(dq.complemento?'<span>'+esc(dq.complemento)+'</span>':"")+'</div>';
-  else if(c.imagem_url)lado='<div class="foto" style="background-image:url(\''+encodeURI(c.imagem_url).replace(/'/g,"%27")+'\')"></div>';
+  else if(c.imagem_url)lado='<div class="foto">'+imgTag(c.imagem_url)+'</div>';
   var t=c.texto||"";
   return '<div class="slide s-com'+(lado?"":" sem-lado")+'"><div class="txt"><div class="tag"><i></i>Comunicado'+(c.categoria&&c.categoria!=="comunicado"?" · "+esc(c.categoria):"")+'</div>'
     +'<h2>'+esc(c.titulo||"")+'</h2>'+(t?'<p>'+esc(t.length>380?t.slice(0,377)+"…":t)+'</p>':"")+'</div>'+lado+'</div>';
@@ -1694,7 +1737,7 @@ function exibe(it){
   else{
     $("esc").classList.remove("on");stage.classList.remove("cheia");
     var w=document.createElement("div");w.innerHTML=htmlSlide(it);slideEl=w.firstChild;main.appendChild(slideEl);
-    void slideEl.offsetWidth;slideEl.classList.add("on");
+    void slideEl.offsetWidth;slideEl.classList.add("on");encaixaImgs(slideEl);vezesConta(it.c);
     if(it.tipo==="elogio")festaElogio(slideEl,it);}
   if(antigo){antigo.classList.remove("on");setTimeout(function(){if(antigo.parentNode)antigo.parentNode.removeChild(antigo);},900);}
   mostrado=it.nome;
