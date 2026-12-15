@@ -992,7 +992,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.89 (painel da Central do Cliente sempre na versão mais nova; resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 3.99 (Health Score com Hermes, Mida$ e Argos; propostas com o topo azul da Resilcon também no assinador online; painel da Central do Cliente sempre na versão mais nova; resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -2136,6 +2136,34 @@ function viewPerfColab(v){
 }
 
 // ---------- HEALTH SCORE CLIENTES ----------
+// v3.99: saúde integrada. Índice de sucesso do Hermes CRM, horas do Argos (30 dias) e, para quem vê o
+// financeiro, mensalidade do Mida$ e títulos em atraso (public.atend_saude). Sugestões de vínculo para
+// contatos sem empresa vêm do telefone no G-Click, Mida$ e Hermes CRM (o banco já vincula sozinho os óbvios).
+let SAUDE=null, SAUDE_SUG=null, SAUDE_PROM=null, HBUSCA_T=null;
+function carregarSaude(force){
+  if(SAUDE_PROM) return SAUDE_PROM;
+  if(SAUDE&&!force) return Promise.resolve();
+  SAUDE_PROM=_carregarSaude().finally(()=>{ SAUDE_PROM=null; });
+  return SAUDE_PROM;
+}
+async function _carregarSaude(){
+  try{
+    const [c,sg]=await Promise.all([
+      sb.rpc("atend_saude",{p:{acao:"clientes"}}).then(r=>{ if(r.error) throw r.error; return r.data; }),
+      sb.rpc("atend_saude",{p:{acao:"sugestoes"}}).then(r=>r.error?{}:r.data).catch(()=>({}))
+    ]);
+    SAUDE=c||{fin:false,clientes:{}}; SAUDE_SUG=sg||{};
+  }catch(err){ console.warn("saude:",err); SAUDE={fin:false,clientes:{},erro:String(err.message||err)}; SAUDE_SUG={}; }
+  const v=document.getElementById("view"); if(v&&v.querySelector("#hBusca")) viewHealth(v);
+}
+const faixaTxt={saudavel:"saudável",atencao:"atenção",risco:"em risco"};
+function sucessoCor(sc){ return sc==null?"var(--muted)":sc>=75?"var(--good)":sc>=55?"var(--warn)":"var(--crit)"; }
+function saudeDe(empId){ const d=(SAUDE&&SAUDE.clientes&&SAUDE.clientes[empId])||{}; if(d.sucesso&&d.sucesso.score==null) return {...d,sucesso:null}; return d; }
+function textoBuscaEmpresa(empId,emp){
+  let t=(emp.nome||"")+" "+(emp.apelido||"")+" "+(emp.cnpj||"");
+  for(const id in CONTATOS){ const c=CONTATOS[id]; if(c.empresa_id===empId) t+=" "+(c.nome||"")+" "+(c.telefone||""); }
+  return t.toLowerCase();
+}
 function reclamacoesEmpresa(empId){ let n=0; ATEND.forEach(a=>{ if(a.empresa_id===empId && CONTESTS[a.id]) n++; }); return n; }
 function clienteScore(empId){
   const ag=empresaAgg(empId);
@@ -2166,19 +2194,29 @@ function viewHealth(v){
   const tot=clientes.length, pc=n=>tot?((n/tot*100).toFixed(1)+"% do total"):"—";
   // pendências de vínculo
   const semVinc=ATEND.filter(a=>!a.empresa_id&&a.contact_id);
-  const contatosSem=[...new Set(semVinc.map(a=>a.contact_id))];
+  let contatosSem=[...new Set(semVinc.map(a=>a.contact_id))];
+  const qtdPorContato={}; semVinc.forEach(a=>qtdPorContato[a.contact_id]=(qtdPorContato[a.contact_id]||0)+1);
+  contatosSem.sort((a,b)=>qtdPorContato[b]-qtdPorContato[a]);
+  const totalSem=contatosSem.length;
+  const fqP=(HFIL.q||"").trim().toLowerCase(), fqPd=fqP.replace(/\D/g,"");
+  if(fqP) contatosSem=contatosSem.filter(cid=>{ const c=CONTATOS[cid]||{}; return (c.nome||cid).toLowerCase().includes(fqP)||(fqPd.length>=4&&(c.telefone||"").includes(fqPd)); });
+  if(!SAUDE) carregarSaude();
+  const temFin=!!(SAUDE&&SAUDE.fin);
   const notasBaixasSem=semVinc.filter(a=>okNota(a)&&a.nota<7).length;
   // filtro + ordenação da tabela
   let rows=clientes.slice();
   if(HFIL.status) rows=rows.filter(x=>x.sc.status===HFIL.status);
   const fq=(HFIL.q||"").trim().toLowerCase();
-  if(fq) rows=rows.filter(x=>((x.emp.nome||"")+(x.emp.apelido||"")+(x.emp.cnpj||"")).toLowerCase().includes(fq));
+  const fqd=fq.replace(/\D/g,"");
+  if(fq) rows=rows.filter(x=>{ const t=textoBuscaEmpresa(x.id,x.emp); return t.includes(fq)||(fqd.length>=4&&t.replace(/\D/g," ").includes(fqd)); });
   const srt=HFIL.sort, ordST={critico:0,alerta:1,saudavel:2};
   rows.sort((a,b)=> srt==="nome"?(( a.emp.apelido||a.emp.nome||"").localeCompare(b.emp.apelido||b.emp.nome||""))
     : srt==="media_desc"?((b.sc.media??-1)-(a.sc.media??-1))
     : srt==="media_asc"?((a.sc.media??99)-(b.sc.media??99))
     : srt==="qtd_desc"?(b.sc.count-a.sc.count)
     : srt==="status"?(ordST[a.sc.status]-ordST[b.sc.status])
+    : srt==="sucesso_asc"?(((saudeDe(a.id).sucesso||{}).score??999)-((saudeDe(b.id).sucesso||{}).score??999))
+    : srt==="argos_desc"?(((saudeDe(b.id).argos||{}).h30||0)-((saudeDe(a.id).argos||{}).h30||0))
     : (b.sc.risco-a.sc.risco));
   const kpis=[
     {ic:"violet",svg:'<circle cx="9" cy="8" r="3.2"/><path d="M15 21v-1a5 5 0 0 0-5-5H8a5 5 0 0 0-5 5v1"/><circle cx="17" cy="7" r="2.6"/><path d="M21 21v-1a4 4 0 0 0-3-3.8"/>',lbl:"Total de clientes",val:tot,sub:""},
@@ -2197,39 +2235,51 @@ function viewHealth(v){
       <option value="media_desc" ${HFIL.sort==='media_desc'?'selected':''}>Ordenar: maior média</option>
       <option value="qtd_desc" ${HFIL.sort==='qtd_desc'?'selected':''}>Ordenar: mais atendimentos</option>
       <option value="nome" ${HFIL.sort==='nome'?'selected':''}>Ordenar: nome (A-Z)</option>
+      <option value="sucesso_asc" ${HFIL.sort==='sucesso_asc'?'selected':''}>Ordenar: menor índice de sucesso</option>
+      <option value="argos_desc" ${HFIL.sort==='argos_desc'?'selected':''}>Ordenar: mais horas no Argos</option>
     </select>
-    <div class="search" style="min-width:200px;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="hBusca" type="search" placeholder="Buscar cliente ou CNPJ..." value="${escAttr(HFIL.q)}"></div>
+    <div class="search" style="min-width:200px;flex:none"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></svg><input id="hBusca" type="search" placeholder="Buscar cliente, contato, telefone ou CNPJ..." value="${escAttr(HFIL.q)}"></div>
   </div>
   <section><div class="kpis">${kpis.map(t=>`<div class="tile"><div class="ic ${t.ic}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${t.svg}</svg></div><div><div class="lbl">${t.lbl}</div><div class="val num">${t.val}${t.sub?`<small>${t.sub}</small>`:""}</div></div></div>`).join("")}</div></section>
-  ${contatosSem.length?`<section><div class="sec-head"><h2>Pendências de vínculo</h2><span class="hint">contatos avaliados que ainda não estão ligados a uma empresa · o risco deles fica de fora da conta acima</span></div>
+  ${totalSem?`<section><div class="sec-head"><h2>Pendências de vínculo</h2><span class="hint">contatos avaliados que ainda não estão ligados a uma empresa · o risco deles fica de fora da conta acima${fqP?` · ${contatosSem.length} na busca`:""} · os que o telefone aponta para uma só empresa (G-Click, Mida$ ou Hermes CRM) são ligados sozinhos de hora em hora</span></div>
     <div class="mini-kpis">
-      <div class="mini-kpi"><div class="n num" style="color:var(--crit)">${contatosSem.length}</div><div class="l">Contatos sem vínculo</div></div>
+      <div class="mini-kpi"><div class="n num" style="color:var(--crit)">${totalSem}</div><div class="l">Contatos sem vínculo</div></div>
       <div class="mini-kpi"><div class="n num">${semVinc.length}</div><div class="l">Avaliações afetadas</div></div>
       <div class="mini-kpi"><div class="n num" style="color:var(--warn)">${notasBaixasSem}</div><div class="l">Notas &lt; 7 sem vínculo</div></div>
     </div>
-    <div class="card" style="margin-top:14px"><table><thead><tr><th>Contato</th><th class="center">Atend.</th><th class="center hide-md">Média</th><th class="center">Notas &lt; 7</th><th class="hide-md">Setores</th><th class="hide-md">Último</th><th class="right">Ação</th></tr></thead><tbody>${
-      contatosSem.map(cid=>{ const c=CONTATOS[cid]||{}; const l=ATEND.filter(a=>a.contact_id===cid);
+    <div class="card" style="margin-top:14px;max-height:520px;overflow:auto"><table><thead><tr><th>Contato</th><th class="center">Atend.</th><th class="center hide-md">Média</th><th class="center">Notas &lt; 7</th><th class="hide-md">Sugestão</th><th class="hide-md">Último</th><th class="right">Ação</th></tr></thead><tbody>${
+      contatosSem.length?contatosSem.map(cid=>{ const c=CONTATOS[cid]||{}; const l=ATEND.filter(a=>a.contact_id===cid);
         const cn=l.filter(a=>okNota(a)); const m=cn.length?cn.reduce((s,a)=>s+a.nota,0)/cn.length:null;
         const ab=cn.filter(a=>a.nota<7).length; const setores=[...new Set(l.map(a=>a.setor).filter(s=>s&&s!=="—"))];
         const ult=l.map(a=>a.ts).sort((x,y)=>y-x)[0];
-        return `<tr><td class="r-name">${esc(c.nome||cid)}<div class="sub num">${esc(c.telefone||"")}</div></td><td class="center num">${l.length}</td><td class="center hide-md"><span class="score-num" style="color:${scoreColor(m)}">${fmt1(m)}</span></td><td class="center num">${ab?`<span style="color:var(--crit);font-weight:600">${ab}</span>`:'<span class="sub">—</span>'}</td><td class="sub hide-md">${esc(setores.slice(0,2).join(", ")||"—")}${setores.length>2?` +${setores.length-2}`:""}</td><td class="sub hide-md num">${fmtDate(new Date(ult).toISOString())}</td><td class="right"><button class="view-btn" data-link="${esc(cid)}">Vincular</button></td></tr>`;
-      }).join("")
+        const sug=((SAUDE_SUG||{})[cid]||[]).filter(x=>EMPRESAS[x.empresa_id]);
+        const sugTxt=sug.length?sug.slice(0,2).map(x=>`<div>${esc(EMPRESAS[x.empresa_id].apelido||EMPRESAS[x.empresa_id].nome)} <span class="sub">(${esc((x.vias||[]).join(", "))})</span></div>`).join("")+(sug.length>2?`<div class="sub">+${sug.length-2} empresa(s)</div>`:""):'<span class="sub">—</span>';
+        return `<tr><td class="r-name">${esc(c.nome||cid)}<div class="sub num">${esc(c.telefone||"")}</div></td><td class="center num">${l.length}</td><td class="center hide-md"><span class="score-num" style="color:${scoreColor(m)}">${fmt1(m)}</span></td><td class="center num">${ab?`<span style="color:var(--crit);font-weight:600">${ab}</span>`:'<span class="sub">—</span>'}</td><td class="hide-md" style="font-size:12.5px">${sugTxt}${setores.length?`<div class="sub">${esc(setores.slice(0,2).join(", "))}</div>`:""}</td><td class="sub hide-md num">${fmtDate(new Date(ult).toISOString())}</td><td class="right"><button class="view-btn" data-link="${esc(cid)}">Vincular</button></td></tr>`;
+      }).join(""):`<tr><td colspan="7" class="empty">Nenhum contato sem vínculo com “${esc(HFIL.q)}”.</td></tr>`
     }</tbody></table></div></section>`:""}
   <section><div class="sec-head"><h2>Análise por cliente</h2><span class="hint">${rows.length} de ${tot} · clique no cliente para abrir</span></div>
-    <div class="card"><table><thead><tr>${th("nome","Cliente")}${th("qtd_desc","Qtd","center")}${th("media_desc","Média","center")}<th class="center hide-md">Notas &lt; 7</th><th class="center hide-md">Notas ≥ 7</th><th class="center hide-md">Reclam.</th>${th("risco_desc","Risco","center")}${th("status","Status","center")}</tr></thead><tbody>${
+    ${SAUDE&&SAUDE.erro?`<div class="sub" style="margin-bottom:8px">Não deu para carregar os dados do Hermes, Mida$ e Argos: ${esc(SAUDE.erro)}</div>`:""}
+    <div class="card"><table><thead><tr>${th("nome","Cliente")}${th("qtd_desc","Qtd","center")}${th("media_desc","Média","center")}<th class="center hide-md">Notas &lt; 7</th><th class="center hide-md">Notas ≥ 7</th><th class="center hide-md">Reclam.</th>${th("sucesso_asc","Sucesso","center")}${th("argos_desc","Argos 30d","center hide-md")}${temFin?`<th class="right hide-md">Mensalidade</th><th class="right hide-md">Em atraso</th>`:""}${th("risco_desc","Risco","center")}${th("status","Status","center")}</tr></thead><tbody>${
       rows.length?rows.map(x=>`<tr><td><button class="link-name" data-emp="${x.id}">${esc(x.emp.apelido||x.emp.nome)}</button><div class="sub num">${esc(fmtCnpj(x.emp.cnpj))}</div></td>
         <td class="center num">${x.sc.count}</td>
         <td class="center"><span class="score-num" style="color:${scoreColor(x.sc.media)}">${fmt1(x.sc.media)}</span></td>
         <td class="center num hide-md">${x.sc.ab?`<span style="color:var(--crit);font-weight:600">${x.sc.ab}</span>`:'<span class="sub">0</span>'}</td>
         <td class="center num hide-md" style="color:var(--good)">${x.sc.ac}</td>
         <td class="center num hide-md">${x.sc.reclam?`<span style="color:var(--crit);font-weight:600">${x.sc.reclam}</span>`:'<span class="sub">—</span>'}</td>
+        ${(()=>{ const sd=saudeDe(x.id), su=sd.sucesso, ar=sd.argos, fi=sd.fin||{};
+          const hMes=ar&&ar.h30?ar.h30:null, rh=(fi.mensal&&hMes)?fi.mensal/hMes:null;
+          return `<td class="center">${su?`<span class="score-num" style="color:${sucessoCor(su.score)}" title="Índice de sucesso do Hermes CRM (0 a 100), ${escAttr(faixaTxt[su.faixa]||"")}: ${escAttr((su.motivos||[]).join(" · "))}">${su.score}</span>`:(SAUDE?'<span class="sub">—</span>':'<span class="sub">…</span>')}</td>
+          <td class="center num hide-md">${hMes?`<span title="${escAttr((ar.quem||[]).map(q=>q.nome+": "+String(q.h).replace(".",",")+"h").join(" · "))}">${String(hMes).replace(".",",")}h</span><div class="sub">${ar.pessoas} pessoa(s)</div>`:'<span class="sub">—</span>'}</td>
+          ${temFin?`<td class="right num hide-md">${fi.mensal?brl(fi.mensal):'<span class="sub">—</span>'}${rh?`<div class="sub" title="mensalidade dividida pelas horas do Argos nos últimos 30 dias">${brl(rh)}/h</div>`:""}</td>
+          <td class="right num hide-md">${fi.atraso_valor?`<span style="color:var(--crit);font-weight:600">${brl(fi.atraso_valor)}</span><div class="sub">${fi.atraso_titulos} título(s) · ${fi.atraso_dias} dias</div>`:'<span class="sub">—</span>'}</td>`:""}`; })()}
         <td class="center"><span class="risco ${x.sc.status}" title="Score de risco de 1 a 5 (maior = mais atenção)">${x.sc.risco.toFixed(1).replace(".",",")}</span></td>
         <td class="center"><span class="st-ic ${x.sc.status}" title="${stTxt[x.sc.status]}">${stIcon[x.sc.status]}</span></td></tr>`).join("")
-      :`<tr><td colspan="8" class="empty">Nenhum cliente no filtro.</td></tr>`
+      :`<tr><td colspan="${temFin?12:10}" class="empty">Nenhum cliente no filtro.</td></tr>`
     }</tbody></table></div></section>`;
   const hs=v.querySelector("#hStatus"); if(hs) hs.onchange=()=>{ HFIL.status=hs.value; viewHealth(v); };
   const ho=v.querySelector("#hSort"); if(ho) ho.onchange=()=>{ HFIL.sort=ho.value; viewHealth(v); };
-  const hb=v.querySelector("#hBusca"); if(hb) hb.oninput=()=>{ HFIL.q=hb.value; const cur=hb; viewHealth(v); const nb=v.querySelector("#hBusca"); if(nb){ nb.focus(); nb.setSelectionRange(cur.value.length,cur.value.length); } };
+  const hb=v.querySelector("#hBusca"); if(hb) hb.oninput=()=>{ HFIL.q=hb.value; clearTimeout(HBUSCA_T);
+    HBUSCA_T=setTimeout(()=>{ const pos=hb.selectionStart; viewHealth(v); const nb=v.querySelector("#hBusca"); if(nb){ nb.focus(); try{ nb.setSelectionRange(pos,pos); }catch(e){} } },250); };
   v.querySelectorAll("th.sortable").forEach(t=>t.onclick=()=>{ HFIL.sort=t.dataset.sort; viewHealth(v); });
   bindActions();
 }
@@ -3501,6 +3551,18 @@ function carteiraHTML(){
     r.slice(0,400).map(l=>`<tr ${l.key?`data-ckey="${escAttr(l.key)}" style="cursor:pointer"`:""}><td class="r-name">${esc(l.nome)}<div class="sub num">${esc(fmtCnpj(l.cnpj))}</div></td><td class="right num">${brl(l.om.contrato)}</td><td class="right num">${brl(l.om.fat12)}</td><td class="right num" style="${l.om.atraso?'color:var(--crit)':''}">${brl(l.om.atraso)}</td><td class="center num">${n(l.om.atendMes)}</td><td class="center num">${n(l.om.horasMes)}</td><td class="right num" style="font-weight:600">${l.om.rph?brl(l.om.rph):"—"}</td><td class="center num">${l.om.erros==null?"—":l.om.erros}</td><td style="color:${_diagCor(l.diag)};font-weight:600;font-size:12px">${esc(l.diag)}</td></tr>`).join("")||'<tr><td colspan="9" class="empty">Nenhum cliente.</td></tr>'}</tbody></table></div>
   <div class="sub" style="margin-top:8px">R$ por hora = contrato mensal vigente dividido pelas horas de atendimento por mês (tempo dos tickets). "Cobrando pouco" = abaixo de metade da mediana da carteira; "Margem folgada" = acima do dobro. Comparação de apoio, não veredito: considere o escopo de cada contrato.</div>`;
 }
+function saudePanelEmpresa(empId){
+  if(!SAUDE) return `<div class="panel" id="saudeBox"><h4>Saúde integrada</h4><div class="sub">Carregando Hermes CRM, Mida$ e Argos...</div></div>`;
+  const sd=saudeDe(empId), su=sd.sucesso, ar=sd.argos, fi=sd.fin||{};
+  const fat=su&&su.fatores?su.fatores:{};
+  const nomeF={atendimento:"Atendimento",prazos:"Prazos (G-Click)",impostos:"Impostos",balancete:"Balancete",financeiro:"Financeiro"};
+  const fatHTML=Object.keys(nomeF).filter(k=>fat[k]&&fat[k].valor!=null).map(k=>`<span class="m-chip" style="color:${sucessoCor(fat[k].valor)}">${nomeF[k]} ${fat[k].valor}</span>`).join(" ");
+  return `<div class="panel" id="saudeBox"><h4>Saúde integrada · Hermes CRM, Mida$ e Argos</h4>
+    <div class="crm-grid">
+      <div class="crm-field"><div class="k">Índice de sucesso (Hermes CRM)</div>${su?`<div style="font-family:Urbanist,'DM Sans',sans-serif;font-weight:700;font-size:22px;color:${sucessoCor(su.score)}">${su.score}<span class="sub" style="font-size:12px"> /100 · ${esc(faixaTxt[su.faixa]||"")}</span></div><div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px">${fatHTML}</div>${(su.motivos||[]).length?`<div class="sub" style="margin-top:6px">${su.motivos.map(esc).join("<br>")}</div>`:""}`:'<div class="sub">Sem índice calculado para este cliente.</div>'}</div>
+      <div class="crm-field"><div class="k">Tempo da equipe no Argos (30 dias)</div>${ar?`<div style="font-family:Urbanist,'DM Sans',sans-serif;font-weight:700;font-size:22px">${String(ar.h30).replace(".",",")}h</div><div class="sub">${ar.pessoas} pessoa(s) · último registro ${fmtDate(ar.ult+"T12:00:00")}</div>${(ar.quem||[]).length?`<div class="sub" style="margin-top:6px">${ar.quem.map(q=>esc(q.nome)+": "+String(q.h).replace(".",",")+"h").join("<br>")}</div>`:""}${fi.mensal&&ar.h30?`<div class="sub" style="margin-top:6px">Mensalidade no Mida$ ${brl(fi.mensal)} · ${brl(fi.mensal/ar.h30)} por hora trabalhada</div>`:""}`:'<div class="sub">O Argos não registrou tempo neste cliente nos últimos 30 dias.</div>'}</div>
+    </div></div>`;
+}
 function finPanelEmpresa(emp){
   if(!crmVerFin()) return "";
   if(FIN===null) return `<div class="panel"><h4>Financeiro</h4><div class="sub">Carregando situação financeira...</div></div>`;
@@ -3524,7 +3586,8 @@ function omiePanelEmpresa(empId,emp){
   return `<div class="panel"><h4>Contrato e faturamento (Omie)</h4><div class="grid2">${kv("Contrato mensal",brl(m.contrato))}${kv("Faturado em 12 meses",brl(m.fat12))}${kv("Recebido em 12 meses",brl(m.rec12))}${kv("Em atraso",brl(m.atraso))}${kv("Horas de atendimento/mês",m.horasMes==null?"—":m.horasMes.toLocaleString("pt-BR",{maximumFractionDigits:1}))}${kv("R$ por hora",m.rph?brl(m.rph):"—")}</div>${diag?`<div class="sub" style="margin-top:8px;color:${_diagCor(diag)};font-weight:600">${esc(diag)}</div>`:""}</div>`;
 }
 function openEmpresa(empId){
-  const emp=EMPRESAS[empId]; if(!emp)return; const ag=empresaAgg(empId); const sc=clienteScore(empId);
+  const emp=EMPRESAS[empId]; if(!emp)return;
+  if(!SAUDE) carregarSaude().then(()=>{ const el=modal.querySelector("#saudeBox"); if(el) el.outerHTML=saudePanelEmpresa(empId); }); const ag=empresaAgg(empId); const sc=clienteScore(empId);
   const stC=CRMCLI[empId]||{}; const colAtual=colunaDe(empId,sc); const tagsSel=stC.tags||[];
   const csM=(stC.cs_manual===true?"sim":(stC.cs_manual===false?"nao":"auto")); const csSug=csAuto(sc);
   const contatos=Object.entries(CONTATOS).filter(([id,c])=>c.empresa_id===empId).map(([id,c])=>({id,...c}));
@@ -3557,7 +3620,7 @@ function openEmpresa(empId){
           <textarea id="crmObs" class="crm-obs" rows="2" placeholder="Ex.: cliente pediu retorno sobre a folha, ligar até sexta.">${esc(stC.cs_obs||"")}</textarea></div>
         <div class="crm-save-row"><span class="sub" id="crmSaved"></span><button class="btn-primary" id="crmSalvar">Salvar no Hermes CRM</button></div>
       </div>
-      ${finPanelEmpresa(emp)}${omiePanelEmpresa(empId,emp)}
+      ${saudePanelEmpresa(empId)}${finPanelEmpresa(emp)}${omiePanelEmpresa(empId,emp)}
       <div class="panel"><h4>Visão geral</h4><div class="grid2">
         ${kpi("Atendimentos",ag.count)}
         ${kpi("Tempo total",fmtDur(ag.durMin))}
@@ -3814,6 +3877,7 @@ function openVincular(contactId){
     <div class="modal-head"><div class="mh-l"><div class="m-sub num">${esc(c.telefone||"")}</div><h3>Vincular ${esc(c.nome||contactId)}</h3><div class="m-chips"><span class="m-chip">contato do WhatsApp → empresa</span></div></div>
       <button class="close-x" data-close><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="modal-body">
+      ${(()=>{ const sg=((SAUDE_SUG||{})[contactId]||[]).filter(x=>EMPRESAS[x.empresa_id]); return sg.length?`<div class="panel"><h4>Sugestões pelo telefone e pelo nome</h4><div class="sub" style="margin-bottom:8px">O mesmo número aparece no cadastro destas empresas. Clique na certa.</div>${sg.map(x=>`<button class="btn-line" style="display:block;width:100%;text-align:left;margin-bottom:6px" data-sugemp="${escAttr(x.empresa_id)}"><strong>${esc(EMPRESAS[x.empresa_id].apelido||EMPRESAS[x.empresa_id].nome)}</strong> <span class="sub">${esc(fmtCnpj(EMPRESAS[x.empresa_id].cnpj))} · ${esc((x.vias||[]).join(", "))}</span></button>`).join("")}</div>`:""; })()}
       <div class="panel"><h4>Escolha a empresa (CNPJ)</h4>
         <input id="empSearch" class="inp" style="width:100%;padding-left:12px;margin-bottom:8px" placeholder="Buscar empresa ou CNPJ...">
         <select id="empSel" class="inp" size="8" style="width:100%;max-width:none">${opts.map(o=>`<option value="${o.id}">${esc(o.nome)} — ${esc(fmtCnpj(o.cnpj))}</option>`).join("")}</select>
@@ -3824,12 +3888,13 @@ function openVincular(contactId){
   const sel=modal.querySelector("#empSel"), search=modal.querySelector("#empSearch");
   search.oninput=()=>{ const f=search.value.trim().toLowerCase();
     [...sel.options].forEach(o=>{ o.hidden=f&&!o.text.toLowerCase().includes(f); }); };
+  modal.querySelectorAll("[data-sugemp]").forEach(b=>b.onclick=()=>{ sel.value=b.dataset.sugemp; modal.querySelector("#salvarVinc").click(); });
   modal.querySelector("#salvarVinc").onclick=async()=>{
     const empId=sel.value; if(!empId){ modal.querySelector("#vincMsg").textContent="Selecione uma empresa."; return; }
     const btn=modal.querySelector("#salvarVinc"); btn.disabled=true; btn.textContent="Salvando...";
     const { error } = await sb.schema("atendimentos").from("contatos").update({empresa_id:empId}).eq("id",contactId);
     if(error){ modal.querySelector("#vincMsg").textContent="Erro: "+error.message; btn.disabled=false; btn.textContent="Vincular"; return; }
-    CONTATOS[contactId].empresa_id=empId; ATEND=RAW.map(mapRow).filter(a=>!semAtendente(a)); closeModal(); render();
+    CONTATOS[contactId].empresa_id=empId; if(SAUDE_SUG) delete SAUDE_SUG[contactId]; ATEND=RAW.map(mapRow).filter(a=>!semAtendente(a)); closeModal(); render();
   };
 }
 
@@ -6421,7 +6486,7 @@ function precoProposta(){ const S=PRECO_ST, t=precoTotais(); const hoje=new Date
  const cap=s=>{ s=String(s||""); return /[a-zà-ú]/.test(s)?s:s.charAt(0)+s.slice(1).toLowerCase(); };
  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Proposta Resilcon${cli?" · "+e(cli):""}</title>
 <style>*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;background:#f3f6f8}.pg{max-width:820px;margin:0 auto;background:#fff;min-height:100vh}
-.hero{background:#0b1a20;background-image:radial-gradient(120% 120% at 0% 0%,#006789 0%,rgba(0,103,137,.3) 45%,rgba(11,26,32,0) 75%);color:#fff;padding:36px 44px}
+.hero{background:#006789;color:#fff;padding:36px 44px}
 .hero img{height:40px}.hero h1{font-size:30px;margin:26px 0 6px}.hero p{margin:0;color:#cfdde3}
 .sec{padding:26px 44px;border-bottom:1px solid #e6edf0}.sec h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#006789;margin:0 0 14px}
 .plano{border:1px solid #d5dde2;border-left:6px solid var(--c,#006789);border-radius:12px;padding:18px 20px;margin-bottom:14px}
@@ -9983,7 +10048,7 @@ function precoPropostaGerar(cl){ const S=PRECO_ST, t=precoTotais(); const hoje=n
  const cap=s=>{ s=String(s||""); return /[a-zà-ú]/.test(s)?s:s.charAt(0)+s.slice(1).toLowerCase(); };
  const html=`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Proposta Resilcon · ${e(cli)}</title>
 <style>*{box-sizing:border-box}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;background:#f3f6f8}.pg{max-width:820px;margin:0 auto;background:#fff;min-height:100vh}
-.hero{background:#0b1a20;background-image:radial-gradient(120% 120% at 0% 0%,#006789 0%,rgba(0,103,137,.3) 45%,rgba(11,26,32,0) 75%);color:#fff;padding:36px 44px}
+.hero{background:#006789;color:#fff;padding:36px 44px}
 .hero img{height:40px}.hero h1{font-size:30px;margin:26px 0 6px}.hero p{margin:0;color:#cfdde3}
 .sec{padding:26px 44px;border-bottom:1px solid #e6edf0}.sec h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#006789;margin:0 0 14px}
 .cli{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px}.cli div{border-bottom:1px solid #eef2f4;padding-bottom:7px}.cli small{display:block;font-size:11px;color:#5b6770;text-transform:uppercase;letter-spacing:.06em}.cli b{font-size:14px}
