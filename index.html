@@ -992,7 +992,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 4.00 (Íris TV: todos os comunicados, inclusive os da intranet, com tempo na tela e vezes por dia; Health Score com Hermes, Mida$ e Argos; propostas com o topo azul da Resilcon também no assinador online; painel da Central do Cliente sempre na versão mais nova; resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 4.02 (Themis RH: pesquisas de clima, integração e desligamento feitas pelo gestor do departamento e respondidas na intranet nova; Íris TV: todos os comunicados, inclusive os da intranet, com tempo na tela e vezes por dia; Health Score com Hermes, Mida$ e Argos; propostas com o topo azul da Resilcon também no assinador online; painel da Central do Cliente sempre na versão mais nova; resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -12735,6 +12735,117 @@ async function krSolicitacoes(v){
 // ---------- Themis RH · Férias: conferência do saldo inicial ----------
 // A API do Tangerino não expõe férias. O RH confere uma vez, pessoa por pessoa, qual período aquisitivo está em aberto
 // e quantos dias dele já foram tirados. Daí em diante o saldo anda sozinho com os pedidos aprovados na intranet.
+// ---------- Pesquisas (4.01): clima, integração e desligamento. O RH cria aqui; o colaborador responde na intranet nova ----------
+RH_SECOES.push(["rh_pesq","Pesquisas"]);
+const RHP_TIPO={clima:["Clima organizacional","#066789"],integracao:["Integração (onboarding)","#269A9E"],desligamento:["Desligamento","#b4532a"],outra:["Outra","#6b8190"]};
+const RHP_PERG={escala:"Escala de 1 a 5",enps:"eNPS (0 a 10)",escolha:"Múltipla escolha",sim_nao:"Sim ou não",texto:"Texto livre"};
+const RHP_ST={rascunho:["neutral","Rascunho"],aberta:["good","Aberta"],encerrada:["warn","Encerrada"]};
+let RHP={L:null};
+const rhpId=()=>"q"+Math.random().toString(36).slice(2,8);
+const rhpE=t=>({id:rhpId(),tipo:"escala",texto:t,obrigatoria:true});
+const RHP_MODELOS={
+ clima:{titulo:"Pesquisa de clima "+new Date().getFullYear(),anonima:true,perguntas:[
+  {id:rhpId(),tipo:"enps",texto:"De 0 a 10, quanto você recomendaria a Resilcon como um lugar para trabalhar?",obrigatoria:true},
+  rhpE("Me sinto reconhecido(a) pelo meu trabalho."),rhpE("Tenho clareza do que se espera de mim."),rhpE("Meu gestor me dá feedback com frequência."),
+  rhpE("Tenho as ferramentas e os sistemas de que preciso para trabalhar bem."),rhpE("O ambiente entre os colegas é de colaboração."),
+  rhpE("Consigo equilibrar o trabalho e a vida pessoal."),rhpE("Vejo oportunidade de crescer aqui."),
+  {id:rhpId(),tipo:"texto",texto:"O que a Resilcon deveria começar a fazer?",obrigatoria:false},
+  {id:rhpId(),tipo:"texto",texto:"O que a Resilcon deveria parar de fazer?",obrigatoria:false}]},
+ integracao:{titulo:"Pesquisa de integração",anonima:false,perguntas:[
+  rhpE("O acolhimento no meu primeiro dia foi bom."),rhpE("Recebi as informações e os acessos de que precisava."),
+  rhpE("Meu gestor acompanhou a minha adaptação."),rhpE("Entendo bem as minhas responsabilidades."),
+  {id:rhpId(),tipo:"sim_nao",texto:"Recebi treinamento nos sistemas que uso (G-Click, Digisac, Questor).",obrigatoria:true},
+  {id:rhpId(),tipo:"texto",texto:"O que poderia ter sido melhor na sua chegada?",obrigatoria:false}]},
+ desligamento:{titulo:"Pesquisa de desligamento",anonima:false,perguntas:[
+  {id:rhpId(),tipo:"escolha",texto:"Qual o principal motivo da sua saída?",opcoes:["Proposta melhor","Crescimento profissional","Relação com a liderança","Ambiente de trabalho","Salário e benefícios","Mudança de área","Motivos pessoais","Outro"],obrigatoria:true},
+  rhpE("Relação com o seu gestor."),rhpE("Ambiente de trabalho."),rhpE("Oportunidades de desenvolvimento."),
+  {id:rhpId(),tipo:"enps",texto:"De 0 a 10, quanto você recomendaria a Resilcon como um lugar para trabalhar?",obrigatoria:true},
+  {id:rhpId(),tipo:"sim_nao",texto:"Você voltaria a trabalhar na Resilcon?",obrigatoria:true},
+  {id:rhpId(),tipo:"texto",texto:"O que poderíamos ter feito para você ficar?",obrigatoria:false}]},
+ outra:{titulo:"",anonima:false,perguntas:[rhpE("")]}};
+const rhpData=d=>d?String(d).slice(8,10)+"/"+String(d).slice(5,7)+"/"+String(d).slice(0,4):"";
+RHV_EXTRA.rh_pesq=async function(v){
+ v.innerHTML=crmHead("Pesquisas","Clima organizacional, integração e desligamento. O gestor do departamento monta e publica para a própria equipe (o Assistente de RH ajuda a interpretar). Cada pessoa convidada responde na intranet nova, em Minhas tarefas do RH. Pesquisa anônima não guarda quem respondeu e só mostra resultado a partir de 3 respostas. O administrador vê todas as pesquisas.","")+`<div id="rhpBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+ const box=v.querySelector("#rhpBox");
+ try{ RHP.L=await crmRpc("rh_pesquisas",{p:{acao:"listar"}}); }catch(e){ box.innerHTML=String(e&&e.message||"").includes("sem_permissao")?`<div class="card"><div class="empty">As pesquisas são criadas pelos gestores de departamento. Seu acesso ainda não inclui o Themis RH.</div></div>`:String(e&&e.message||"").includes("rh_pesquisas")?`<div class="card"><div class="empty">Falta rodar o SQL 1_themis_colaborador.sql no Supabase.</div></div>`:crmCaixaErro(e); return; }
+ if(MODE!=="rh_pesq") return;
+ v.querySelector(".crm-acoes").innerHTML=crmPri('id="rhpNovo">+ Nova pesquisa</button>'); v.querySelector("#rhpNovo").onclick=()=>rhpEditar(null,v);
+ const P=RHP.L.pesquisas||[];
+ box.innerHTML=P.map(q=>{ const t=RHP_TIPO[q.tipo]||RHP_TIPO.outra, st=RHP_ST[q.status]||RHP_ST.rascunho, pc=q.convidados?Math.round(100*q.respondidas/q.convidados):0;
+  return `<div class="card" style="margin-bottom:12px;padding:16px 18px;border-left:4px solid ${t[1]}"><div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap"><div style="flex:1;min-width:240px">
+   <b style="font-size:15px">${esc(q.titulo)}</b><div class="sub" style="margin-top:4px">${esc(t[0])} · ${q.perguntas.length} pergunta${q.perguntas.length>1?"s":""} · ${q.anonima?"anônima":"identificada"}${q.abre_em||q.fecha_em?` · ${q.abre_em?"de "+rhpData(q.abre_em):""}${q.fecha_em?" até "+rhpData(q.fecha_em):""}`:""}</div>
+   ${q.status!=="rascunho"?`<div style="margin-top:10px;max-width:420px"><div class="sub" style="margin-bottom:4px">${q.respondidas} de ${q.convidados} responderam (${pc}%)</div><div style="height:8px;border-radius:6px;background:var(--linha,#e1ebee);overflow:hidden"><div style="height:100%;width:${pc}%;background:${t[1]}"></div></div></div>`:""}</div>
+   <span class="pill ${st[0]}">${st[1]}</span></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${q.status!=="encerrada"?`<button class="view-btn ghost" data-rpe="${q.id}">Editar</button>`:""}${q.status==="rascunho"?`<button class="view-btn" data-rpp="${q.id}">Publicar</button><button class="txt-btn crm-perigo" data-rpx="${q.id}">Excluir</button>`:""}${q.status==="aberta"?`<button class="view-btn" data-rpp="${q.id}" title="Convida quem entrou depois no público da pesquisa">Atualizar convidados</button><button class="txt-btn" data-rpc="${q.id}">Encerrar</button>`:""}${q.status!=="rascunho"?`<button class="view-btn ghost" data-rpr="${q.id}">Resultado</button>`:""}</div></div>`; }).join("")||`<div class="card"><div class="empty">Nenhuma pesquisa ainda. Use "Nova pesquisa" e escolha um modelo pronto de clima, integração ou desligamento.</div></div>`;
+ const acha=id=>P.find(q=>q.id===id);
+ box.querySelectorAll("[data-rpe]").forEach(b=>b.onclick=()=>rhpEditar(acha(b.dataset.rpe),v));
+ box.querySelectorAll("[data-rpr]").forEach(b=>b.onclick=()=>rhpResultado(acha(b.dataset.rpr)));
+ const dois=(b,txt,fn)=>{ if(b.dataset.ok!=="1"){ b.dataset.ok="1"; b.textContent=txt; return; } fn(); };
+ box.querySelectorAll("[data-rpp]").forEach(b=>b.onclick=()=>dois(b,"Clique de novo para publicar",async()=>{ try{ const r=await crmRpc("rh_pesquisas",{p:{acao:"publicar",id:b.dataset.rpp}}); crmToast(`Publicada: ${r.convidados} convidado(s)${r.novos&&r.novos<r.convidados?`, ${r.novos} novo(s)`:""}`); RHV_EXTRA.rh_pesq(v); }catch(e){ crmToast(crmErro(e)); } }));
+ box.querySelectorAll("[data-rpc]").forEach(b=>b.onclick=()=>dois(b,"Clique de novo para encerrar",async()=>{ try{ await crmRpc("rh_pesquisas",{p:{acao:"encerrar",id:b.dataset.rpc}}); crmToast("Pesquisa encerrada"); RHV_EXTRA.rh_pesq(v); }catch(e){ crmToast(crmErro(e)); } }));
+ box.querySelectorAll("[data-rpx]").forEach(b=>b.onclick=()=>dois(b,"Clique de novo para excluir",async()=>{ try{ await crmRpc("rh_pesquisas",{p:{acao:"excluir",id:b.dataset.rpx}}); crmToast("Pesquisa excluída"); RHV_EXTRA.rh_pesq(v); }catch(e){ crmToast(crmErro(e)); } }));
+};
+function rhpEditar(q,v){ const novo=!q; const D=RHP.L||{}; q=q?JSON.parse(JSON.stringify(q)):{tipo:"clima",...JSON.parse(JSON.stringify(RHP_MODELOS.clima)),publico:"todos",min_grupo:3,status:"rascunho"};
+ const travada=q.status!=="rascunho";
+ const m=crmModal("Themis RH · Pesquisas",novo?"Nova pesquisa":q.titulo,"",`<div class="crm-form">
+  <label class="crm-f"><span>Tipo</span><select class="inp" id="rpTipo" ${travada?"disabled":""}>${crmOpt(Object.entries(RHP_TIPO).map(([k,t])=>[k,t[0]]),q.tipo)}</select></label>
+  <label class="crm-f"><span>Resultado por departamento a partir de</span><input class="inp" type="number" min="3" max="20" id="rpMin" value="${escAttr(q.min_grupo||3)}"></label>
+  <label class="crm-f crm-w2"><span>Título *</span><input class="inp" id="rpTit" value="${escAttr(q.titulo||"")}"></label>
+  <label class="crm-f crm-w2"><span>Texto de abertura (aparece para o colaborador)</span><textarea class="inp" id="rpDesc" rows="2">${esc(q.descricao||"")}</textarea></label>
+  <label class="crm-f crm-w2" style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="rpAnon" ${q.anonima?"checked":""} ${travada?"disabled":""}> <span style="margin:0">Anônima: não guarda quem respondeu${travada?" (não muda depois de publicada)":""}</span></label>
+  <label class="crm-f"><span>Quem responde</span><select class="inp" id="rpPub">${crmOpt([["todos",(RHP.L&&RHP.L.admin)?"Todos os colaboradores ativos":"Toda a minha equipe"],["departamentos","Departamentos escolhidos"],["pessoas","Pessoas escolhidas"]],q.publico)}</select></label>
+  <label class="crm-f"><span>Abre em</span><input class="inp" type="date" id="rpAbre" value="${escAttr(q.abre_em||"")}"></label>
+  <label class="crm-f"><span>Fecha em</span><input class="inp" type="date" id="rpFecha" value="${escAttr(q.fecha_em||"")}"></label>
+  <div class="crm-f crm-w2" id="rpDepBox"><span>Departamentos</span><div style="display:flex;flex-wrap:wrap;gap:6px 14px">${(D.departamentos||[]).map(d=>`<label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" name="rpDep" value="${escAttr(d.id)}" ${(q.departamentos||[]).includes(d.id)?"checked":""}> ${esc(d.nome)}</label>`).join("")}</div></div>
+  <div class="crm-f crm-w2" id="rpPesBox"><span>Pessoas</span><input class="inp" id="rpPesQ" placeholder="Filtrar nomes" style="margin-bottom:6px"><div id="rpPesL" style="display:flex;flex-wrap:wrap;gap:6px 14px;max-height:160px;overflow:auto">${(D.pessoas||[]).map(d=>`<label data-n="${escAttr(crmNormTxt(d.nome))}" style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" name="rpPes" value="${escAttr(d.id)}" ${(q.pessoas||[]).includes(d.id)?"checked":""}> ${esc(d.nome)}</label>`).join("")}</div></div>
+  <div class="crm-f crm-w2"><span>Perguntas${travada?" <small class='sub'>(com respostas, as perguntas ficam travadas)</small>":""}</span><div id="rpPergs"></div><button type="button" class="txt-btn" id="rpAdd" style="align-self:flex-start">+ Adicionar pergunta</button></div></div>
+  <div class="crm-pe" style="margin-top:12px"><span class="sub" id="rpMsg" style="flex:1"></span><button class="txt-btn" data-close2>Cancelar</button>${crmPri('id="rpOk">Salvar</button>')}</div>`);
+ m.classList.remove("prodm"); m.querySelector("[data-close2]").onclick=closeModal;
+ const msg=m.querySelector("#rpMsg"), pub=m.querySelector("#rpPub");
+ const vis=()=>{ m.querySelector("#rpDepBox").hidden=pub.value!=="departamentos"; m.querySelector("#rpPesBox").hidden=pub.value!=="pessoas"; }; pub.onchange=vis; vis();
+ m.querySelector("#rpPesQ").oninput=e=>{ const t=crmNormTxt(e.target.value); m.querySelectorAll("#rpPesL label").forEach(l=>l.hidden=t&&!l.dataset.n.includes(t)); };
+ let Q=q.perguntas||[];
+ const lerQ=()=>{ m.querySelectorAll("[data-rq]").forEach(r=>{ const x=Q.find(y=>y.id===r.dataset.rq); if(!x) return; x.tipo=r.querySelector(".rqT").value; x.texto=r.querySelector(".rqX").value.trim(); x.obrigatoria=r.querySelector(".rqO").checked;
+   const o=r.querySelector(".rqOp"); if(x.tipo==="escolha") x.opcoes=o.value.split("\n").map(s=>s.trim()).filter(Boolean); else delete x.opcoes; }); };
+ const pintaQ=()=>{ m.querySelector("#rpPergs").innerHTML=Q.map((x,i)=>`<div data-rq="${x.id}" style="border:1px solid var(--linha,#e1ebee);border-radius:10px;padding:10px;margin-bottom:8px;display:grid;grid-template-columns:28px 1fr 170px;gap:8px;align-items:start">
+   <b style="padding-top:8px">${i+1}.</b><div><input class="inp rqX" value="${escAttr(x.texto||"")}" placeholder="Texto da pergunta" ${travada?"disabled":""}>
+   <textarea class="inp rqOp" rows="3" placeholder="Uma opção por linha" style="margin-top:6px" ${x.tipo==="escolha"?"":"hidden"} ${travada?"disabled":""}>${esc((x.opcoes||[]).join("\n"))}</textarea>
+   <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px"><input type="checkbox" class="rqO" ${x.obrigatoria!==false?"checked":""} ${travada?"disabled":""}> Obrigatória</label></div>
+   <div><select class="inp rqT" ${travada?"disabled":""}>${crmOpt(Object.entries(RHP_PERG),x.tipo)}</select>${travada?"":`<div style="display:flex;gap:4px;margin-top:6px"><button type="button" class="txt-btn" data-up="${i}" ${i?"":"disabled"}>Subir</button><button type="button" class="txt-btn crm-perigo" data-rm="${i}">Tirar</button></div>`}</div></div>`).join("")||`<div class="sub">Nenhuma pergunta.</div>`;
+  m.querySelectorAll(".rqT").forEach(s=>s.onchange=()=>{ lerQ(); pintaQ(); });
+  m.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{ lerQ(); Q.splice(+b.dataset.rm,1); pintaQ(); });
+  m.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{ lerQ(); const i=+b.dataset.up; [Q[i-1],Q[i]]=[Q[i],Q[i-1]]; pintaQ(); }); };
+ pintaQ(); const add=m.querySelector("#rpAdd"); if(travada) add.hidden=true; add.onclick=()=>{ lerQ(); Q.push(rhpE("")); pintaQ(); };
+ if(novo) m.querySelector("#rpTipo").onchange=e=>{ const md=JSON.parse(JSON.stringify(RHP_MODELOS[e.target.value]||RHP_MODELOS.outra)); md.perguntas.forEach(x=>x.id=rhpId());
+  Q=md.perguntas; m.querySelector("#rpTit").value=md.titulo; m.querySelector("#rpAnon").checked=md.anonima; if(e.target.value!=="clima") pub.value="pessoas"; else pub.value="todos"; vis(); pintaQ(); };
+ m.querySelector("#rpOk").onclick=async()=>{ lerQ(); const bt=m.querySelector("#rpOk");
+  if(Q.some(x=>x.texto.length<3)){ msg.textContent="Toda pergunta precisa de texto."; return; }
+  if(Q.some(x=>x.tipo==="escolha"&&(x.opcoes||[]).length<2)){ msg.textContent="Pergunta de múltipla escolha precisa de pelo menos 2 opções."; return; }
+  const sel=n=>[...m.querySelectorAll(`input[name="${n}"]:checked`)].map(i=>i.value);
+  if(pub.value==="departamentos"&&!sel("rpDep").length){ msg.textContent="Marque pelo menos um departamento."; return; }
+  if(pub.value==="pessoas"&&!sel("rpPes").length){ msg.textContent="Marque pelo menos uma pessoa."; return; }
+  bt.disabled=true;
+  try{ await crmRpc("rh_pesquisas",{p:{acao:"salvar",id:q.id||"",tipo:m.querySelector("#rpTipo").value,titulo:m.querySelector("#rpTit").value,descricao:m.querySelector("#rpDesc").value,
+    anonima:m.querySelector("#rpAnon").checked,perguntas:Q,publico:pub.value,departamentos:sel("rpDep"),pessoas:sel("rpPes"),abre_em:m.querySelector("#rpAbre").value,fecha_em:m.querySelector("#rpFecha").value,min_grupo:m.querySelector("#rpMin").value}});
+   closeModal(); crmToast(novo?"Pesquisa salva como rascunho. Publique para convidar as pessoas.":"Pesquisa salva"); RHV_EXTRA.rh_pesq(v); }
+  catch(e){ bt.disabled=false; msg.textContent=crmErro(e); } };
+}
+async function rhpResultado(q){ let R; try{ R=await crmRpc("rh_pesquisas",{p:{acao:"resultado",id:q.id}}); }catch(e){ crmToast(crmErro(e)); return; }
+ const barra=(n,tot,cor)=>`<div style="height:8px;border-radius:6px;background:var(--linha,#e1ebee);overflow:hidden;flex:1"><div style="height:100%;width:${tot?Math.round(100*n/tot):0}%;background:${cor}"></div></div>`;
+ const cor=(RHP_TIPO[q.tipo]||RHP_TIPO.outra)[1];
+ const bloco=x=>{ const c=x.contagem||{}, tot=Object.values(c).reduce((a,b)=>a+b,0);
+  const ordem=x.tipo==="escala"?["1","2","3","4","5"]:x.tipo==="enps"?["0","1","2","3","4","5","6","7","8","9","10"]:x.tipo==="sim_nao"?["sim","nao"]:Object.keys(c).sort((a,b)=>c[b]-c[a]);
+  return `<div class="card" style="margin-bottom:10px;padding:14px 16px"><b>${esc(x.texto)}</b> <span class="sub">${esc(RHP_PERG[x.tipo]||"")}</span>
+   ${x.tipo==="enps"?`<div style="font-size:26px;font-weight:800;margin:6px 0;color:${x.enps>=50?"#2a9d8f":x.enps>=0?"#E0A23B":"#b4532a"}">eNPS ${x.enps??"-"}</div><div class="sub">Promotores (9 e 10) menos detratores (0 a 6), em %. Média ${String(x.media??"-").replace(".",",")}.</div>`:""}
+   ${x.tipo==="escala"?`<div style="font-size:22px;font-weight:800;margin:6px 0">${String(x.media??"-").replace(".",",")} <span class="sub" style="font-size:13px;font-weight:400">de 5</span></div>`:""}
+   ${x.tipo!=="texto"?ordem.map(k=>`<div style="display:flex;gap:10px;align-items:center;margin-top:5px;font-size:13px"><span style="width:${x.tipo==="escolha"?"190px":"44px"}">${esc(k==="nao"?"Não":k==="sim"?"Sim":k)}</span>${barra(c[k]||0,tot,cor)}<span style="width:34px;text-align:right">${c[k]||0}</span></div>`).join(""):""}
+   ${x.tipo==="texto"?((x.textos||[]).map(t=>`<p style="margin:8px 0 0;padding:8px 10px;border-radius:8px;background:var(--hover,#f3f6f7);font-size:13px;white-space:pre-line">${esc(t)}</p>`).join("")||`<div class="sub">Sem respostas.</div>`):""}
+   ${(x.por_depto||[]).length?`<div style="margin-top:10px"><span class="sub">Por departamento (só com ${q.min_grupo} ou mais respostas)</span>${x.por_depto.map(d=>`<div style="display:flex;justify-content:space-between;font-size:13px;margin-top:3px"><span>${esc(d.departamento)}</span><span>${String(d.media).replace(".",",")} · ${d.n} resp.</span></div>`).join("")}</div>`:""}</div>`; };
+ crmModal("Themis RH · Resultado",q.titulo,`<span class="m-chip">${R.respostas} resposta${R.respostas===1?"":"s"}</span>${R.convidados?`<span class="m-chip">${R.convidados} convidado(s)</span>`:""}`,
+  R.oculto?`<div class="card"><div class="empty">${esc(R.aviso)}</div></div>`:`${(R.perguntas||[]).map(bloco).join("")}
+  ${R.individuais?`<div class="card" style="padding:14px 16px"><b>Respostas por pessoa</b>${R.individuais.map(i=>`<div style="margin-top:8px;font-size:13px"><b>${esc(i.colaborador||"-")}</b> <span class="sub">${esc(String(i.enviada_em||"").slice(0,10).split("-").reverse().join("/"))}</span><div class="sub">${(R.perguntas||[]).map(x=>i.respostas[x.id]?`${esc(x.texto)}: <b>${esc(i.respostas[x.id])}</b>`:"").filter(Boolean).join(" · ")}</div></div>`).join("")||`<div class="sub">Nenhuma ainda.</div>`}</div>`:""}
+  ${R.faltam&&R.faltam.length?`<div class="card" style="padding:14px 16px"><b>Ainda não responderam (${R.faltam.length})</b><div class="sub" style="margin-top:6px">${R.faltam.map(esc).join(", ")}</div></div>`:""}`);
+}
 RH_SECOES.push(["rh_ferias","Férias"]);
 let RHFR={q:"",f:""};
 function rhfPeriodos(adm){ const L=[]; if(!adm) return L; const a=new Date(adm+"T12:00:00"), hoje=new Date();
