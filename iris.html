@@ -46,6 +46,10 @@ h1,h2,h3,.u{font-family:"Urbanist",system-ui,sans-serif;letter-spacing:-.01em}
 .al-cont b{display:block;font-family:"Urbanist",system-ui,sans-serif;font-weight:900;font-size:170px;line-height:1;color:#05303D;font-variant-numeric:tabular-nums}
 .al-card.visita{box-shadow:0 0 0 14px rgba(242,181,68,.75)}
 .al-card.visita .al-tag{background:#05303D}
+/* 2.4: lembrete do dia (Digi, Time Sheet): azul da Resilcon, sem cara de urgencia */
+.al-card.lembrete{box-shadow:0 0 0 14px rgba(0,103,137,.55);animation:none}
+.al-card.lembrete .al-tag{background:#006789}
+.al-card.lembrete .al-barra i{background:#006789}
 .al-card.visita h1{margin-top:30px}.al-card.visita{padding-top:60px;padding-bottom:56px}
 
 /* modo espelho (Resiltrack) */
@@ -1723,7 +1727,7 @@ function htmlSlide(it){
   if(dq)lado='<div class="side">'+(dq.rotulo?'<small>'+esc(dq.rotulo)+'</small>':"")+'<b class="num'+(String(dq.valor).length>3?" longo":"")+'">'+esc(dq.valor)+'</b>'+(dq.complemento?'<span>'+esc(dq.complemento)+'</span>':"")+'</div>';
   else if(c.imagem_url)lado='<div class="foto">'+imgTag(c.imagem_url)+'</div>';
   var t=c.texto||"";
-  return '<div class="slide s-com'+(lado?"":" sem-lado")+'"><div class="txt"><div class="tag"><i></i>Comunicado'+(c.categoria&&c.categoria!=="comunicado"?" · "+esc(c.categoria):"")+'</div>'
+  return '<div class="slide s-com'+(lado?"":" sem-lado")+'"><div class="txt"><div class="tag"><i></i>'+(c.categoria==="lembrete_diario"?"Lembrete":"Comunicado"+(c.categoria&&c.categoria!=="comunicado"?" · "+esc(c.categoria):""))+'</div>'
     +'<h2>'+esc(c.titulo||"")+'</h2>'+(t?'<p>'+esc(t.length>380?t.slice(0,377)+"…":t)+'</p>':"")+'</div>'+lado+'</div>';
 }
 
@@ -1945,8 +1949,8 @@ function mostraAlerta(a){
   if(!alAtual||alAtual.id!==a.id){
     $("alT").textContent=a.titulo||"";$("alT").className=(a.titulo||"").length>40?"longo":(a.titulo||"").length>18?"medio":"";
     $("alP").textContent=a.texto||"";$("alP").style.display=a.texto?"":"none";
-    var vis=a.tipo==="visita";$("alCard").classList.toggle("visita",vis);
-    $("alTag").lastChild.textContent=vis?"Visita de cliente":"Aviso urgente";
+    var vis=a.tipo==="visita",lem=a.tipo==="lembrete";$("alCard").classList.toggle("visita",vis);$("alCard").classList.toggle("lembrete",lem);
+    $("alTag").lastChild.textContent=vis?"Visita de cliente":lem?"Lembrete":"Aviso urgente";
     $("alC").classList.toggle("on",!!a.contagem_ate);
     box.classList.add("on");
     if(!a.silencioso&&!alTocados[a.id]){alTocados[a.id]=1;irisTocarSom(a.som,a.som_url);}
