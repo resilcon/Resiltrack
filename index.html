@@ -992,7 +992,7 @@
 
   <div class="wrap">
     <div id="view"></div>
-    <footer>Resiltrack · dados ao vivo do Supabase · versão 4.03 (editar cargo mostra a missão e as responsabilidades que vieram do Cohros; Themis RH: pesquisas de clima, integração e desligamento feitas pelo gestor do departamento e respondidas na intranet nova; Íris TV: todos os comunicados, inclusive os da intranet, com tempo na tela e vezes por dia; Health Score com Hermes, Mida$ e Argos; propostas com o topo azul da Resilcon também no assinador online; painel da Central do Cliente sempre na versão mais nova; resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
+    <footer>Resiltrack · dados ao vivo do Supabase · versão 4.04 (Themis, agente de RH: corrige a análise que dava "fora do formato", ajuda em todas as abas do RH e guarda os documentos de cada colaborador; editar cargo mostra a missão e as responsabilidades que vieram do Cohros; Themis RH: pesquisas de clima, integração e desligamento feitas pelo gestor do departamento e respondidas na intranet nova; Íris TV: todos os comunicados, inclusive os da intranet, com tempo na tela e vezes por dia; Health Score com Hermes, Mida$ e Argos; propostas com o topo azul da Resilcon também no assinador online; painel da Central do Cliente sempre na versão mais nova; resumo contratual sem o cartão Vigência; Central do Cliente no menu: contas, acessos, solicitações e envios do site, com liberar, bloquear e nova senha; Eros numa aba só: visão geral, montar comunicado com histórico da equipe e matéria no ResilconNews, campanhas, comunicado no News, réguas, envios, contatos e WhatsApp; Central do Cliente na linha do tempo do cliente; histórico de comunicação do cliente no Hermes CRM com filtro por canal, onboarding com fila de envios; Íris TV com visita de cliente montada no painel, aba Ao vivo e alerta de visita; Mida$ Bank com painel do Omie, grupos, auditoria e rentabilidade; impressão das propostas em A4; simulações da 4C ligadas aos clientes, correção do travamento em Contratos, busca dos PDFs das propostas da 4C, propostas ligadas aos clientes, cronograma de produção, Central do Cliente, WhatsApp e Argos)</footer>
   </div>
 </div>
 
@@ -1297,7 +1297,7 @@ function renderTabs(){
   if(!keys.includes(TAB)) TAB=keys[0]||"dashboard";
   keys.forEach(k=>{ const b=el("button",k===TAB?"on":"",TABS_ALL[k]||k); b.onclick=()=>{TAB=k;render();}; nav.appendChild(b); });
 }
-function render(){ renderSide(); const v=document.getElementById("view"); const _w=v.closest(".wrap"); if(_w) _w.classList.toggle("wide",MODE==="crm"||MODE.startsWith("crm_")||MODE.startsWith("rh_")||MODE.startsWith("kr_")||MODE.startsWith("adm_")||MODE==="iris"||MODE==="escritorio"||MODE==="ce_funil"||MODE==="ce_envios"||MODE==="ce_contatos"||(MODE==="atendimentos"&&TAB==="colaboradores"));
+function render(){ renderSide(); if(typeof themisFab==="function") try{ themisFab(); }catch(_){} const v=document.getElementById("view"); const _w=v.closest(".wrap"); if(_w) _w.classList.toggle("wide",MODE==="crm"||MODE.startsWith("crm_")||MODE.startsWith("rh_")||MODE.startsWith("kr_")||MODE.startsWith("adm_")||MODE==="iris"||MODE==="escritorio"||MODE==="ce_funil"||MODE==="ce_envios"||MODE==="ce_contatos"||(MODE==="atendimentos"&&TAB==="colaboradores"));
   const tabsEl=document.getElementById("tabs");
   if(MODE==="gestor" && podeGestorMod()){ tabsEl.classList.add("hidden"); viewGestor(v); return; }
   if(MODE==="financeiro" && podeModulo("financeiro")){ tabsEl.classList.add("hidden"); viewFinanceiro(v); return; }
@@ -9057,7 +9057,7 @@ function discEvolucao(T){ if(!T||T.length<2) return "";
   ${L.map((t,i)=>{ const R=t.resultado||{}, I=R.intensidade||{}, A=i?((L[i-1].resultado||{}).intensidade||{}):null;
    return `<tr><td>${discData(t.feito_em)}${t.origem?` <span class="sub">· ${t.origem==="intranet"?"intranet":"RH"}</span>`:""}</td><td>${discCod((R.perfil||{}).codigo)} ${esc((R.perfil||{}).nome||"")}</td>
     ${F.map(f=>{ const d=A?(+I[f]||0)-(+A[f]||0):0; return `<td class="right">${I[f]??""}${A&&Math.abs(d)>3?` <span class="sub" style="font-weight:600">${d>0?"+":""}${d}</span>`:""}</td>`; }).join("")}</tr>`; }).join("")}
-  </tbody></table></div><p class="sub" style="margin:8px 0 0">Intensidade de 1 a 28. A análise do Assistente de RH usa esse histórico.</p></div>`;
+  </tbody></table></div><p class="sub" style="margin:8px 0 0">Intensidade de 1 a 28. A análise da Themis usa esse histórico.</p></div>`;
 }
 
 // ---------- Relatório ----------
@@ -9829,17 +9829,17 @@ function krBaixar(nome,conteudo,tipo){ const u=URL.createObjectURL(new Blob([con
 .kf-per{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}.kf-per .crm-f{flex:1;min-width:150px}.kf-bts{display:flex;gap:8px;flex-wrap:wrap}
 `; document.head.appendChild(s); })();
 
-// ================= RH ASSIST · Assistente de RH com IA =================
+// ================= RH ASSIST · Themis, agente de RH (análise individual com IA) =================
 // Para gestores, diretores e RH. Escolhe uma pessoa da equipe e a IA lê avaliações, feedbacks, PDI e DISC para sugerir
 // pontos fortes, pontos de atenção, ações de PDI e um roteiro de conversa. As sugestões vão direto ao gestor; o RH vê o histórico.
 // A IA nunca recebe CPF, salário, nascimento, e-mail ou telefone.
-RH_SECOES.push(["rh_ia","Assistente de RH"]);
+RH_SECOES.push(["rh_ia","Themis · análise individual"]);
 let RHIA={sel:null,q:"",res:null,hist:[],carregando:false};
 const RHIA_TEND={subindo:["good","Em evolução"],estavel:["neutral","Estável"],caindo:["crit","Em queda"],sem_dados:["neutral","Poucos dados"]};
 const iaData=d=>d?new Date(d).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
 
 RHV_EXTRA.rh_ia=async function(v){
- v.innerHTML=crmHead("Assistente de RH","Escolha uma pessoa da sua equipe. A IA lê avaliações, feedbacks, PDI e perfil comportamental e sugere como apoiar o desenvolvimento dela. São sugestões: a decisão é sua.","")+rhAbas("rh_ia")+`<div id="rhBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+ v.innerHTML=crmHead("Themis · agente de RH","Escolha uma pessoa da sua equipe. A Themis, agente de RH da Resilcon, lê avaliações, feedbacks, PDI e perfil comportamental e sugere como apoiar o desenvolvimento dela. São sugestões: a decisão é sua.","")+rhAbas("rh_ia")+`<div id="rhBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
  v.querySelectorAll("[data-rhab]").forEach(b=>b.onclick=()=>setMode(b.dataset.rhab));
  try{ await rhCarregar(); }catch(e){ v.querySelector("#rhBox").innerHTML=String(e&&e.message||"").includes("sem_permissao")?`<div class="card"><div class="empty">Seu acesso ainda não inclui o Themis RH.</div></div>`:crmCaixaErro(e); return; }
  if(MODE!=="rh_ia") return;
@@ -9854,11 +9854,11 @@ RHV_EXTRA.rh_ia=async function(v){
 };
 
 async function iaPainel(v){ const box=v.querySelector("#iaP"); if(!box) return;
- if(!RHIA.sel){ box.innerHTML=`<div class="card ia-vazio"><b>Escolha uma pessoa na lista</b><p class="sub">O assistente monta um resumo do momento dela, sugere ações de PDI e prepara as perguntas para a próxima conversa individual. Você também pode fazer uma pergunta específica.</p></div>`; return; }
+ if(!RHIA.sel){ box.innerHTML=`<div class="card ia-vazio"><b>Escolha uma pessoa na lista</b><p class="sub">A Themis monta um resumo do momento dela, sugere ações de PDI e prepara as perguntas para a próxima conversa individual. Você também pode fazer uma pergunta específica.</p></div>`; return; }
  const c=rhPor(RHD.colaboradores,RHIA.sel)||{}, id=RHIA.sel;
  box.innerHTML=`<div class="card ia-top"><div><b>${esc(c.nome)}</b><div class="sub">${esc([(rhPor(RHD.cargos,c.cargo_id)||{}).nome,(rhPor(RHD.departamentos,c.departamento_id)||{}).nome].filter(Boolean).join(" · "))}</div></div>
-  <div class="ia-ask"><textarea class="inp" id="iaPerg" rows="2" maxlength="1000" placeholder="Pergunta opcional. Ex.: como preparo uma conversa sobre prazos com essa pessoa?"></textarea>${crmPri('id="iaGo">Analisar com IA</button>')}</div>
-  <p class="sub ia-nota">A IA lê avaliações, feedbacks, PDI, perfil comportamental, qualidade dos atendimentos, números do ponto e horário de chegada (Kronos ID), entregas do G-Click e atas de 1x1. Não recebe CPF, salário, nascimento, contatos nem motivo de ausência. Toda análise fica registrada.</p></div>
+  <div class="ia-ask"><textarea class="inp" id="iaPerg" rows="2" maxlength="1000" placeholder="Pergunta opcional. Ex.: como preparo uma conversa sobre prazos com essa pessoa?"></textarea>${crmPri('id="iaGo">Analisar com a Themis</button>')}</div>
+  <p class="sub ia-nota">A Themis lê avaliações, feedbacks, PDI, perfil comportamental, qualidade dos atendimentos, números do ponto e horário de chegada (Kronos ID), entregas do G-Click e atas de 1x1. Não recebe CPF, salário, nascimento, contatos nem motivo de ausência. Toda análise fica registrada.</p></div>
   <div id="iaRes"></div><div id="iaHist"></div>`;
  box.querySelector("#iaGo").onclick=()=>iaAnalisar(v,id);
  if(RHIA.res&&RHIA.res.colaborador===id) iaMostrar(v,RHIA.res.r,RHIA.res.quando,RHIA.res.pergunta);
@@ -9875,7 +9875,7 @@ async function iaAnalisar(v,id){ const bt=v.querySelector("#iaGo"), out=v.queryS
   iaMostrar(v,data.resultado,RHIA.res.quando,perg);
   try{ RHIA.hist=await crmRpc("rh_ia_historico",{p:{colaborador:id}})||[]; iaHistorico(v); }catch(_){ }
  }catch(e){ out.innerHTML=`<div class="card"><div class="empty">${esc(e.message||String(e))}</div></div>`; }
- finally{ const b=v.querySelector("#iaGo"); if(b){ b.disabled=false; b.textContent="Analisar com IA"; } }
+ finally{ const b=v.querySelector("#iaGo"); if(b){ b.disabled=false; b.textContent="Analisar com a Themis"; } }
 }
 
 function iaMostrar(v,r,quando,pergunta){ const out=v.querySelector("#iaRes"); if(!out||!r) return; const t=RHIA_TEND[r.tendencia]||RHIA_TEND.sem_dados, cv=r.conversa||{};
@@ -9889,7 +9889,7 @@ function iaMostrar(v,r,quando,pergunta){ const out=v.querySelector("#iaRes"); if
   ${cv.objetivo||(cv.perguntas||[]).length?`<div class="card ia-sec"><h4>Próxima conversa individual</h4>${cv.objetivo?`<p><b>Objetivo:</b> ${esc(cv.objetivo)}</p>`:""}${cv.como_abordar?`<p><b>Como abordar:</b> ${esc(cv.como_abordar)}</p>`:""}
     ${(cv.perguntas||[]).length?`<ol class="ia-pq">${cv.perguntas.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>`:""}<button class="txt-btn" data-iacp>Copiar roteiro</button></div>`:""}
   ${(r.faltam_dados||[]).length?`<p class="sub ia-falta">Para uma análise melhor faltam: ${esc(r.faltam_dados.join("; "))}.</p>`:""}
-  <p class="sub ia-nota">Sugestão gerada por IA com base no que está registrado no Themis RH. Confira antes de usar.</p>`;
+  <p class="sub ia-nota">Sugestão da Themis, agente de RH, com base no que está registrado no Themis RH. Confira antes de usar.</p>`;
  out.querySelectorAll("[data-iapdi]").forEach(b=>b.onclick=async()=>{ const s=r.sugestoes_pdi[+b.dataset.iapdi], col=RHIA.sel;
   let ids=[]; try{ const comps=await fpComps(col); ids=(s.itens||[]).map(n=>(comps.find(k=>crmNormTxt(k.nome)===crmNormTxt(n))||{}).id).filter(Boolean); }catch(_){}
   const pz=new Date(Date.now()+(+s.prazo_dias||30)*864e5).toISOString().slice(0,10), cm=Math.max(30,Math.round((+s.carga_horas||1)*60));
@@ -12767,7 +12767,7 @@ const RHP_MODELOS={
  outra:{titulo:"",anonima:false,perguntas:[rhpE("")]}};
 const rhpData=d=>d?String(d).slice(8,10)+"/"+String(d).slice(5,7)+"/"+String(d).slice(0,4):"";
 RHV_EXTRA.rh_pesq=async function(v){
- v.innerHTML=crmHead("Pesquisas","Clima organizacional, integração e desligamento. O gestor do departamento monta e publica para a própria equipe (o Assistente de RH ajuda a interpretar). Cada pessoa convidada responde na intranet nova, em Minhas tarefas do RH. Pesquisa anônima não guarda quem respondeu e só mostra resultado a partir de 3 respostas. O administrador vê todas as pesquisas.","")+`<div id="rhpBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+ v.innerHTML=crmHead("Pesquisas","Clima organizacional, integração e desligamento. O gestor do departamento monta e publica para a própria equipe (a Themis, agente de RH, ajuda a interpretar). Cada pessoa convidada responde na intranet nova, em Minhas tarefas do RH. Pesquisa anônima não guarda quem respondeu e só mostra resultado a partir de 3 respostas. O administrador vê todas as pesquisas.","")+`<div id="rhpBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
  const box=v.querySelector("#rhpBox");
  try{ RHP.L=await crmRpc("rh_pesquisas",{p:{acao:"listar"}}); }catch(e){ box.innerHTML=String(e&&e.message||"").includes("sem_permissao")?`<div class="card"><div class="empty">As pesquisas são criadas pelos gestores de departamento. Seu acesso ainda não inclui o Themis RH.</div></div>`:String(e&&e.message||"").includes("rh_pesquisas")?`<div class="card"><div class="empty">Falta rodar o SQL 1_themis_colaborador.sql no Supabase.</div></div>`:crmCaixaErro(e); return; }
  if(MODE!=="rh_pesq") return;
@@ -12886,6 +12886,236 @@ function rhfConferir(x,v){
   try{ await crmRpc("kronos_solicitacoes",{p:{acao:"ferias_saldo_salvar",colaborador:x.id,periodo_inicio:m.querySelector("#rfP").value,dias_gozados:d,observacao:m.querySelector("#rfO").value.trim()}}); closeModal(); crmToast("Saldo conferido"); RHV_EXTRA.rh_ferias(v); }
   catch(e){ ok.disabled=false; msg.textContent=crmErro(e); } };
 }
+
+// ================= THEMIS RH · DOCUMENTOS DOS COLABORADORES (v4.04, modelo do GED do Tangerino) =================
+// Uma pasta por colaborador. Entram sozinhos: os documentos da admissão e o contrato assinado (quando a admissão vira colaborador)
+// e os anexos do Kronos ID (atestado vai para Saúde). O gestor também envia arquivos por aqui e o colaborador pela intranet nova.
+// Quem vê: administrador vê tudo; gestor vê a própria equipe, menos Saúde (ASO, atestados, laudos), que só o administrador abre.
+// Banco: rh.documentos, public.rh_documentos e bucket privado rh-documentos (SQL themis_documentos.sql). Arquivos: edge rh-documentos.
+RH_SECOES.push(["rh_docs","Documentos"]);
+let RHDOC={sel:null,q:"",busca:"",pasta:"",pessoas:null,pastas:[],eu:{},docs:null,ocultos:0};
+const RHDOC_ORIG={upload:"Enviado no Resiltrack",admissao:"Admissão",kronos:"Kronos ID",intranet:"Intranet",tangerino:"Tangerino"};
+const rhdocPasta=k=>((RHDOC.pastas||[]).find(p=>p[0]===k)||[k,k])[1];
+const rhdocData=d=>d?String(d).slice(0,10).split("-").reverse().join("/"):"";
+const rhdocTam=n=>!n?"":n<1024*1024?Math.max(1,Math.round(n/1024))+" KB":(n/1048576).toFixed(1).replace(".",",")+" MB";
+const RHDOC_TIPOS=["Contrato de trabalho","Termo aditivo","Termo de experiência","Termo de prorrogação","Termo de vale-transporte","Política interna","Acordo de compensação de horas","Ficha de registro","ASO admissional","ASO periódico","ASO demissional","Atestado","Aviso de férias","Recibo de férias","RG ou CNH","CPF","Carteira de trabalho","Título de eleitor","Comprovante de endereço","Certidão de nascimento ou casamento","Diploma ou certificado","TRCT","Aviso prévio","Comprovante de conta salário"];
+async function rhdocFn(body){ const {data,error}=await sb.functions.invoke("rh-documentos",{body}); if(error){ let m=""; try{ m=(await error.context.json()).erro||""; }catch(_){} throw new Error(m||(String(error.message||"").includes("404")?"A função rh-documentos ainda não está publicada.":String(error.message||error))); } if(data&&data.erro) throw new Error(data.erro); return data; }
+async function rhdocAbrir(id,btn){ const t=btn&&btn.textContent; if(btn){ btn.disabled=true; btn.textContent="Abrindo…"; } const w=window.open("","_blank");
+ try{ const r=await rhdocFn({acao:"abrir",id}); if(w) w.location.href=r.url; else window.open(r.url,"_blank"); }
+ catch(e){ if(w) w.close(); crmToast(crmErro(e)); } finally{ if(btn){ btn.disabled=false; btn.textContent=t; } } }
+
+RHV_EXTRA.rh_docs=async function(v){
+ v.innerHTML=crmHead("Documentos","Pasta de documentos de cada colaborador, como no GED do Tangerino. Os arquivos da admissão, o contrato assinado e os anexos do Kronos ID entram sozinhos. Documentos de saúde ficam visíveis só para o administrador.",crmPri('id="rdNovo">+ Novo arquivo</button>'))+`<div id="rdBox" style="margin-top:14px"><div class="card"><div class="empty">Carregando…</div></div></div>`;
+ const box=v.querySelector("#rdBox");
+ try{ const r=await crmRpc("rh_documentos",{p:{acao:"pessoas"}}); RHDOC.pessoas=r.pessoas||[]; RHDOC.pastas=r.pastas||[]; RHDOC.eu=r.eu||{}; }
+ catch(e){ const m=String(e&&e.message||""); box.innerHTML=m.includes("sem_permissao")?`<div class="card"><div class="empty">Seu acesso ainda não inclui o Themis RH.</div></div>`:m.includes("rh_documentos")?`<div class="card"><div class="empty">Falta rodar o SQL themis_documentos.sql no Supabase.</div></div>`:crmCaixaErro(e); return; }
+ if(MODE!=="rh_docs") return;
+ v.querySelector("#rdNovo").onclick=()=>rhdocNovo(RHDOC.sel,v);
+ box.innerHTML=`<div class="rd-lay"><div class="card rd-pes"><div class="search"><input id="rdQ" type="search" placeholder="Buscar pessoa" value="${escAttr(RHDOC.q)}" aria-label="Buscar pessoa"></div>
+   <div class="search" style="margin-top:8px"><input id="rdB" type="search" placeholder="Buscar arquivo em todas as pastas" value="${escAttr(RHDOC.busca)}" aria-label="Buscar arquivo"></div><div id="rdL" class="rd-l"></div></div><div id="rdP"></div></div>`;
+ const lista=()=>{ const q=crmNormTxt(RHDOC.q);
+  v.querySelector("#rdL").innerHTML=RHDOC.pessoas.filter(c=>!q||crmNormTxt(c.nome+" "+(c.departamento||"")).includes(q)).map(c=>`<button class="rd-pi ${RHDOC.sel===c.id&&!RHDOC.busca?"on":""}" data-rdp="${c.id}">
+   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+   <span><b>${esc(c.nome)}</b><small>${esc(c.cargo||c.departamento||"")}${c.status==="desligado"?" · desligado":""}</small></span><em class="${c.total?"":"zero"}">${c.total}</em>${c.vencendo?`<i class="rd-venc" title="Documento vencendo ou vencido">!</i>`:""}</button>`).join("")||`<div class="empty">Ninguém encontrado.</div>`;
+  v.querySelectorAll("[data-rdp]").forEach(b=>b.onclick=()=>{ RHDOC.sel=b.dataset.rdp; RHDOC.busca=""; RHDOC.pasta=""; v.querySelector("#rdB").value=""; lista(); rhdocPainel(v); }); };
+ v.querySelector("#rdQ").oninput=e=>{ RHDOC.q=e.target.value; lista(); };
+ let tb=null; v.querySelector("#rdB").oninput=e=>{ clearTimeout(tb); tb=setTimeout(()=>{ RHDOC.busca=e.target.value.trim(); lista(); rhdocPainel(v); },350); };
+ RHDOC.lista=lista; lista(); rhdocPainel(v);
+};
+
+async function rhdocPainel(v){ const box=v.querySelector("#rdP"); if(!box) return;
+ const busca=RHDOC.busca.length>=2;
+ if(!RHDOC.sel&&!busca){ const tot=RHDOC.pessoas.reduce((a,c)=>a+(+c.total||0),0), sem=RHDOC.pessoas.filter(c=>!c.total&&c.status!=="desligado").length;
+  box.innerHTML=`<div class="card rd-vazio"><b>Escolha uma pasta na lista</b><p class="sub">${tot} documento${tot===1?"":"s"} guardado${tot===1?"":"s"} · ${sem} pessoa${sem===1?"":"s"} ainda sem nenhum documento.</p><p class="sub">Para trazer o histórico do Tangerino, envie os arquivos de cada pessoa em + Novo arquivo (dá para escolher vários de uma vez).</p></div>`; return; }
+ const c=busca?null:(RHDOC.pessoas.find(x=>x.id===RHDOC.sel)||{});
+ box.innerHTML=`<div class="card"><div class="empty">Carregando documentos…</div></div>`;
+ let r; try{ r=await crmRpc("rh_documentos",{p:busca?{acao:"lista",q:RHDOC.busca}:{acao:"lista",colaborador:RHDOC.sel}}); }catch(e){ box.innerHTML=crmCaixaErro(e); return; }
+ if(busca?RHDOC.busca.length<2:RHDOC.sel!==c.id) return;
+ const D=r.documentos||[]; RHDOC.docs=D; RHDOC.ocultos=r.ocultos||0;
+ const usadas=[...new Set(D.map(d=>d.pasta))], L=D.filter(d=>!RHDOC.pasta||d.pasta===RHDOC.pasta), hoje=new Date().toISOString().slice(0,10);
+ const venc=d=>d.validade<hoje?`<span class="pill crit">vencido ${rhdocData(d.validade)}</span>`:d.validade<=new Date(Date.now()+30*864e5).toISOString().slice(0,10)?`<span class="pill warn">vence ${rhdocData(d.validade)}</span>`:`<span class="sub">validade ${rhdocData(d.validade)}</span>`;
+ box.innerHTML=`<div class="card rd-top"><div><b>${busca?`Busca: ${esc(RHDOC.busca)}`:esc(c.nome)}</b><div class="sub">${busca?`${D.length} resultado${D.length===1?"":"s"}`:esc([c.cargo,c.departamento].filter(Boolean).join(" · "))}</div></div>
+   ${busca?"":crmPri('id="rdEnv">+ Enviar arquivo para esta pasta</button>')}</div>
+  ${usadas.length>1?`<div class="rd-chips"><button class="rd-chip ${RHDOC.pasta?"":"on"}" data-rdf="">Todas (${D.length})</button>${RHDOC.pastas.filter(p=>usadas.includes(p[0])).map(p=>`<button class="rd-chip ${RHDOC.pasta===p[0]?"on":""}" data-rdf="${p[0]}">${esc(p[1])} (${D.filter(d=>d.pasta===p[0]).length})</button>`).join("")}</div>`:""}
+  ${RHDOC.ocultos?`<p class="sub" style="margin:10px 2px 0">${RHDOC.ocultos} documento${RHDOC.ocultos>1?"s":""} de saúde desta pessoa ficam visíveis só para o administrador.</p>`:""}
+  <div class="card rd-tab">${L.length?`<table class="tbl"><thead><tr><th>Nome</th>${busca?"<th>Colaborador</th>":""}<th>Pasta e origem</th><th>Data</th><th></th></tr></thead><tbody>
+   ${L.map(d=>`<tr><td><b>${esc(d.nome)}</b>${d.tipo&&d.tipo!==d.nome?`<div class="sub">${esc(d.tipo)}</div>`:""}${d.observacao?`<div class="sub">${esc(d.observacao)}</div>`:""}</td>${busca?`<td>${esc(d.colaborador)}</td>`:""}
+    <td>${esc(rhdocPasta(d.pasta))}${d.sensivel?` <span class="pill neutral" title="Só o administrador vê">restrito</span>`:""}<div class="sub">${esc(RHDOC_ORIG[d.origem]||d.origem)}${d.tamanho?` · ${rhdocTam(d.tamanho)}`:""}</div></td>
+    <td>${rhdocData(d.data_documento||d.criado_em)}${d.validade?`<div style="margin-top:4px">${venc(d)}</div>`:""}</td>
+    <td class="rd-ac"><button class="txt-btn" data-rdo="${d.id}">Abrir</button>${d.pode_excluir||RHDOC.eu.rh?`<button class="txt-btn" data-rde="${d.id}">Editar</button>`:""}${d.pode_excluir?`<button class="txt-btn crm-perigo" data-rdx="${d.id}">Excluir</button>`:""}</td></tr>`).join("")}</tbody></table>`
+   :`<div class="empty">${busca?"Nenhum arquivo encontrado.":"Nenhum documento nesta pasta ainda."}</div>`}</div>`;
+ const env=box.querySelector("#rdEnv"); if(env) env.onclick=()=>rhdocNovo(RHDOC.sel,v);
+ box.querySelectorAll("[data-rdf]").forEach(b=>b.onclick=()=>{ RHDOC.pasta=b.dataset.rdf; rhdocPainel(v); });
+ box.querySelectorAll("[data-rdo]").forEach(b=>b.onclick=()=>rhdocAbrir(b.dataset.rdo,b));
+ box.querySelectorAll("[data-rde]").forEach(b=>b.onclick=()=>rhdocEditar(D.find(d=>d.id===b.dataset.rde),v));
+ box.querySelectorAll("[data-rdx]").forEach(b=>b.onclick=async()=>{ if(b.dataset.ok!=="1"){ b.dataset.ok="1"; b.textContent="Confirmar exclusão"; return; }
+  try{ await crmRpc("rh_documentos",{p:{acao:"excluir",id:b.dataset.rdx}}); crmToast("Documento excluído"); rhdocRecarregar(v); }catch(e){ crmToast(crmErro(e)); } });
+}
+async function rhdocRecarregar(v){ try{ const r=await crmRpc("rh_documentos",{p:{acao:"pessoas"}}); RHDOC.pessoas=r.pessoas||[]; }catch(_){} if(RHDOC.lista) RHDOC.lista(); rhdocPainel(v); }
+
+function rhdocCampos(d,comPessoa){ const P=RHDOC.pastas||[];
+ return `${comPessoa?`<label class="crm-f" style="grid-column:1/-1"><span>Colaborador *</span><select class="inp" id="rdCol"><option value="">Escolha</option>${(RHDOC.pessoas||[]).map(c=>`<option value="${c.id}" ${d.colaborador_id===c.id?"selected":""}>${esc(c.nome)}</option>`).join("")}</select></label>`:""}
+  <label class="crm-f"><span>Pasta *</span><select class="inp" id="rdPa">${P.map(p=>`<option value="${p[0]}" ${(d.pasta||"outros")===p[0]?"selected":""}>${esc(p[1])}</option>`).join("")}</select></label>
+  <label class="crm-f"><span>Tipo de documento</span><input class="inp" id="rdTi" list="rdTiL" value="${escAttr(d.tipo||"")}" placeholder="Ex.: Termo aditivo"><datalist id="rdTiL">${RHDOC_TIPOS.map(t=>`<option value="${escAttr(t)}">`).join("")}</datalist></label>
+  <label class="crm-f"><span>Data do documento</span><input class="inp" type="date" id="rdDt" value="${escAttr(d.data_documento||"")}"></label>
+  <label class="crm-f"><span>Validade (se tiver)</span><input class="inp" type="date" id="rdVa" value="${escAttr(d.validade||"")}"></label>
+  <label class="crm-f" style="grid-column:1/-1"><span>Observação</span><input class="inp" id="rdOb" value="${escAttr(d.observacao||"")}" maxlength="1000"></label>
+  ${RHDOC.eu.rh?`<label class="rha-ck" style="grid-column:1/-1"><input type="checkbox" id="rdSe" ${d.sensivel?"checked":""}> Restrito ao administrador (a pasta Saúde já é sempre restrita)</label>`:""}`; }
+const rhdocVals=m=>({pasta:m.querySelector("#rdPa").value,tipo:m.querySelector("#rdTi").value.trim(),data_documento:m.querySelector("#rdDt").value,validade:m.querySelector("#rdVa").value,observacao:m.querySelector("#rdOb").value.trim(),...(m.querySelector("#rdSe")?{sensivel:m.querySelector("#rdSe").checked}:{})});
+
+function rhdocNovo(colab,v){
+ const m=crmModal("Themis RH · documentos","Enviar arquivos","",`<div class="crm-form" style="grid-template-columns:1fr 1fr">${rhdocCampos({colaborador_id:colab},true)}
+  <label class="crm-f" style="grid-column:1/-1"><span>Arquivos * (PDF, imagem, Word, Excel; até 25 MB cada; pode escolher vários)</span><input class="inp" type="file" id="rdArq" multiple accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.doc,.docx,.xls,.xlsx,.odt,.txt,.zip,.xml"></label>
+  <p class="sub" style="grid-column:1/-1;margin:0">O nome de cada arquivo vira o nome do documento. Dá para renomear depois em Editar.</p></div>
+  <div class="crm-pe" style="margin-top:12px"><span class="sub" id="rdMsg" style="flex:1"></span><button class="txt-btn" data-close2>Cancelar</button>${crmPri('id="rdOk">Enviar</button>')}</div>`);
+ m.classList.remove("prodm"); m.querySelector("[data-close2]").onclick=closeModal;
+ const msg=t=>{ m.querySelector("#rdMsg").textContent=t||""; }, ok=m.querySelector("#rdOk");
+ ok.onclick=async()=>{ const col=m.querySelector("#rdCol").value, fs=[...m.querySelector("#rdArq").files], base=rhdocVals(m);
+  if(!col){ msg("Escolha o colaborador."); return; } if(!fs.length){ msg("Escolha ao menos um arquivo."); return; }
+  const grande=fs.find(f=>f.size>25*1048576); if(grande){ msg(`${grande.name} passa de 25 MB.`); return; }
+  ok.disabled=true; let feitos=0;
+  try{ for(const f of fs){ msg(`Enviando ${feitos+1} de ${fs.length}: ${f.name}`);
+    const u=await rhdocFn({acao:"upload_url",colaborador:col,nome:f.name});
+    const up=await sb.storage.from("rh-documentos").uploadToSignedUrl(u.path,u.token,f,{contentType:f.type||undefined}); if(up.error) throw new Error("Não consegui enviar "+f.name+": "+up.error.message);
+    await crmRpc("rh_documentos",{p:{acao:"registrar",colaborador:col,path:u.path,nome:f.name.replace(/\.[^.]+$/,""),mime:f.type||"",tamanho:f.size,...base}}); feitos++; }
+   closeModal(); crmToast(feitos>1?`${feitos} arquivos enviados`:"Arquivo enviado"); RHDOC.sel=col; RHDOC.busca=""; rhdocRecarregar(v); }
+  catch(e){ ok.disabled=false; msg((feitos?`${feitos} enviado(s). `:"")+crmErro(e)); } };
+}
+function rhdocEditar(d,v){ if(!d) return;
+ const m=crmModal("Themis RH · documentos","Editar documento","",`<div class="crm-form" style="grid-template-columns:1fr 1fr"><label class="crm-f" style="grid-column:1/-1"><span>Nome *</span><input class="inp" id="rdNo" value="${escAttr(d.nome)}" maxlength="200"></label>${rhdocCampos(d,false)}</div>
+  <div class="crm-pe" style="margin-top:12px"><span class="sub" id="rdMsg" style="flex:1"></span><button class="txt-btn" data-close2>Cancelar</button>${crmPri('id="rdOk">Salvar</button>')}</div>`);
+ m.classList.remove("prodm"); m.querySelector("[data-close2]").onclick=closeModal;
+ const ok=m.querySelector("#rdOk");
+ ok.onclick=async()=>{ const nome=m.querySelector("#rdNo").value.trim(); if(!nome){ m.querySelector("#rdMsg").textContent="Informe o nome."; return; }
+  ok.disabled=true; try{ await crmRpc("rh_documentos",{p:{acao:"editar",id:d.id,nome,...rhdocVals(m)}}); closeModal(); crmToast("Documento atualizado"); rhdocRecarregar(v); }catch(e){ ok.disabled=false; m.querySelector("#rdMsg").textContent=crmErro(e); } };
+}
+
+// ================= THEMIS · AGENTE DE RH NAS ABAS (v4.04) =================
+// Botão "Themis" em todas as abas do Themis RH. Monta um resumo da aba (contagens, status, prazos e quem está com pendência),
+// manda para a função rh-assistente (modo aba) e mostra o passo a passo, lembretes prontos para os gestores e textos para a equipe.
+// Não envia CPF, salário, documentos nem dados de saúde.
+const THEMIS_ABAS={
+ rh_colab:{t:"Colaboradores",d:"Base de pessoas: cargo, departamento, gestor direto, nível e status de cada colaborador.",s:["O que está faltando no cadastro da equipe?","Como organizar bem o cadastro dos colaboradores?"]},
+ rh_org:{t:"Organograma",d:"Quem responde a quem. Usado nas permissões dos gestores e nas avaliações.",s:["O organograma está coerente?","Quem está sem gestor definido?"]},
+ rh_deps:{t:"Departamentos e cargos",d:"Departamentos, responsáveis e cargos com nível, missão e responsabilidades (descrição de cargo).",s:["Quais cargos ainda não têm descrição completa?","Como escrever uma boa descrição de cargo?"]},
+ rh_ciclos:{t:"Avaliação de desempenho",d:"Ciclos de avaliação no modelo do Cohros: parametrização, avaliação do gestor direto (GD), autoavaliação (AU) e gestor indireto (GI), calibração 9Box, liberação de resultado e feedback.",s:["Como crio um novo ciclo de avaliação?","Quem ainda não fez as avaliações?","Como conduzir a calibração?","Como devolver o resultado para a equipe?"]},
+ rh_comp:{t:"Competências",d:"Indicadores de desempenho, soft skills e hard skills usados nas avaliações, com graus por nível de cargo.",s:["As competências estão bem distribuídas?","Como escrever uma competência fácil de avaliar?"]},
+ rh_disc:{t:"Perfil comportamental",d:"Testes DISC da equipe e o histórico de cada pessoa.",s:["Como usar o DISC nas conversas sem rotular ninguém?","Quem ainda não fez o teste?"]},
+ rh_feed:{t:"Feedbacks",d:"Feedbacks de melhoria, elogio e acompanhamento entre gestores e colaboradores, no formato fato, causa e ação.",s:["Como dar um feedback de melhoria difícil?","Quem está há muito tempo sem feedback?"]},
+ rh_pdi:{t:"PDI",d:"Plano de desenvolvimento individual: ações com carga horária, prazo e competências que desenvolvem.",s:["Quais PDIs estão atrasados?","Como montar um bom PDI depois da avaliação?"]},
+ rh_ia:{t:"Análise individual",d:"Análise de uma pessoa da equipe com avaliações, feedbacks, PDI, perfil, atendimentos, ponto e G-Click.",s:["Como preparar uma 1:1?"]},
+ rh_adm:{t:"Admissão",d:"Admissão digital: pré-admissão, documentação enviada pelo candidato, aprovação, dados contratuais, assinatura e conclusão.",s:["Qual é o passo a passo de uma admissão?","Quais documentos são obrigatórios?"]},
+ rh_tal:{t:"Banco de talentos",d:"Candidatos guardados para vagas futuras.",s:["Como manter o banco de talentos útil?"]},
+ rh_vagas:{t:"Vagas e divulgação",d:"Abertura de vagas, requisitos, benefícios e peças de divulgação.",s:["Como escrever uma vaga que atraia bons candidatos?","Que perguntas fazer na entrevista?"]},
+ rh_pesq:{t:"Pesquisas",d:"Pesquisas de clima, integração e desligamento montadas pelo gestor e respondidas na intranet nova.",s:["Que perguntas colocar numa pesquisa de clima?","Como aumentar a taxa de resposta?","Como apresentar o resultado para a equipe?"]},
+ rh_ferias:{t:"Férias",d:"Saldo de férias por período aquisitivo, pedidos pela intranet e aprovação do gestor.",s:["Quem tem férias vencendo?","Quais regras da CLT preciso lembrar?"]},
+ rh_docs:{t:"Documentos",d:"Pasta de documentos de cada colaborador (admissão, contrato, termos, ponto, férias, saúde, desligamento).",s:["Quais documentos cada pasta deveria ter?","Por quanto tempo devo guardar cada documento?","Quem está com a pasta incompleta?"]}
+};
+let THEMIS={aba:null,res:null,q:"",carregando:false};
+const thNome=id=>(rhPor(RHD&&RHD.colaboradores,id)||{}).nome||"";
+async function thContexto(aba){
+ const C=(RHD&&RHD.colaboradores)||[], ativos=C.filter(c=>c.status==="ativo"), hoje=new Date().toISOString().slice(0,10);
+ const base={pessoas_ativas:ativos.length,departamentos:((RHD&&RHD.departamentos)||[]).length,voce_e_administrador:!!(RHD&&RHD.eu&&RHD.eu.rh)};
+ try{
+  if(aba==="rh_ciclos"){
+   const D=RHA.sel&&RHA.dados&&RHA.dados.ciclo&&RHA.dados.ciclo.id===RHA.sel?RHA.dados:null;
+   if(D){ const c=D.ciclo, L=rhaLinhas(D), env=x=>x&&x.status==="enviada", tp=rhaTipos(c), pend={}, gi={};
+    L.forEach(l=>{ if(!env(l.g)){ const n=thNome(l.pp.avaliador_id)||"sem avaliador definido"; pend[n]=(pend[n]||0)+1; } if(tp.gi&&l.pp.avaliador_gi&&!env(l.gi)){ const n=thNome(l.pp.avaliador_gi)||"?"; gi[n]=(gi[n]||0)+1; } });
+    return {...base,tela:"ciclo aberto",ciclo:{nome:c.nome,etapa:c.status,periodo:[c.inicio,c.fim],prazo_inicio:c.prazo_inicio,prazo_fim:c.prazo,bloqueio:c.bloqueio,tipos:tp,pesos:c.pesos,resultado_liberado:!!c.resultado_liberado,feedback_liberado:!!c.feedback_liberado,importado_do_cohros:rhaImport(c)},
+     participantes:L.length,gd_enviadas:L.filter(l=>env(l.g)).length,autoavaliacoes_enviadas:L.filter(l=>env(l.au)).length,gi_enviadas:L.filter(l=>env(l.gi)).length,calibrados:L.filter(l=>l.pp.box_calibrado).length,sem_avaliador:L.filter(l=>!l.pp.avaliador_id).length,
+     gestores_com_avaliacao_pendente:Object.entries(pend).map(([gestor,faltam])=>({gestor,faltam})),gestores_indiretos_pendentes:Object.entries(gi).map(([gestor,faltam])=>({gestor,faltam})),
+     autoavaliacoes_pendentes:L.filter(l=>tp.au&&!env(l.au)).map(l=>l.pp.nome).slice(0,40),prazo_vencido:!!(c.prazo&&c.prazo<hoje&&c.status==="aberto")}; }
+   const D2=await rhaRpc("rh_aval_dados");
+   return {...base,tela:"lista de ciclos",ciclos:(D2.ciclos||[]).map(c=>({nome:c.nome,etapa:c.status,periodo:[c.inicio,c.fim],prazo:c.prazo,participantes:c.total,gd_feitas:c.gestor_ok,au_feitas:c.auto_ok,gi_feitas:c.gi_ok,resultado_liberado:!!c.resultado_liberado,importado_do_cohros:rhaImport(c)})),
+    competencias_ativas:(D2.competencias||[]).filter(c=>c.ativo).length,cargos_sem_nivel_na_estrutura:((RHD&&RHD.cargos)||[]).filter(g=>g.ativo!==false&&!g.nivel_estrutura).length,pessoas_sem_gestor:ativos.filter(c=>!c.gestor_id).length,pessoas_sem_cargo:ativos.filter(c=>!c.cargo_id).length};
+  }
+  if(aba==="rh_pdi"||aba==="rh_feed"){ const D=FP.dados||await fpCarregar(), A=(D.pdi||[]).filter(x=>x.status!=="cancelado"), sit={};
+   A.forEach(x=>{ sit[x.situacao||x.status||"?"]=(sit[x.situacao||x.status||"?"]||0)+1; });
+   const F=D.feedbacks||[], d90=new Date(Date.now()-90*864e5).toISOString(), recentes=F.filter(f=>String(f.data||f.criado_em||"")>=d90.slice(0,10)), com=new Set(recentes.map(f=>f.colaborador_id||f.para_id));
+   return {...base,pdi_acoes:A.length,pdi_por_situacao:sit,pdi_atrasados:A.filter(x=>/atras/i.test(x.situacao||"")).map(x=>({pessoa:thNome(x.colaborador_id),acao:x.nome,prazo:x.prazo})).slice(0,30),
+    pessoas_sem_pdi:ativos.filter(c=>!A.some(x=>x.colaborador_id===c.id)).length,feedbacks_total:F.length,feedbacks_90_dias:recentes.length,feedbacks_90_dias_por_tipo:recentes.reduce((o,f)=>(o[f.tipo]=(o[f.tipo]||0)+1,o),{}),pessoas_sem_feedback_90_dias:ativos.filter(c=>!com.has(c.id)).map(c=>c.nome).slice(0,40)};
+  }
+  if(aba==="rh_pesq"){ const L=(RHP.L&&RHP.L.pesquisas)||(await crmRpc("rh_pesquisas",{p:{acao:"listar"}})).pesquisas||[];
+   return {...base,pesquisas:L.map(q=>({titulo:q.titulo,tipo:q.tipo,status:q.status,anonima:q.anonima,perguntas:(q.perguntas||[]).length,convidados:q.convidados,responderam:q.respondidas,abre:q.abre_em,fecha:q.fecha_em}))}; }
+  if(aba==="rh_docs"){ const P=RHDOC.pessoas||(await crmRpc("rh_documentos",{p:{acao:"pessoas"}})).pessoas||[], sel=RHDOC.sel&&P.find(x=>x.id===RHDOC.sel);
+   return {...base,pastas_existentes:(RHDOC.pastas||[]).map(p=>p[1]),pessoas_com_pasta:P.length,documentos_total:P.reduce((a,c)=>a+(+c.total||0),0),pessoas_sem_documento:P.filter(c=>!c.total&&c.status!=="desligado").map(c=>c.nome).slice(0,40),pessoas_com_documento_vencendo:P.filter(c=>c.vencendo).map(c=>c.nome),
+    pasta_aberta:sel?{pessoa:sel.nome,documentos:(RHDOC.docs||[]).map(d=>({nome:d.nome,tipo:d.tipo,pasta:rhdocPasta(d.pasta),validade:d.validade}))}:null}; }
+  if(aba==="rh_deps"){ const G=((RHD&&RHD.cargos)||[]).filter(g=>g.ativo!==false);
+   return {...base,cargos:G.length,cargos_sem_missao:G.filter(g=>!g.missao&&!g.descricao).map(g=>g.nome),cargos_sem_responsabilidades:G.filter(g=>!g.responsabilidades).map(g=>g.nome),cargos_sem_nivel_na_estrutura:G.filter(g=>!g.nivel_estrutura).map(g=>g.nome),departamentos_sem_responsavel:((RHD&&RHD.departamentos)||[]).filter(d=>!d.responsavel_id).map(d=>d.nome)}; }
+ }catch(e){ base.aviso="não consegui ler todos os dados desta aba: "+String(e&&e.message||e).slice(0,120); }
+ return {...base,pessoas_sem_gestor:ativos.filter(c=>!c.gestor_id).map(c=>c.nome).slice(0,40),pessoas_sem_cargo:ativos.filter(c=>!c.cargo_id).map(c=>c.nome).slice(0,40),pessoas_sem_departamento:ativos.filter(c=>!c.departamento_id).length,afastados:C.filter(c=>c.status==="afastado").length};
+}
+
+function themisFab(){ let b=document.getElementById("thFab"); const on=MODE&&MODE.startsWith("rh_")&&MODE!=="rh_ia"&&typeof podeRH==="function"&&podeRH();
+ if(!on){ if(b) b.style.display="none"; const p=document.getElementById("thPainel"); if(p) p.classList.remove("open"); return; }
+ if(!b){ b=document.createElement("button"); b.id="thFab"; b.type="button"; b.innerHTML=`<span class="th-av">T</span><span><b>Themis</b><small>agente de RH</small></span>`; b.onclick=()=>themisAbrir(); document.body.appendChild(b); }
+ b.style.display="";
+ const p=document.getElementById("thPainel"); if(p&&p.classList.contains("open")&&THEMIS.aba!==MODE) themisAbrir();
+}
+function themisAbrir(){ const aba=MODE, A=THEMIS_ABAS[aba]||{t:"Themis RH",d:"",s:[]}; let p=document.getElementById("thPainel");
+ if(!p){ p=document.createElement("aside"); p.id="thPainel"; p.setAttribute("aria-label","Themis, agente de RH"); document.body.appendChild(p); }
+ if(THEMIS.aba!==aba){ THEMIS.res=null; THEMIS.q=""; } THEMIS.aba=aba;
+ p.innerHTML=`<div class="th-h"><span class="th-av">T</span><div><b>Themis</b><small>agente de RH · ${esc(A.t)}</small></div><button class="close-x" id="thX" aria-label="Fechar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="th-b"><p class="th-oi">Oi! Eu olho o que está registrado nesta aba e te digo o que precisa ser feito, como uma profissional de RH faria. Você decide.</p>
+  <div class="th-sug">${A.s.map(s=>`<button class="th-chip" data-ths="${escAttr(s)}">${esc(s)}</button>`).join("")}</div>
+  <textarea class="inp" id="thQ" rows="2" maxlength="1000" placeholder="Pergunte algo sobre esta aba (opcional)">${esc(THEMIS.q)}</textarea>
+  <button class="txt-btn crm-pri" id="thGo" style="width:100%;justify-content:center;margin-top:8px">Me orientar nesta aba</button>
+  <div id="thRes"></div></div>`;
+ p.classList.add("open");
+ p.querySelector("#thX").onclick=()=>p.classList.remove("open");
+ p.querySelectorAll("[data-ths]").forEach(b=>b.onclick=()=>{ p.querySelector("#thQ").value=b.dataset.ths; themisPerguntar(); });
+ p.querySelector("#thGo").onclick=()=>themisPerguntar();
+ if(THEMIS.res) themisMostrar(THEMIS.res);
+}
+async function themisPerguntar(){ const p=document.getElementById("thPainel"); if(!p||THEMIS.carregando) return; const aba=THEMIS.aba, A=THEMIS_ABAS[aba]||{t:aba,d:""};
+ const out=p.querySelector("#thRes"), bt=p.querySelector("#thGo"); THEMIS.q=p.querySelector("#thQ").value.trim(); THEMIS.carregando=true; bt.disabled=true; bt.textContent="Pensando…";
+ out.innerHTML=`<div class="th-load"><span class="ia-dot"></span>Lendo esta aba e montando a orientação. Leva uns 20 segundos.</div>`;
+ try{ await rhCarregar(); const contexto=await thContexto(aba);
+  const {data,error}=await sb.functions.invoke("rh-assistente",{body:{modo:"aba",aba,titulo:A.t,descricao:A.d,pergunta:THEMIS.q,contexto}});
+  if(error){ let m=""; try{ m=(await error.context.json()).erro||""; }catch(_){} throw new Error(m||String(error.message||error)); }
+  if(!data||data.erro) throw new Error((data&&data.erro)||"Sem resposta.");
+  if(THEMIS.aba!==aba) return; THEMIS.res=data.resultado; themisMostrar(data.resultado); }
+ catch(e){ out.innerHTML=`<div class="th-erro">${esc(e.message||String(e))}</div>`; }
+ finally{ THEMIS.carregando=false; const b=p.querySelector("#thGo"); if(b){ b.disabled=false; b.textContent="Me orientar nesta aba"; } }
+}
+function themisMostrar(r){ const p=document.getElementById("thPainel"), out=p&&p.querySelector("#thRes"); if(!out||!r) return;
+ const SIT={feito:["good","Feito"],pendente:["warn","Pendente"],atencao:["crit","Atenção"],sugestao:["neutral","Sugestão"]}, tp=r.texto_pronto||{};
+ out.innerHTML=`${r.resposta?`<div class="th-sec th-resp"><h5>Resposta</h5><p>${esc(r.resposta)}</p></div>`:""}
+  ${r.resumo?`<div class="th-sec"><p>${esc(r.resumo)}</p></div>`:""}
+  ${(r.passos||[]).length?`<div class="th-sec"><h5>Passo a passo</h5><ol class="th-passos">${r.passos.map(x=>{ const s=SIT[x.situacao]||SIT.sugestao; return `<li><div><b>${esc(x.texto||"")}</b> <span class="pill ${s[0]}">${s[1]}</span></div>${x.detalhe?`<p>${esc(x.detalhe)}</p>`:""}</li>`; }).join("")}</ol></div>`:""}
+  ${(r.lembretes||[]).length?`<div class="th-sec"><h5>Lembretes prontos para enviar</h5>${r.lembretes.map((x,i)=>`<div class="th-lem"><b>${esc(x.para||"")}</b><p>${esc(x.texto||"")}</p><button class="txt-btn" data-thc="l${i}">Copiar</button></div>`).join("")}</div>`:""}
+  ${tp.texto?`<div class="th-sec"><h5>${esc(tp.titulo||"Texto pronto")}</h5><p style="white-space:pre-wrap">${esc(tp.texto)}</p><button class="txt-btn" data-thc="t">Copiar texto</button></div>`:""}
+  ${(r.boas_praticas||[]).length?`<div class="th-sec"><h5>Boas práticas</h5><ul>${r.boas_praticas.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`:""}
+  <p class="sub" style="font-size:11.5px;margin:6px 2px 0">Orientação gerada pela Themis com o que está registrado agora. Confira antes de usar.</p>`;
+ out.querySelectorAll("[data-thc]").forEach(b=>b.onclick=async()=>{ const k=b.dataset.thc, txt=k==="t"?tp.texto:(r.lembretes[+k.slice(1)]||{}).texto;
+  try{ await navigator.clipboard.writeText(txt||""); crmToast("Copiado"); }catch(_){ crmToast("Não consegui copiar"); } });
+}
+
+(function(){ const st=document.createElement("style"); st.textContent=`
+.rd-lay{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:start}@media(max-width:900px){.rd-lay{grid-template-columns:1fr}}
+.rd-pes{padding:12px!important;position:sticky;top:12px}.rd-l{display:grid;gap:2px;margin-top:10px;max-height:64vh;overflow:auto}
+.rd-pi{display:flex;gap:10px;align-items:center;text-align:left;border:0;background:none;padding:8px 10px 8px 8px;border-radius:10px;cursor:pointer;font:inherit;color:inherit;width:100%;box-sizing:border-box;min-width:0}.rd-pi:hover{background:var(--surface-2,#f3f6f7)}.rd-pi.on{background:#e3eef3}
+.rd-pi svg{color:#7b8f96;flex-shrink:0}.rd-pi.on svg{color:#E0A23B}.rd-pi>span{flex:1;min-width:0}.rd-pi b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rd-pi small{display:block;color:var(--muted);font-size:12px}
+.rd-pi em{flex-shrink:0;font-style:normal;font-size:12px;font-weight:700;background:#e3eef3;color:#066789;border-radius:999px;padding:2px 8px}.rd-pi em.zero{background:transparent;color:var(--muted);font-weight:500}
+.rd-venc{font-style:normal;width:18px;height:18px;border-radius:50%;background:#d9a23b;color:#fff;font-size:11px;font-weight:800;display:grid;place-items:center}
+.rd-vazio{padding:28px!important;text-align:center}.rd-vazio p{max-width:520px;margin:8px auto 0}
+.rd-top{padding:16px 18px!important;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.rd-top>div{flex:1;min-width:200px}.rd-top b{font:700 18px/1.2 "Urbanist",sans-serif}
+.rd-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.rd-chip{font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;border:1px solid var(--line,#dce5e8);background:var(--surface,#fff);color:var(--ink-2,#3d4b50);cursor:pointer}.rd-chip.on{background:#066789;border-color:#066789;color:#fff}
+.rd-tab{margin-top:12px;padding:0!important;overflow:auto}.rd-tab .tbl{width:100%}.rd-tab td{vertical-align:top}.rd-tab td:first-child{min-width:240px}.rd-tab td:nth-last-child(2){white-space:nowrap}.rd-ac .txt-btn{padding:6px 10px}.rd-ac{white-space:nowrap;text-align:right}.rd-tab .empty{padding:28px}
+#thFab{position:fixed;right:22px;bottom:22px;z-index:60;display:flex;align-items:center;gap:10px;padding:8px 16px 8px 8px;border-radius:999px;border:0;cursor:pointer;background:linear-gradient(135deg,#044B64,#066789 55%,#269A9E);color:#fff;box-shadow:0 10px 28px rgba(4,75,100,.35);font:inherit;text-align:left}
+#thFab:hover{transform:translateY(-1px)}#thFab b{display:block;font:700 14px/1.1 "Urbanist",sans-serif}#thFab small{display:block;font-size:11px;opacity:.85}
+.th-av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#066789;font:800 16px/1 "Urbanist",sans-serif;flex-shrink:0}
+#thPainel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);z-index:70;background:var(--surface,#fff);box-shadow:-12px 0 40px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .25s ease;display:flex;flex-direction:column}
+#thPainel.open{transform:none}.th-h{display:flex;gap:10px;align-items:center;padding:16px 18px;background:linear-gradient(135deg,#044B64,#066789);color:#fff}.th-h>div{flex:1}.th-h b{display:block;font:700 17px/1.1 "Urbanist",sans-serif}.th-h small{font-size:12px;opacity:.85}.th-h .close-x{color:#fff}
+.th-b{padding:16px 18px;overflow:auto;flex:1}.th-oi{margin:0 0 10px;font-size:13.5px;line-height:1.5;color:var(--ink-2)}
+.th-sug{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.th-chip{font:inherit;font-size:12px;padding:6px 10px;border-radius:12px;border:1px solid #cfe0e6;background:#f3f8fa;color:#044B64;cursor:pointer;text-align:left}.th-chip:hover{border-color:#066789}
+#thRes{display:grid;gap:10px;margin-top:14px}.th-sec{border:1px solid var(--line,#e1ebee);border-radius:12px;padding:12px 14px}.th-sec h5{margin:0 0 8px;font:700 14px/1.2 "Urbanist",sans-serif;color:#044B64}.th-sec p{margin:0 0 6px;font-size:13.5px;line-height:1.55;color:var(--ink-2)}
+.th-sec ul{margin:0;padding-left:18px;display:grid;gap:5px;font-size:13.5px;color:var(--ink-2)}.th-resp{border-left:4px solid #066789}
+.th-passos{margin:0;padding-left:20px;display:grid;gap:9px}.th-passos li b{font-size:13.5px}.th-passos li p{margin:3px 0 0;font-size:13px}
+.th-lem{border-top:1px dashed var(--line,#e1ebee);padding-top:8px;margin-top:8px}.th-lem:first-of-type{border-top:0;margin-top:0;padding-top:0}.th-lem b{font-size:13px}
+.th-load{display:flex;gap:10px;align-items:center;font-size:13.5px;color:var(--ink-2);padding:10px 2px}.th-erro{padding:12px 14px;border-radius:12px;background:#FBE4DF;color:#7A2417;font-size:13.5px}
+@media(max-width:640px){#thFab{right:14px;bottom:14px}}
+`; document.head.appendChild(st); })();
 
 // ================= Hermes CRM · SUCESSO DO CLIENTE (v3.67) =================
 // Índice de 0 a 100 por cliente, recalculado a cada hora (SQL 43, RPC crm_sucesso). Não é só o atendimento:
