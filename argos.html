@@ -1316,12 +1316,60 @@ TELAS.bloqueio = async c => {
   c.querySelectorAll('.cl').forEach(b => b.onclick = async () => { try { await rpcR('cancelar_liberacao', {id: b.dataset.id}); pintar(); } catch (e) { aviso(e.message); } });
 };
 
+// ---------- PIN dos computadores de uso particular ----------
+// Só os computadores com PIN cadastrado pedem o PIN para ver a tela, acessar ou bloquear. A conferência é feita no banco.
+function pedirPin(titulo, texto, vazioOk) {
+  return new Promise(ok => {
+    const ov = document.createElement('div');
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(5,30,40,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+    ov.innerHTML = `<form class="card" style="width:360px;max-width:100%;background:var(--card2)"><h3 style="margin:0 0 6px">${esc(titulo)}</h3>
+      <p class="ajuda" style="margin:0 0 12px">${esc(texto || 'Este computador é de uso particular. Digite o PIN para continuar.')}</p>
+      <input class="inp" type="password" inputmode="numeric" autocomplete="off" maxlength="12" style="width:100%;font-size:20px;letter-spacing:.3em;text-align:center" placeholder="PIN">
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn">Cancelar</button><button type="submit" class="btn pri">Continuar</button></div></form>`;
+    document.body.appendChild(ov);
+    const inp = ov.querySelector('input'), fim = v => { ov.remove(); ok(v); };
+    ov.querySelector('button[type=button]').onclick = () => fim(null);
+    ov.querySelector('form').onsubmit = e => { e.preventDefault(); const v = inp.value.trim(); if (v || vazioOk) fim(v); else inp.focus(); };
+    ov.addEventListener('keydown', e => { if (e.key === 'Escape') fim(null); });
+    setTimeout(() => inp.focus(), 30);
+  });
+}
+const msgPin = e => e === 'pin_obrigatorio' ? 'Este computador pede PIN.' : e;
+// chama a ação; se o banco pedir PIN, pergunta e tenta de novo (até 3 vezes)
+async function comPin(m, titulo, chamar) {
+  let pin = m.com_pin ? await pedirPin(titulo) : null;
+  if (m.com_pin && pin === null) return null;
+  for (let i = 0; i < 4; i++) {
+    const r = await chamar(pin);
+    if (!r || !r.erro_pin) return r;
+    if (!/^(pin_obrigatorio|PIN incorreto\.)$/.test(r.erro_pin) || i === 3) { aviso(msgPin(r.erro_pin)); return null; }
+    pin = await pedirPin(titulo, r.erro_pin === 'PIN incorreto.' ? 'PIN incorreto. Tente de novo.' : null);
+    if (pin === null) return null;
+  }
+  return null;
+}
+async function definirPin(m) {
+  if (m.com_pin && !confirm(`O computador ${m.hostname} já tem PIN. Quer trocar ou tirar o PIN?`)) return false;
+  const atual = m.com_pin ? await pedirPin('PIN atual · ' + m.hostname, 'Digite o PIN que está valendo hoje.') : '';
+  if (atual === null) return false;
+  const novo = await pedirPin('Novo PIN · ' + m.hostname, m.com_pin ? 'Digite o PIN novo (4 a 12 caracteres). Para tirar o PIN, deixe em branco e clique em Continuar.' : 'Escolha um PIN de 4 a 12 caracteres. A partir daí, ver a tela, acessar e bloquear este computador pedem o PIN.', m.com_pin);
+  if (novo === null) return false;
+  const tirar = m.com_pin && novo === '';
+  if (tirar && !confirm('Tirar o PIN deste computador? Ele volta a funcionar como os outros.')) return false;
+  if (!tirar && (novo.length < 4 || novo.length > 12)) { aviso('O PIN precisa ter de 4 a 12 caracteres.'); return false; }
+  if (!tirar) { const conf = await pedirPin('Confirme o PIN · ' + m.hostname, 'Digite o mesmo PIN de novo.'); if (conf === null) return false; if (conf !== novo) { aviso('Os dois PINs não batem. Nada foi alterado.'); return false; } }
+  try { const r = await rpcR('definir_pin', {dispositivo_id: m.id, pin_atual: atual || '', pin_novo: tirar ? '' : novo});
+    if (r.erro_pin) { aviso(msgPin(r.erro_pin)); return false; }
+    aviso(r.com_pin ? 'PIN salvo. Este computador agora pede PIN.' : 'PIN removido.'); return true; }
+  catch (e) { aviso(e.message); return false; }
+}
+
 // ---------- Bloqueio pela TI (botão vermelho) ----------
 async function bloquearMaquina(m, nome) {
   const motivo = prompt(`Bloquear o computador de ${nome} agora?\n\nA tela fica vermelha e o Windows bloqueado até alguém desbloquear aqui, mesmo sem internet e depois de reiniciar.\n\nMotivo (aparece na tela do colaborador):`, '');
   if (motivo === null) return false;
   if (motivo.trim().length < 3) { aviso('Informe o motivo do bloqueio.'); return false; }
-  try { const r = await rpcR('bloquear', {dispositivo_id: m.id, motivo}); aviso(r.online ? 'Bloqueado. O computador recebe em até 5 segundos.' : 'Bloqueio registrado. O computador está sem sinal agora e bloqueia assim que o Argos Controle conectar.'); return true; }
+  try { const r = await comPin(m, 'Bloquear ' + m.hostname, pin => rpcR('bloquear', {dispositivo_id: m.id, motivo, pin})); if (!r) return false; aviso(r.online ? 'Bloqueado. O computador recebe em até 5 segundos.' : 'Bloqueio registrado. O computador está sem sinal agora e bloqueia assim que o Argos Controle conectar.'); return true; }
   catch (e) { aviso(e.message); return false; }
 }
 async function desbloquearMaquina(m, nome) {
@@ -1348,14 +1396,15 @@ TELAS.tela = async c => {
   const lista = pes.flatMap(p => (p.computadores || []).map(m => ({...m, nome: p.nome, depto: p.depto, colaborador_id: p.colaborador_id})));
   c.innerHTML = `<div class="grid g4">${kpi('Computadores', N(lista.length))}${kpi('Prontos para conectar', N(lista.filter(m => m.controle).length), 'Argos Controle ligado agora')}${kpi('Sessões hoje', N(ses.filter(s => (s.quando || '').slice(0, 10) === hoje()).length))}${kpi('Bloqueados pela TI', N(lista.filter(m => m.bloqueado_ti).length), N(ses.filter(s => s.status === 'recusado').length) + ' acesso(s) recusado(s) no histórico')}</div>
   <div class="card" style="margin-top:14px"><h3>Computadores <small>a imagem passa ao vivo e não é gravada · fica registrado quem acessou, quando e por quanto tempo</small></h3>
-   ${tabela([{t:'Colaborador', f:x => `<b>${esc(x.nome)}</b><div class="ajuda">${esc(x.depto || '')}</div>`, v:x => x.nome}, {t:'Computador', f:x => `${esc(x.hostname)}${x.so_remoto ? ' <span class="chip">só acesso remoto</span>' : ''}`, v:x => x.hostname},
+   ${tabela([{t:'Colaborador', f:x => `<b>${esc(x.nome)}</b><div class="ajuda">${esc(x.depto || '')}</div>`, v:x => x.nome}, {t:'Computador', f:x => `${esc(x.hostname)}${x.so_remoto ? ' <span class="chip">só acesso remoto</span>' : ''}${x.com_pin ? ' <span class="chip" title="Uso particular: pede PIN para ver, acessar e bloquear">com PIN</span>' : ''}`, v:x => x.hostname},
      {t:'Argos Controle', f:x => x.controle ? `<span class="chip produtivo">ligado</span> <span class="ajuda">${esc(x.controle_versao || '')}</span>` : '<span class="chip">desligado ou não instalado</span>', v:x => x.controle ? 1 : 0},
      {t:'Situação', f:x => chipBloq(x) || '<span class="ajuda">liberado</span>', v:x => x.bloqueado_ti ? 1 : 0},
-     {t:'', f:x => `<span style="white-space:nowrap">${x.controle && !x.bloqueado_ti ? `<button class="btn peq ver" data-id="${x.id}">Ver tela</button> <button class="btn peq pri ace" data-id="${x.id}">Acessar</button> ` : ''}${btnBloq(x)}</span>`}], lista, {vazio: 'Nenhum computador com o Argos ainda.',
+     {t:'', f:x => `<span style="white-space:nowrap">${x.controle && !x.bloqueado_ti ? `<button class="btn peq ver" data-id="${x.id}">Ver tela</button> <button class="btn peq pri ace" data-id="${x.id}">Acessar</button> ` : ''}${btnBloq(x)}${S.filtros.admin ? ` <button class="btn peq pin" data-id="${x.id}" title="Uso particular: cadastrar, trocar ou tirar o PIN">PIN</button>` : ''}</span>`}], lista, {vazio: 'Nenhum computador com o Argos ainda.',
      depois: t => { t.querySelectorAll('.ver').forEach(b => b.onclick = () => abrirTela(lista.find(m => m.id === b.dataset.id), 'ver'));
                     t.querySelectorAll('.ace').forEach(b => b.onclick = () => abrirTela(lista.find(m => m.id === b.dataset.id), 'controlar'));
+                    t.querySelectorAll('.pin').forEach(b => b.onclick = async () => { if (await definirPin(lista.find(m => m.id === b.dataset.id))) pintar(); });
                     ligarBloq(t, lista, () => pintar()); }})}
-   <p class="ajuda">Ver tela: só olhar, sem mexer. Acessar: usar mouse e teclado. Durante o expediente o acesso pede aceite do colaborador; com o computador bloqueado ou fora do horário entra direto. Enquanto durar, uma faixa no topo da tela do colaborador avisa quem está conectado.<br><b>Bloquear</b> deixa a tela vermelha e o Windows bloqueado até alguém clicar em Desbloquear, mesmo se a pessoa desligar a internet ou reiniciar o computador.</p></div>
+   <p class="ajuda">Ver tela: só olhar, sem mexer. Acessar: usar mouse e teclado. Durante o expediente o acesso pede aceite do colaborador; com o computador bloqueado ou fora do horário entra direto. Enquanto durar, uma faixa no topo da tela do colaborador avisa quem está conectado.<br><b>PIN</b>: para computador de uso particular. Com PIN cadastrado, ver a tela, acessar e bloquear só funcionam com o PIN; os outros computadores não mudam.<br><b>Bloquear</b> deixa a tela vermelha e o Windows bloqueado até alguém clicar em Desbloquear, mesmo se a pessoa desligar a internet ou reiniciar o computador.</p></div>
   ${ver ? cardVersoes(ver) : ''}
   <div class="card" style="margin-top:14px"><h3>Histórico de sessões <small><button class="btn peq" id="csv">Exportar</button></small></h3>${tabela(COLS_SES, ses, {vazio: 'Nenhuma sessão ainda.'})}</div>`;
   $('#csv').onclick = () => csv('argos_sessoes_remotas', COLS_SES, ses);
@@ -1387,6 +1436,8 @@ async function abrirTela(m, modo) {
   if (DEMO) return aviso('No modo demonstração não há computador de verdade para conectar.');
   const motivo = modo === 'controlar' ? prompt(`Motivo do acesso ao computador de ${m.nome} (aparece para o colaborador):`, 'Suporte de TI') : '';
   if (modo === 'controlar' && motivo === null) return;
+  let pin = null;
+  if (m.com_pin) { pin = await pedirPin((modo === 'controlar' ? 'Acessar ' : 'Ver tela de ') + m.hostname); if (pin === null) return; }
   fecharTela();
   const ov = document.createElement('div'); ov.className = 'vis'; ov.id = 'vis';
   ov.innerHTML = `<div class="vis-barra"><b>${esc(m.nome)}</b><span class="ajuda" style="color:#cfe3ea">${esc(m.hostname)} · ${modo === 'controlar' ? 'acesso remoto' : 'tela ao vivo, sem gravar'}</span>
@@ -1402,8 +1453,9 @@ async function abrirTela(m, modo) {
   VIS = {id: null, ch: null, fila: [], t: null, fim: false};
   $('#vis-x').onclick = () => fecharTela();
   let r;
-  try { r = await rpcR('pedir', {dispositivo_id: m.id, modo, motivo}); }
+  try { r = await rpcR('pedir', {dispositivo_id: m.id, modo, motivo, pin}); }
   catch (e) { st('erro'); msg(e.message); return; }
+  if (r.erro_pin) { st('PIN'); msg(r.erro_pin === 'PIN incorreto.' ? 'PIN incorreto. Clique em Encerrar e tente de novo.' : msgPin(r.erro_pin)); return; }
   VIS.id = r.id;
   st(r.exige_aceite ? 'esperando o colaborador aceitar' : 'conectando');
   msg(r.exige_aceite ? `Pedido enviado. ${m.nome} precisa clicar em Sim no aviso que apareceu na tela.` : 'Conectando...');
